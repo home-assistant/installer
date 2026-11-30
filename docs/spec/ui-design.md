@@ -289,16 +289,14 @@ installer opens in, Let's go keeps its place when the row appears.
 │                                                                     │
 │  ┌────────────────────────────────────────────────────────────────┐ │
 │  │                                                                │ │
-│  │   While you wait, get the companion apps:                      │ │
+│  │   Get the Home Assistant Companion App                         │ │
 │  │                                                                │ │
-│  │   ┌─────────────┐    ┌─────────────┐    ┌─────────────┐        │ │
-│  │   │             │    │             │    │             │        │ │
-│  │   │  [QR code]  │    │  [QR code]  │    │  [Desktop   │        │ │
-│  │   │             │    │             │    │   icon]     │        │ │
-│  │   │             │    │             │    │             │        │ │
-│  │   └─────────────┘    └─────────────┘    └─────────────┘        │ │
-│  │      iOS App            Android           Mac App              │ │
-│  │                                          [Install]             │ │
+│  │   ┌─────────────┐                                              │ │
+│  │   │             │    App Store ↗                               │ │
+│  │   │  [QR code]  │                                              │ │
+│  │   │             │    Google Play ↗                             │ │
+│  │   │             │                                              │ │
+│  │   └─────────────┘                                              │ │
 │  │                                                                │ │
 │  └────────────────────────────────────────────────────────────────┘ │
 │                                                                     │
@@ -307,19 +305,15 @@ installer opens in, Let's go keeps its place when the row appears.
 └─────────────────────────────────────────────────────────────────────┘
 ```
 
-**Platform-specific companion apps:**
+**Companion app:**
 
-| Running on | Show |
-|------------|------|
-| macOS | iOS QR, Android QR, Mac App install button |
-| Windows | iOS QR, Android QR, Windows App download link |
-| Linux | iOS QR, Android QR only |
-
-**QR Code URLs:**
-
-- iOS: `https://apps.apple.com/app/home-assistant/id1099568401`
-- Android: `https://play.google.com/store/apps/details?id=io.homeassistant.companion.android`
-- Mac App Store: `https://apps.apple.com/app/home-assistant/id1099568401`
+The panel shows one QR code and a link to each store. The code holds
+`https://www.home-assistant.io/get-mobile-app/`, which sends a phone to the
+Home Assistant app in its own store, so nobody picks a platform before
+scanning. On a phone that already has the app, the link opens the app. The links
+open the App Store and Google Play pages in this computer's browser. The same
+panel is shown while Home Assistant installs, under the progress, and on the
+last step.
 
 ---
 
