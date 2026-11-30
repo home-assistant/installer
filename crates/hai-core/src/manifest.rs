@@ -40,17 +40,6 @@ pub fn bundled_manifest() -> DeviceManifest {
                     board: "rpi4-64".to_string(),
                 },
             },
-            Device {
-                id: "rpi3".to_string(),
-                name: "Raspberry Pi 3".to_string(),
-                category: DeviceCategory::RaspberryPi,
-                image_url: Some("/assets/devices/raspberry_pi_3.png".to_string()),
-                haos: HaosConfig {
-                    minimum_storage_bytes: 16_000_000_000,
-                    recommended_storage_bytes: 32_000_000_000,
-                    board: "rpi3-64".to_string(),
-                },
-            },
             // ODROID devices
             Device {
                 id: "odroid-n2".to_string(),

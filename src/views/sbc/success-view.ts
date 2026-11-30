@@ -20,7 +20,6 @@ import { ejectStep } from "../../utils/drive-selection.js";
 import "../../components/install-success.js";
 
 const INSTALLATION_GUIDES: Record<string, string> = {
-  "rpi3-64": RASPBERRY_PI_GUIDE_URL,
   "rpi4-64": RASPBERRY_PI_GUIDE_URL,
   "rpi5-64": RASPBERRY_PI_GUIDE_URL,
   "odroid-c2": ODROID_GUIDE_URL,

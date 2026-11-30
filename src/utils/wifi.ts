@@ -3,7 +3,6 @@ import type { WizardSelections } from "../state/wizard-state.js";
 
 /** Boards with built-in Wi-Fi that Home Assistant OS supports. */
 const WIFI_BOARDS = new Set([
-  "rpi3-64",
   "rpi4-64",
   "rpi5-64",
   "yellow",

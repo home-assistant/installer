@@ -56,7 +56,6 @@ describe("device-selection-view", () => {
     expect(cards(el).map((card) => card.value)).to.deep.equal([
       "rpi5",
       "rpi4",
-      "rpi3",
       "odroid-n2",
       "odroid-c2",
       "odroid-c4",
@@ -77,7 +76,7 @@ describe("device-selection-view", () => {
     );
     expect(groups).to.have.length(1);
     const buttons = findByRole(groups[0]!, "button");
-    expect(buttons).to.have.length(10);
+    expect(buttons).to.have.length(9);
     expect(buttons[0]!.name).to.equal("Raspberry Pi 5");
   });
 
