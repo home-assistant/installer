@@ -109,13 +109,13 @@ windows-sys = { version = "=0.101.0", features = [
 ] }
 
 # Tauri
-tauri = { version = "=2.12.5", features = [] }
-tauri-build = { version = "=2.7.4", features = [] }
-tauri-plugin-opener = "=2.7.2"
-tauri-plugin-dialog = "=2.8.3"
+tauri = { version = "=2.12.7", features = [] }
+tauri-build = { version = "=2.7.6", features = [] }
+tauri-plugin-opener = "=2.7.3"
+tauri-plugin-dialog = "=2.8.4"
 tauri-plugin-os = "=2.4.0"
-tauri-plugin-single-instance = "=2.5.4"
-tauri-plugin-log = "=2.10.1"
+tauri-plugin-single-instance = "=2.5.5"
+tauri-plugin-log = "=2.10.2"
 # The updater's own rustls-tls feature would add ring next to the aws-lc-rs
 # that reqwest already uses for TLS, as hai-core and hai-desktop build it.
 tauri-plugin-updater = { version = "=2.14.1", default-features = false }
