@@ -31,7 +31,7 @@ semver = "=1.0.28"
 futures-util = "=0.3.34"
 
 # Cryptography
-sha2 = "=0.11.1"
+sha2 = "=0.11.3"
 hex = "=0.4.3"
 rustls = "=0.23.46"
 rustls-platform-verifier = "=0.7.1"
@@ -90,11 +90,11 @@ security-framework = "=3.7.0"
 rustix = { version = "=1.1.6", features = ["fs", "net"] }
 
 # Linux specific
-zbus = { version = "=6.5.0", default-features = false, features = ["proxy", "tokio"] }
+zbus = { version = "=6.6.0", default-features = false, features = ["proxy", "tokio"] }
 libc = "=0.2.191"
 
 # Windows specific
-windows-sys = { version = "=0.61.2", features = [
+windows-sys = { version = "=0.101.0", features = [
   "Win32_Devices_DeviceAndDriverInstallation",
   "Win32_Foundation",
   "Win32_NetworkManagement_Dns",
