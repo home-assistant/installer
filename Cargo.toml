@@ -13,88 +13,88 @@ edition = "2021"
 hai-core = { path = "crates/hai-core" }
 
 # Async runtime
-tokio = { version = "1", features = ["time", "fs", "io-util", "rt", "macros"] }
-tokio-util = { version = "0.7", features = ["io"] }
+tokio = { version = "=1.54.1", features = ["time", "fs", "io-util", "rt", "macros"] }
+tokio-util = { version = "=0.7.20", features = ["io"] }
 
 # Serialization
-serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+serde = { version = "=1.0.229", features = ["derive"] }
+serde_json = "=1.0.154"
 
 # Error handling
-thiserror = "2"
+thiserror = "=2.0.21"
 
 # HTTP client
-reqwest = { version = "0.13", features = ["stream", "json", "multipart", "form"] }
-semver = "1"
+reqwest = { version = "=0.13.5", features = ["stream", "json", "multipart", "form"] }
+semver = "=1.0.28"
 
 # Async utilities
-futures-util = "0.3"
+futures-util = "=0.3.34"
 
 # Cryptography
-sha2 = "0.11"
-hex = "0.4"
-rustls = "0.23"
-rustls-platform-verifier = "0.7"
+sha2 = "=0.11.1"
+hex = "=0.4.3"
+rustls = "=0.23.46"
+rustls-platform-verifier = "=0.7.1"
 # Verifies the Sigstore signature of each HAOS release's SHA256SUMS.
-sigstore-trust-root = { version = "0.17", default-features = false, features = ["aws-lc-rs", "tuf"] }
-sigstore-types = "0.17"
-sigstore-verify = { version = "0.17", default-features = false, features = ["aws-lc-rs"] }
+sigstore-trust-root = { version = "=0.17.0", default-features = false, features = ["aws-lc-rs", "tuf"] }
+sigstore-types = "=0.17.0"
+sigstore-verify = { version = "=0.17.0", default-features = false, features = ["aws-lc-rs"] }
 
 # Compression
 # Static, so that the build never links a liblzma that users' machines lack
 # (pkg-config finds Homebrew's on the macOS runners).
-liblzma = { version = "0.4", features = ["static"] }
+liblzma = { version = "=0.4.9", features = ["static"] }
 # Pure Rust xz decoder, for hai-live's static Linux build (no C toolchain needed)
-lzma-rs = "0.3"
+lzma-rs = "=0.3.0"
 
 # Full-screen text interface of hai-live on the Linux console
-ratatui = { version = "0.30", default-features = false, features = ["crossterm", "unstable-rendered-line-info"] }
+ratatui = { version = "=0.30.2", default-features = false, features = ["crossterm", "unstable-rendered-line-info"] }
 # Plural rules for hai-live's translations (same ICU4X release idna already uses)
-icu_plurals = "2.4"
-icu_decimal = "2.4"
-icu_locale_core = { version = "2.4", features = ["alloc"] }
+icu_plurals = "=2.4.0"
+icu_decimal = "=2.4.0"
+icu_locale_core = { version = "=2.4.0", features = ["alloc"] }
 
 # Live USB image building (hai-core's live-usb feature)
-fscommon = "0.1"
-flate2 = "1"
-gpt = "4"
+fscommon = "=0.1.1"
+flate2 = "=1.1.10"
+gpt = "=4.1.0"
 hadris-iso = { version = "=2.5.0", features = ["unstable-streaming"] }
-tar = "0.4"
+tar = "=0.4.46"
 
 # File system
-directories = "6"
-fs2 = "0.4"
-fatfs = { version = "0.3", default-features = false, features = ["std", "alloc"] }
+directories = "=6.0.0"
+fs2 = "=0.4.3"
+fatfs = { version = "=0.3.6", default-features = false, features = ["std", "alloc"] }
 
 # URL encoding
-urlencoding = "2"
+urlencoding = "=2.1.3"
 
 # Scrubbing error text for the diagnostics log
-regex = "1"
+regex = "=1.13.1"
 
 # mDNS lookup of Home Assistant on the local network (Windows uses its own)
-mdns-sd = { version = "0.22", default-features = false }
+mdns-sd = { version = "=0.22.0", default-features = false }
 
 # Testing
-tempfile = "3"
-serial_test = "4"
-mockito = "1"
-rcgen = "0.14"
-tokio-rustls = "0.26"
-ts-rs = "12.0.1"
+tempfile = "=3.27.0"
+serial_test = "=4.0.1"
+mockito = "=1.7.2"
+rcgen = "=0.14.10"
+tokio-rustls = "=0.26.6"
+ts-rs = "=12.0.1"
 
 # macOS specific
-core-foundation = "0.10"
-plist = "1"
-security-framework = "3"
-rustix = { version = "1", features = ["fs", "net"] }
+core-foundation = "=0.10.1"
+plist = "=1.10.3"
+security-framework = "=3.7.0"
+rustix = { version = "=1.1.5", features = ["fs", "net"] }
 
 # Linux specific
-zbus = { version = "6", default-features = false, features = ["proxy", "tokio"] }
-libc = "0.2"
+zbus = { version = "=6.0.0", default-features = false, features = ["proxy", "tokio"] }
+libc = "=0.2.191"
 
 # Windows specific
-windows-sys = { version = "0.61", features = [
+windows-sys = { version = "=0.61.2", features = [
   "Win32_Devices_DeviceAndDriverInstallation",
   "Win32_Foundation",
   "Win32_NetworkManagement_Dns",
@@ -119,7 +119,7 @@ tauri-plugin-log = "2"
 # The updater's own rustls-tls feature would add ring next to the aws-lc-rs
 # that reqwest already uses for TLS, as hai-core and hai-desktop build it.
 tauri-plugin-updater = { version = "2", default-features = false }
-objc2 = "0.6"
-objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSApplication", "NSResponder"] }
-log = "0.4"
-os_info = "3"
+objc2 = "=0.6.5"
+objc2-app-kit = { version = "=0.3.2", default-features = false, features = ["std", "NSApplication", "NSResponder"] }
+log = "=0.4.34"
+os_info = "=3.15.0"

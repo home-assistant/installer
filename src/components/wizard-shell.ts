@@ -8,6 +8,7 @@ import {
 } from "../state/wizard-state.js";
 import { WizardStateController } from "../state/wizard-state-controller.js";
 import "@home-assistant/webawesome/dist/components/button/button.js";
+import "./accessibility-menu.js";
 import "./step-indicator.js";
 import { pageHeaderStyles } from "../utils/page-header.js";
 import { lowWindow, narrowWindow } from "../utils/breakpoints.js";
@@ -28,6 +29,16 @@ function findHeading(root: ParentNode): HTMLElement | null {
   return null;
 }
 
+/**
+ * Whether `event` is the second click of a double-click. The first click
+ * already moved to another step, so the second lands on that step's button
+ * in the same place: Close where Skip was, or Next on a step the user
+ * never saw.
+ */
+function isDoubleClick(event: MouseEvent): boolean {
+  return event.detail > 1;
+}
+
 @customElement("wizard-shell")
 export class WizardShell extends LitElement {
   static styles = [
@@ -41,7 +52,6 @@ export class WizardShell extends LitElement {
       }
 
       .header {
-        justify-content: space-between;
         border-bottom: 1px solid var(--ha-border-color);
       }
 
@@ -59,7 +69,10 @@ export class WizardShell extends LitElement {
         min-width: 0;
       }
 
+      /* As wide as Back, so the steps stay centered */
       .header-right {
+        display: flex;
+        justify-content: flex-end;
         min-width: 80px;
       }
 
@@ -253,7 +266,9 @@ export class WizardShell extends LitElement {
           ></step-indicator>
         </div>
 
-        <div class="header-right"></div>
+        <div class="header-right">
+          <accessibility-menu></accessibility-menu>
+        </div>
       </header>
 
       <main class="content" tabindex=${this._scrolls ? "0" : nothing}>
@@ -293,7 +308,9 @@ export class WizardShell extends LitElement {
     `;
   }
 
-  private _onBack() {
+  private _onBack(event: MouseEvent) {
+    if (isDoubleClick(event)) return;
+
     // On the first step, Back leaves the flow for the screen it was picked on
     if (this.isFirstStep) {
       fireEvent(this, "wizard-exit");
@@ -303,7 +320,9 @@ export class WizardShell extends LitElement {
     fireEvent(this, "wizard-back");
   }
 
-  private _onNext() {
+  private _onNext(event: MouseEvent) {
+    if (isDoubleClick(event)) return;
+
     fireEvent(this, "wizard-next");
   }
 
