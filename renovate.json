@@ -3,7 +3,7 @@
   "extends": [
     "config:recommended",
     ":semanticCommits",
-    ":preserveSemverRanges",
+    ":pinVersions",
     "group:allNonMajor",
     "helpers:pinGitHubActionDigests"
   ],
@@ -12,10 +12,36 @@
   "timezone": "UTC",
   "prHourlyLimit": 2,
   "prConcurrentLimit": 5,
+  "minimumReleaseAge": "3 days",
+  "postUpdateOptions": ["pnpmDedupe"],
+  "constraints": {
+    "ghActionsLock": "v0.5.1"
+  },
+  "customManagers": [
+    {
+      "description": "Keep gh-actions-lock in CI and Renovate's lockfile generator on the same version",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^\\.github/workflows/actions-lock\\.yml$/",
+        "/^renovate\\.json$/"
+      ],
+      "matchStrings": [
+        "GH_ACTIONS_LOCK_VERSION: (?<currentValue>v\\d+\\.\\d+\\.\\d+)",
+        "\"ghActionsLock\": \"(?<currentValue>v\\d+\\.\\d+\\.\\d+)\""
+      ],
+      "depNameTemplate": "github/gh-actions-lock",
+      "datasourceTemplate": "github-releases"
+    }
+  ],
   "packageRules": [
     {
       "matchCategories": ["rust"],
       "enabled": true
+    },
+    {
+      "description": "First-party packages are reviewed and published by us, so skip the release delay. Keep in sync with minimumReleaseAgeExclude in pnpm-workspace.yaml",
+      "matchPackageNames": ["@home-assistant/**"],
+      "minimumReleaseAge": null
     },
     {
       "description": "Group Lit packages",

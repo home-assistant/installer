@@ -125,6 +125,8 @@ impl CommandError {
             Error::ProxmoxActionRequired(message) => return Self::with_message("proxmox_action_required", message, false),
             // Reconnecting is the action, not repeating the request
             Error::ProxmoxSessionExpired => ("proxmox_session_expired", "Proxmox session expired or invalid. Please reconnect to Proxmox.", false),
+            // The same code, so reconnecting is offered, with what to clean up
+            Error::ProxmoxSessionExpiredWithGuidance(message) => return Self::with_message("proxmox_session_expired", message, false),
             // Same recovery: reconnecting shows the new certificate to confirm
             Error::ProxmoxCertificateChanged => ("proxmox_certificate_changed", "The Proxmox server's certificate changed. Reconnect to check it again.", false),
             // Installer-authored guidance for the authenticator code, never a server response
@@ -136,6 +138,8 @@ impl CommandError {
             Error::UtmVmNameTaken(message) => return Self::with_message("utm_vm_name_taken", message, false),
             Error::DriveDisconnected => ("drive_disconnected", "The drive was disconnected. Reconnect it and select it again.", false),
             Error::DriveIo(_) => return Self::with_message("drive_io", &hai_core::message!("backend.disk.drive_io"), true),
+            // Same fix as a drive Windows refuses to open; the log tells the two apart
+            Error::DriveAccessDenied { .. } => return Self::with_message("permission_denied", &hai_core::message!("backend.disk.write_blocked"), false).with_diagnostic("drive_access_denied"),
             Error::DriveVerificationFailed => return Self::with_message("drive_verification_failed", &hai_core::message!("backend.disk.drive_verification_failed"), false),
             Error::WriteProtected => ("write_protected", "The drive is write-protected. Unlock the SD card or choose another drive.", false),
             Error::UnsupportedSectorSize(_) => ("unsupported_sector_size", "This drive uses a sector size Home Assistant can't start from. Choose another drive.", false),
@@ -294,6 +298,26 @@ mod tests {
     }
 
     #[test]
+    fn a_refused_drive_write_says_windows_blocked_it() {
+        let refused = CommandError::from(Error::DriveAccessDenied {
+            step: "clearing the end of the drive",
+            error: std::io::Error::from(std::io::ErrorKind::PermissionDenied),
+        });
+        assert_eq!(refused.code, "permission_denied");
+        assert_eq!(refused.details["message_key"], "backend.disk.write_blocked");
+        assert!(!refused.retryable);
+        // The log keeps the step, which the user's message leaves out
+        assert_eq!(refused.diagnostic, "drive_access_denied");
+        let cause = refused.cause.unwrap();
+        assert!(
+            cause.starts_with(
+                "Access to the drive was refused while clearing the end of the drive: "
+            ),
+            "{cause}"
+        );
+    }
+
+    #[test]
     fn drive_failures_blame_the_drive() {
         let failed = CommandError::from(Error::DriveIo(std::io::Error::from_raw_os_error(5)));
         assert_eq!(failed.code, "drive_io");
@@ -352,6 +376,25 @@ mod tests {
                 "message_params": { "vm_id": 100 }
             })
         );
+    }
+
+    #[test]
+    fn an_expired_session_with_guidance_still_asks_to_reconnect() {
+        let error = CommandError::from(Error::ProxmoxSessionExpiredWithGuidance(
+            hai_core::message!(
+                "backend.proxmox.upload_session_expired",
+                volume = "local:import/hai-image-1.qcow2",
+                node = "pve",
+            ),
+        ));
+        // The code the frontend offers Reconnect for, with the image named
+        assert_eq!(error.code, "proxmox_session_expired");
+        assert!(!error.retryable);
+        assert_eq!(
+            error.details["message_key"],
+            "backend.proxmox.upload_session_expired"
+        );
+        assert!(error.message.contains("local:import/hai-image-1.qcow2"));
     }
 
     #[test]
