@@ -118,10 +118,14 @@ pub fn describe(error: &hai_core::Error) -> String {
     // name may hold an apostrophe, so only one before a non-word character
     // closes it.
     if let ProxmoxApi(_) = error {
-        static QUOTED: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\B'.*?'\B").unwrap());
-        line = QUOTED.replace_all(&line, "'<name>'").into_owned();
+        line = hide_quoted_proxmox_names(&line);
     }
     shorten(line)
+}
+
+fn hide_quoted_proxmox_names(text: &str) -> String {
+    static QUOTED: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\B'.*?'\B").unwrap());
+    QUOTED.replace_all(text, "'<name>'").into_owned()
 }
 
 /// Replace a user-named parameter with `<name>`, also in a message that is
@@ -129,6 +133,14 @@ pub fn describe(error: &hai_core::Error) -> String {
 fn hide_name(name: &str, value: &mut Value) {
     if USER_NAMED.contains(&name) {
         *value = "<name>".into();
+    } else if name == "reason" {
+        if let Some(reason) = value.as_str() {
+            *value = hide_quoted_proxmox_names(reason).into();
+        } else if let Some(params) = value.get_mut("params").and_then(Value::as_object_mut) {
+            for (name, value) in params {
+                hide_name(name, value);
+            }
+        }
     } else if let Some(params) = value.get_mut("params").and_then(Value::as_object_mut) {
         for (name, value) in params {
             hide_name(name, value);
@@ -1022,6 +1034,38 @@ mod tests {
             mount = "/Volumes/Jane's Backup",
         ));
         assert!(describe(&unknown).contains("containing <name>;"));
+    }
+
+    #[test]
+    fn proxmox_rejection_reasons_hide_quoted_names_in_diagnostics() {
+        let rejected = hai_core::Error::ProxmoxActionRequired(hai_core::message!(
+            "backend.proxmox.vm_create_rejected",
+            vm_id = 100,
+            reason = "storage 'family-private' does not support content type 'images'",
+        ));
+        let rejected = describe(&rejected);
+        assert!(
+            rejected.contains("does not support content type"),
+            "{rejected}"
+        );
+        assert!(!rejected.contains("family-private"), "{rejected}");
+
+        let left_behind = hai_core::Error::ProxmoxActionRequired(hai_core::message!(
+            "backend.proxmox.image_left_behind",
+            reason = hai_core::message!(
+                "backend.proxmox.vm_create_rejected",
+                vm_id = 100,
+                reason = "storage 'family-private' does not support content type 'images'",
+            ),
+            volume = "local:import:hai-image.qcow2",
+            node = "pve",
+        ));
+        let left_behind = describe(&left_behind);
+        assert!(
+            left_behind.contains("does not support content type"),
+            "{left_behind}"
+        );
+        assert!(!left_behind.contains("family-private"), "{left_behind}");
     }
 
     #[test]

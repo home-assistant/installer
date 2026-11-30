@@ -831,19 +831,58 @@ describe("proxmox-progress-view", () => {
     expect(wizardState.getState().selections.proxmoxVmResult).to.be.undefined;
   });
 
-  // The bridge is checked once more right before the VM is asked for, when
-  // the stage already says it is being created: a refusal there made
-  // nothing. Any other refusal then may have made part of it.
-  for (const [key, params, changeChoice] of [
+  // The VM ID and the bridge are checked once more right before the VM is
+  // asked for, when the stage already says it is being created: a refusal
+  // there made nothing, also when it left the uploaded image behind. Any
+  // other refusal then may have made part of it.
+  const leftBehind = (key: string, params: object) => ({
+    message_key: "backend.proxmox.image_left_behind",
+    message_params: {
+      reason: { key, params },
+      volume: "local:import/hai-image-1.qcow2",
+      node: "pve",
+    },
+  });
+  for (const [label, details, changeChoice] of [
     [
-      "backend.proxmox.bridge_unavailable",
-      { bridge: "vmbr1", node: "pve" },
+      "bridge_unavailable",
+      {
+        message_key: "backend.proxmox.bridge_unavailable",
+        message_params: { bridge: "vmbr1", node: "pve" },
+      },
       true,
     ],
-    ["backend.proxmox.bridge_not_vlan_aware", { bridge: "vmbr0" }, true],
-    ["backend.proxmox.vm_id_unavailable", { vm_id: 100 }, false],
+    [
+      "bridge_not_vlan_aware",
+      {
+        message_key: "backend.proxmox.bridge_not_vlan_aware",
+        message_params: { bridge: "vmbr0" },
+      },
+      true,
+    ],
+    [
+      "vm_id_unavailable",
+      {
+        message_key: "backend.proxmox.vm_id_unavailable",
+        message_params: { vm_id: 100 },
+      },
+      true,
+    ],
+    [
+      "vm_id_unavailable that left the image behind",
+      leftBehind("backend.proxmox.vm_id_unavailable", { vm_id: 100 }),
+      true,
+    ],
+    [
+      "storage_too_small",
+      {
+        message_key: "backend.proxmox.storage_too_small",
+        message_params: { storage: "local-lvm", size_gb: 32, free_gb: 8 },
+      },
+      false,
+    ],
   ] as const) {
-    it(`${changeChoice ? "offers" : "does not offer"} another choice after ${key} while creating_vm`, async () => {
+    it(`${changeChoice ? "offers" : "does not offer"} another choice after ${label} while creating_vm`, async () => {
       const createVm = deferred<ProxmoxVmResult>();
       let report!: (progress: FlashProgress) => void;
       mockTauriIpc((cmd, args) => {
@@ -868,10 +907,7 @@ describe("proxmox-progress-view", () => {
       });
       const failed = oneEvent(el, "install-error");
       createVm.reject(
-        ipcError("proxmox_action_required", "Refused.", false, {
-          message_key: key,
-          message_params: params,
-        })
+        ipcError("proxmox_action_required", "Refused.", false, details)
       );
 
       const { detail } = await failed;
