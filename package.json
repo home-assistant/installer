@@ -30,7 +30,7 @@
     "@tauri-apps/plugin-opener": "2.7.2",
     "@tauri-apps/plugin-os": "2.4.0",
     "intl-messageformat": "12.1.5",
-    "lit": "3.3.1"
+    "lit": "3.3.3"
   },
   "devDependencies": {
     "@actions/artifact": "6.2.1",
