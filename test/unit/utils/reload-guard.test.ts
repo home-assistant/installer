@@ -1,4 +1,4 @@
-import { expect, fixture, html } from "@open-wc/testing";
+import { expect, fixtureSync, html } from "@open-wc/testing";
 import { preventReload } from "../../../src/utils/reload-guard.js";
 
 /** Whether the webview would still act on `event` sent from `from` */
@@ -19,8 +19,11 @@ const contextMenu = () =>
 describe("preventReload", () => {
   let page: HTMLElement;
 
-  beforeEach(async () => {
-    page = await fixture(html`
+  beforeEach(() => {
+    // fixtureSync rather than fixture(): a non-Lit root makes fixture() fall
+    // back to a requestAnimationFrame wait, which never fires while the test
+    // page is backgrounded.
+    page = fixtureSync(html`
       <div>
         <p>Some text</p>
         <input />
@@ -77,7 +80,7 @@ describe("preventReload", () => {
     expect(goesThrough(text, contextMenu())).to.be.true;
   });
 
-  it("keeps the context menu of a field in a shadow root", async () => {
+  it("keeps the context menu of a field in a shadow root", () => {
     const host = document.createElement("div");
     host.attachShadow({ mode: "open" }).innerHTML = "<input />";
     page.append(host);
