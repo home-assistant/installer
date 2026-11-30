@@ -148,8 +148,9 @@ export function isDriveFailure(code: string): boolean {
 
 /**
  * Failures the user fixes on this computer: a declined password prompt or
- * blocked access, or a stopped disk service. Nothing was written, and the
- * same drive can be tried again once fixed, as the message says. The
+ * blocked access, or a stopped disk service. At most the drive's old layout
+ * was cleared, and the same drive can be tried again once fixed, as the
+ * message says. The
  * backend marks them not retryable because trying again right away fails
  * the same way.
  */

@@ -41,7 +41,7 @@ pub(super) fn lock_disk_volumes(disk_number: u32) -> Result<Vec<File>> {
         return if error.raw_os_error() == Some(ERROR_NO_MORE_FILES as i32) {
             Ok(Vec::new())
         } else {
-            Err(Error::Io(error))
+            Err(listing_error(error))
         };
     }
     let search = VolumeSearch(handle);
@@ -54,7 +54,7 @@ pub(super) fn lock_disk_volumes(disk_number: u32) -> Result<Vec<File>> {
         if unsafe { FindNextVolumeW(search.0, name.as_mut_ptr(), name.len() as u32) } == 0 {
             let error = io::Error::last_os_error();
             if error.raw_os_error() != Some(ERROR_NO_MORE_FILES as i32) {
-                return Err(Error::Io(error));
+                return Err(listing_error(error));
             }
             break;
         }
@@ -62,6 +62,14 @@ pub(super) fn lock_disk_volumes(disk_number: u32) -> Result<Vec<File>> {
     lock_and_dismount(volumes, control, || {
         std::thread::sleep(std::time::Duration::from_millis(100));
     })
+}
+
+/// The log tells a failed volume listing apart from a failed write.
+fn listing_error(error: io::Error) -> Error {
+    Error::Io(io::Error::new(
+        error.kind(),
+        format!("listing volumes: {error}"),
+    ))
 }
 
 /// Open the enumerated volume `name` for locking when it lives on the target

@@ -36,6 +36,12 @@ pub enum Error {
     #[error("Proxmox session expired or invalid. Please reconnect to Proxmox.")]
     ProxmoxSessionExpired,
 
+    /// An expired session that left something behind on the server, with
+    /// installer-authored guidance that names it. Still answered by logging
+    /// in again.
+    #[error("{0}")]
+    ProxmoxSessionExpiredWithGuidance(crate::Message),
+
     /// The server presented a different certificate than the one the user
     /// trusted for this session. Reconnecting shows the new one to confirm.
     #[error("The Proxmox server's certificate changed. Reconnect to check it again.")]
@@ -77,6 +83,15 @@ pub enum Error {
     /// The drive failed a read or write, like a worn card or a faulty reader.
     #[error("Drive I/O error: {0}")]
     DriveIo(std::io::Error),
+
+    /// Windows refused access to a drive the installer had already opened,
+    /// usually security software such as Controlled folder access. `step` is
+    /// a fixed text naming what was being done, for the log.
+    #[error("Access to the drive was refused while {step}: {error}")]
+    DriveAccessDenied {
+        step: &'static str,
+        error: std::io::Error,
+    },
 
     #[error("The drive didn't read back what was written")]
     DriveVerificationFailed,
@@ -191,6 +206,7 @@ impl Error {
             Self::PermissionDenied(message)
             | Self::ProxmoxTwoFactor(message)
             | Self::ProxmoxActionRequired(message)
+            | Self::ProxmoxSessionExpiredWithGuidance(message)
             | Self::RateLimited(message)
             | Self::ServiceUnavailable(message)
             | Self::Utm(message)
