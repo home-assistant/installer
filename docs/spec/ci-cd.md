@@ -328,9 +328,10 @@ Secrets of the protected `release` environment, which only `main` may deploy
 to. The macOS build job and the `sign-windows` job bind to this environment
 on pushes to `main` and in release runs; macOS signs and notarizes the app
 and the DMG, `sign-windows` signs the Windows app and installer, and both
-upload the result. Windows signing uses no secrets, only the
-`AZURE_CLIENT_ID` and `AZURE_TENANT_ID` variables of the environment and the
-OIDC token of `sign-windows`, the only job allowed to request one (see
+upload the result. Windows signing needs no credential, only the
+`AZURE_CLIENT_ID` and `AZURE_TENANT_ID` secrets of the environment, which just
+identify the app, and the OIDC token of `sign-windows`, the only job allowed
+to request one (see
 [Windows signing](../windows-signing.md)).
 Pull request builds don't reference the environment and stay unsigned. The
 `translations` job binds to it too, so only `main` can use the Lokalise

@@ -21,17 +21,18 @@ The Azure side is shared with the other Open Home Foundation desktop apps
   `api://AzureADTokenExchange`). There is no client secret.
 
 The repository's `release` environment, which only `main` may deploy to, has
-these variables:
+these secrets:
 
-| Variable          | Value                            |
+| Secret            | Value                            |
 | ----------------- | -------------------------------- |
 | `AZURE_CLIENT_ID` | The Entra app's client ID        |
 | `AZURE_TENANT_ID` | The Foundation's Entra tenant ID |
 
-They identify the app, they don't grant anything: only a run bound to the
+They identify the app, they don't grant anything, so they could be variables
+too; they are secrets so the IDs stay out of the logs. Only a run bound to the
 `release` environment gets an OIDC token Azure accepts. The endpoint, account,
 profile and expected publisher are not secret either and are set in the build
-job of [`ci.yml`](../.github/workflows/ci.yml). A missing variable fails the
+job of [`ci.yml`](../.github/workflows/ci.yml). A missing secret fails the
 build; there is no unsigned fallback on `main`.
 
 The environment's deployment rule is what keeps other branches from signing:
