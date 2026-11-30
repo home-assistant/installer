@@ -89,10 +89,19 @@ if ($Mode -eq 'Sign') {
 & $signTool verify /pa /all /tw $File
 if ($LASTEXITCODE -ne 0) { throw "SignTool verification failed: $LASTEXITCODE" }
 $signature = Get-AuthenticodeSignature -LiteralPath $File
+# Parsed as an X.500 name, so a CN inside another attribute's quoted value
+# doesn't count. Exactly one single-valued CN; anything else is no publisher.
 $publisher = $null
-if ($null -ne $signature.SignerCertificate -and
-    $signature.SignerCertificate.Subject -cmatch '(?:^|, )CN=(?:"(?<quoted>[^"]*)"|(?<plain>[^,]*))') {
-    $publisher = if ($Matches.ContainsKey('quoted')) { $Matches['quoted'] } else { $Matches['plain'] }
+if ($null -ne $signature.SignerCertificate) {
+    try {
+        $name = [Security.Cryptography.X509Certificates.X500DistinguishedName]::new($signature.SignerCertificate.Subject)
+        $commonNames = @($name.EnumerateRelativeDistinguishedNames() |
+            Where-Object { -not $_.HasMultipleElements -and $_.GetSingleElementType().Value -eq '2.5.4.3' } |
+            ForEach-Object { $_.GetSingleElementValue() })
+        if ($commonNames.Count -eq 1) { $publisher = $commonNames[0] }
+    } catch {
+        $publisher = $null
+    }
 }
 if ($signature.Status -ne 'Valid' -or $null -eq $signature.TimeStamperCertificate -or
     $publisher -cne $env:WINDOWS_SIGNING_PUBLISHER) {

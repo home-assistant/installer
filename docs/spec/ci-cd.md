@@ -37,20 +37,28 @@ the jobs and their steps; in short:
 - **Test** jobs run the frontend unit tests, the Playwright E2E tests in
   Chromium and WebKit (each split across three jobs), and the Rust tests on
   all three platforms. Frontend and Linux backend coverage go to Codecov.
+  `test-windows-signing` runs the Windows signing script against a mock
+  signer and compiles NSIS fixtures for its failure handling, without
+  signing anything (see [Windows signing](../windows-signing.md#tests)).
 - **Translations** uploads the English catalog to Lokalise and downloads the
   translations for the build jobs, on `main` only (see
   [Translations](#translations)).
 - **Build** produces the installers for each platform and uploads each one as
   an unarchived workflow artifact. On pushes to `main` and in release runs,
   the macOS build is signed and notarized (see
-  [Required Secrets](#required-secrets)) and the Windows build is signed
-  (see [Windows signing](../windows-signing.md)). Release runs also build the
+  [Required Secrets](#required-secrets)). Release runs also build the
   updates the installer updates itself with, and sign them.
+- **Sign** bundles and signs the Windows build on pushes to `main` and in
+  release runs, and uploads the installer (see
+  [Windows signing](../windows-signing.md)). The Windows build job only
+  compiles then; pull request builds bundle unsigned in the build job.
 
 A new push to a pull request cancels the run for the push before it. Only
 runs on `main` save the cargo and apt caches; pull requests restore them but
 don't write their own, so they don't push `main`'s caches out of the 10 GB
-GitHub keeps per repository.
+GitHub keeps per repository. The macOS and Windows build jobs use no cargo
+cache at all: on `main` their output is signed, so they compile everything
+themselves and save nothing for pull requests to restore.
 
 ---
 
@@ -159,7 +167,9 @@ A release run differs from a push to `main` in these ways:
   macOS app as a `.app.tar.gz`, the NSIS installer, the `.deb`, the `.rpm`
   and the AppImage) and signs it with the update key from the `release`
   environment, so the Windows and Linux build jobs bind to that environment
-  too. Other builds leave the updates out, as `tauri.conf.json` does.
+  too. The Windows update is the signed installer, so `sign-windows` builds
+  and signs it instead of the Windows build job. Other builds leave the
+  updates out, as `tauri.conf.json` does.
 - **Release job:** runs in every release run that isn't cancelled, and fails
   first thing, naming the jobs, unless every job it waits for passed,
   translations included, so a release is never skipped without an error or
@@ -315,11 +325,12 @@ way.
 The workflow uses no repository secrets.
 
 Secrets of the protected `release` environment, which only `main` may deploy
-to. The macOS and Windows build jobs bind to this environment on pushes to
-`main` and in release runs; macOS signs and notarizes the app and the DMG,
-Windows signs the app and the installer, and both upload the result. Windows
-signing uses no secrets, only the `AZURE_CLIENT_ID` and `AZURE_TENANT_ID`
-variables of the environment and the run's OIDC token (see
+to. The macOS build job and the `sign-windows` job bind to this environment
+on pushes to `main` and in release runs; macOS signs and notarizes the app
+and the DMG, `sign-windows` signs the Windows app and installer, and both
+upload the result. Windows signing uses no secrets, only the
+`AZURE_CLIENT_ID` and `AZURE_TENANT_ID` variables of the environment and the
+OIDC token of `sign-windows`, the only job allowed to request one (see
 [Windows signing](../windows-signing.md)).
 Pull request builds don't reference the environment and stay unsigned. The
 `translations` job binds to it too, so only `main` can use the Lokalise

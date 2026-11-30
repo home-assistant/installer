@@ -40,7 +40,15 @@ subject if the environment allowed it. Keep it limited to `main`.
 
 ## How a build signs
 
-[`windows-signing.ps1`](../.github/scripts/windows-signing.ps1) does the work:
+The Windows leg of the `build` job only compiles on `main` and in release
+runs. It hands `hai-desktop.exe`, `hai-live`, `Cargo.toml` and `Cargo.lock`
+to the `sign-windows` job as a short-lived artifact, the manifests so a
+release run bundles with its release version. `sign-windows` is the only job
+that binds to the `release` environment and has `id-token: write`, and it
+compiles nothing.
+
+[`windows-signing.ps1`](../.github/scripts/windows-signing.ps1) does the work
+there:
 
 1. **Prepare** downloads fixed versions of SignTool (Windows SDK build tools)
    and Microsoft's Artifact Signing client from NuGet, checks their SHA256
@@ -54,9 +62,9 @@ subject if the environment allowed it. Keep it limited to `main`.
    afterwards. Each file is signed with SHA256 and an RFC 3161 timestamp from
    Microsoft, then checked with `signtool verify` and
    `Get-AuthenticodeSignature`: the signature must be valid, timestamped, and
-   from a certificate whose common name is the Open Home Foundation.
-   Artifact Signing's certificates are short-lived, so the rest of the
-   subject isn't pinned.
+   from a certificate whose subject, parsed as an X.500 name, has exactly
+   one common name, the Open Home Foundation. Artifact Signing's
+   certificates are short-lived, so the rest of the subject isn't pinned.
 4. The workflow runs **Verify** on the final installer once more, signs out
    of Azure and removes the tools.
 
@@ -67,9 +75,15 @@ failed signature stop the build. Tauri also puts the unsigned app binary back
 after bundling, so the app is verified inside the sign command, before it is
 packaged, rather than afterwards.
 
-The `id-token: write` permission is job wide, so the build's own scripts and
-dependencies are inside the signing trust boundary on `main`, like they are
-for the macOS signing credentials.
+### Trust boundary
+
+No cargo build script, proc macro or frontend build runs where the OIDC
+token can be requested, so none of them can sign whatever they like. The
+`build` job still produces the app that gets signed: a compromised build
+could tamper with the `hai-desktop.exe` it hands over and get that signed.
+In `sign-windows` itself, the code that runs is the checked-out repository,
+the Tauri CLI and the pinned signing tools; pnpm runs no dependency build
+scripts, and the job uses no pnpm or cargo cache.
 
 ## Tests
 

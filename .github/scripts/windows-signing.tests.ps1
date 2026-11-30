@@ -109,7 +109,9 @@ try {
     & $script -Mode Verify -File $file
     $env:WINDOWS_SIGNING_PUBLISHER = 'Test Publisher'
     foreach ($subject in @('CN=Wrong Publisher', 'CN=Test Publisher Ltd, O=Test Publisher',
-            'O=Test Publisher, CN=test publisher', 'OU=CN=Test Publisher, CN=Wrong Publisher')) {
+            'O=Test Publisher, CN=test publisher', 'OU=CN=Test Publisher, CN=Wrong Publisher',
+            'O="Evil, CN=Test Publisher, Ltd", CN=Wrong Publisher', 'CN=Test Publisher, CN=Wrong Publisher',
+            'O=Test Publisher', 'CN=Test Publisher + O=Test Publisher', 'not a distinguished name')) {
         $global:signature.SignerCertificate.Subject = $subject
         Expect-Failure { & $script -Mode Verify -File $file } 'valid, timestamped signature'
     }
