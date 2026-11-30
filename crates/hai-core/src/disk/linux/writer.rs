@@ -668,10 +668,7 @@ mod tests {
             unmount_targets(&objects, &disk).unwrap(),
             vec![disk.clone()]
         );
-        objects.insert(
-            other,
-            HashMap::from([(filesystem.clone(), HashMap::new())]),
-        );
+        objects.insert(other, HashMap::from([(filesystem.clone(), HashMap::new())]));
         objects.get_mut(&disk).unwrap().insert(
             table.clone(),
             HashMap::from([(
