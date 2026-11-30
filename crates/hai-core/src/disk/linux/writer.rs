@@ -633,7 +633,6 @@ trait UDisks2Filesystem {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::collections::BTreeMap;
     use zbus::message::Message;
     use zbus::names::OwnedErrorName;
 
@@ -659,7 +658,7 @@ mod tests {
                 .unwrap();
         let mut objects = ManagedObjects::new();
         assert!(unmount_targets(&objects, &disk).is_err());
-        objects.insert(disk.clone(), BTreeMap::new());
+        objects.insert(disk.clone(), HashMap::new());
         assert!(unmount_targets(&objects, &disk).unwrap().is_empty());
         objects
             .get_mut(&disk)
@@ -669,10 +668,7 @@ mod tests {
             unmount_targets(&objects, &disk).unwrap(),
             vec![disk.clone()]
         );
-        objects.insert(
-            other,
-            BTreeMap::from([(filesystem.clone(), HashMap::new())]),
-        );
+        objects.insert(other, HashMap::from([(filesystem.clone(), HashMap::new())]));
         objects.get_mut(&disk).unwrap().insert(
             table.clone(),
             HashMap::from([(
@@ -681,7 +677,7 @@ mod tests {
             )]),
         );
         assert!(unmount_targets(&objects, &disk).is_err());
-        objects.insert(part.clone(), BTreeMap::new());
+        objects.insert(part.clone(), HashMap::new());
         assert_eq!(
             unmount_targets(&objects, &disk).unwrap(),
             vec![disk.clone()]
