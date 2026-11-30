@@ -1,0 +1,91 @@
+# Windows signing
+
+The Windows builds of `main` and of releases are signed with the Open Home
+Foundation's [Azure Artifact Signing](https://learn.microsoft.com/azure/artifact-signing/)
+account, so Windows names the Open Home Foundation as the publisher of the
+app, the installer and the uninstaller. Pull request builds stay unsigned.
+
+## Setup
+
+The Azure side is shared with the other Open Home Foundation desktop apps
+(ESPHome, Music Assistant) and managed by the Foundation's IT:
+
+- Artifact Signing account `openhomefoundation` in West Europe
+  (`https://weu.codesigning.azure.net/`), with the Foundation's organization
+  identity validated.
+- Public Trust certificate profile `ohf-public`.
+- An Entra app with the **Artifact Signing Certificate Profile Signer** role,
+  and a GitHub federated credential for exactly
+  `repo:home-assistant/installer:environment:release` (issuer
+  `https://token.actions.githubusercontent.com`, audience
+  `api://AzureADTokenExchange`). There is no client secret.
+
+The repository's `release` environment, which only `main` may deploy to, has
+these variables:
+
+| Variable          | Value                            |
+| ----------------- | -------------------------------- |
+| `AZURE_CLIENT_ID` | The Entra app's client ID        |
+| `AZURE_TENANT_ID` | The Foundation's Entra tenant ID |
+
+They identify the app, they don't grant anything: only a run bound to the
+`release` environment gets an OIDC token Azure accepts. The endpoint, account,
+profile and expected publisher are not secret either and are set in the build
+job of [`ci.yml`](../.github/workflows/ci.yml). A missing variable fails the
+build; there is no unsigned fallback on `main`.
+
+The environment's deployment rule is what keeps other branches from signing:
+a workflow on another branch that selects `release` would get the same OIDC
+subject if the environment allowed it. Keep it limited to `main`.
+
+## How a build signs
+
+[`windows-signing.ps1`](../.github/scripts/windows-signing.ps1) does the work:
+
+1. **Prepare** downloads fixed versions of SignTool (Windows SDK build tools)
+   and Microsoft's Artifact Signing client from NuGet, checks their SHA256
+   hashes before unpacking them, and writes a Tauri config with a
+   `signCommand` that calls the script again. The client may only use the
+   Azure CLI credential; environment, managed identity, developer tool and
+   interactive fallbacks are excluded.
+2. The workflow signs in to the Azure CLI with the run's OIDC token.
+3. `tauri bundle` with that config calls **Sign** for the app before it is
+   packaged, for the NSIS uninstaller while packaging, and for the installer
+   afterwards. Each file is signed with SHA256 and an RFC 3161 timestamp from
+   Microsoft, then checked with `signtool verify` and
+   `Get-AuthenticodeSignature`: the signature must be valid, timestamped, and
+   from a certificate whose common name is the Open Home Foundation.
+   Artifact Signing's certificates are short-lived, so the rest of the
+   subject isn't pinned.
+4. The workflow runs **Verify** on the final installer once more, signs out
+   of Azure and removes the tools.
+
+Tauri ignores the exit status of the uninstaller's signing command, so
+[`windows-signing.nsh`](../.github/scripts/windows-signing.nsh) adds a
+finalizer that verifies the uninstaller and must return 0, which makes a
+failed signature stop the build. Tauri also puts the unsigned app binary back
+after bundling, so the app is verified inside the sign command, before it is
+packaged, rather than afterwards.
+
+The `id-token: write` permission is job wide, so the build's own scripts and
+dependencies are inside the signing trust boundary on `main`, like they are
+for the macOS signing credentials.
+
+## Tests
+
+The `test-windows-signing` CI job runs the script against a mock signer and
+compiles NSIS fixtures that check a failed signature or verification stops
+the build. They never sign anything or run an installer, so they don't cover
+Azure, the certificate or Windows itself.
+
+After a signing change, check a build from `main` on a clean Windows machine:
+the publisher in the installer's and the installed app's file properties,
+the UAC prompt, installing, updating and uninstalling.
+
+## SmartScreen
+
+Signing doesn't buy instant SmartScreen reputation. It builds up for the
+publisher over releases and downloads, so the first signed releases may still
+warn; the warning then names the Open Home Foundation instead of an unknown
+publisher. A release can be submitted to Microsoft at
+<https://www.microsoft.com/wdsi/filesubmission> to speed that up.

@@ -182,6 +182,31 @@ jobs:
         with:
           version: latest
 
+  # The Windows signing script and NSIS hook only run for real on main, so
+  # their failure handling is tested here against a mock signer. Nothing is
+  # signed and no installer is run.
+  test-windows-signing:
+    name: Test Windows signing guards
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install NSIS
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y nsis
+
+      - name: Test the signing script and NSIS hook
+        shell: pwsh
+        run: |
+          ./.github/scripts/windows-signing.tests.ps1
+          ./.github/scripts/windows-signing-nsis.tests.ps1
+
   lint-frontend:
     name: Lint Frontend
     if: github.event_name != 'schedule'
@@ -667,17 +692,30 @@ jobs:
     runs-on: ${{ matrix.os }}
     permissions:
       contents: read
-    # The macOS builds of main and of releases are signed and notarized, so
-    # the DMG they upload can be opened without Gatekeeper warnings. The Apple
-    # credentials live in the protected `release` environment, which only main
-    # may deploy to, so pull request builds never see them and stay unsigned.
-    # Release runs also sign the updates the installer updates itself with,
-    # on every platform, with the update key from the same environment.
-    environment: ${{ (github.event_name == 'workflow_dispatch' || (matrix.os == 'macos-latest' && github.event_name != 'pull_request')) && 'release' || '' }}
+      # Windows signing signs in to Azure with the run's OIDC token. Azure
+      # only trusts tokens for the `release` environment of this repository,
+      # which pull request builds never bind to.
+      id-token: write
+    # The macOS and Windows builds of main and of releases are signed (and on
+    # macOS notarized), so what they upload opens without Gatekeeper or
+    # unknown publisher warnings. The signing credentials live in the
+    # protected `release` environment, which only main may deploy to, so pull
+    # request builds never see them and stay unsigned. Release runs also sign
+    # the updates the installer updates itself with, on every platform, with
+    # the update key from the same environment.
+    environment: ${{ (github.event_name == 'workflow_dispatch' || (matrix.os != 'ubuntu-22.04' && github.event_name != 'pull_request')) && 'release' || '' }}
     env:
       BUILD_TARGET: ${{ matrix.target }}
       BUNDLE_DIR: target/${{ matrix.target }}/release/bundle
       SIGN_MACOS: ${{ matrix.os == 'macos-latest' && github.event_name != 'pull_request' }}
+      SIGN_WINDOWS: ${{ matrix.os == 'windows-latest' && github.event_name != 'pull_request' }}
+      # The Open Home Foundation's Azure Artifact Signing account. These name
+      # the account, not a credential: only the release environment's OIDC
+      # token may sign with it. See docs/windows-signing.md.
+      WINDOWS_SIGNING_ENDPOINT: https://weu.codesigning.azure.net/
+      WINDOWS_SIGNING_ACCOUNT: openhomefoundation
+      WINDOWS_SIGNING_PROFILE: ohf-public
+      WINDOWS_SIGNING_PUBLISHER: Open Home Foundation
       SIGN_UPDATES: ${{ github.event_name == 'workflow_dispatch' }}
       # Bundles hai-live, the program on the live USB stick. Only release
       # builds use it, so other builds don't need hai-live built first.
@@ -735,10 +773,10 @@ jobs:
 
       # Signed and release builds are what users install, so they compile
       # everything themselves instead of linking objects another run cached.
-      # The macOS build on main is signed and saves no cache, so a pull
-      # request's macOS build has none to restore either.
+      # The macOS and Windows builds on main are signed and save no cache, so
+      # a pull request's macOS or Windows build has none to restore either.
       - name: Cache cargo
-        if: runner.os != 'macOS' && github.event_name != 'workflow_dispatch'
+        if: runner.os == 'Linux' && github.event_name != 'workflow_dispatch'
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
@@ -831,8 +869,42 @@ jobs:
           done
           exit "$missing"
 
+      # Fetches the pinned SignTool and Artifact Signing client, checks their
+      # hashes, and writes the Tauri config that signs with them. Fails when
+      # the release environment lacks the Azure IDs.
+      - name: Prepare Windows signing
+        if: env.SIGN_WINDOWS == 'true'
+        shell: pwsh
+        env:
+          AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+          AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+        run: ./.github/scripts/windows-signing.ps1 -Mode Prepare
+
+      # The Artifact Signing client only accepts this Azure CLI session (see
+      # ExcludeCredentials in the script). It is made from the run's OIDC
+      # token, so there is no client secret to store or rotate.
+      - name: Sign in to Azure for Windows signing
+        if: env.SIGN_WINDOWS == 'true'
+        shell: pwsh
+        env:
+          AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+          AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $token = (Invoke-RestMethod -Uri "$env:ACTIONS_ID_TOKEN_REQUEST_URL&audience=api://AzureADTokenExchange" `
+              -Headers @{ Authorization = "Bearer $env:ACTIONS_ID_TOKEN_REQUEST_TOKEN" }).value
+          Write-Output "::add-mask::$token"
+          az login --service-principal --username $env:AZURE_CLIENT_ID --tenant $env:AZURE_TENANT_ID `
+              --federated-token $token --allow-no-subscriptions --output none
+          if ($LASTEXITCODE -ne 0) { throw 'Azure login failed' }
+
       # Only release runs build the updates, as only they have the key to sign
       # them; tauri.conf.json leaves them off for every other build.
+      #
+      # On Windows main and release builds, the signing config makes Tauri
+      # sign the app before packaging, the NSIS uninstaller while packaging,
+      # and the installer afterwards; each is verified as it is signed. The
+      # update is the signed installer, so the update signature covers it.
       #
       # Without a certificate, Tauri leaves the app signed by the linker alone,
       # as hai_desktop. macOS then applies no local network access given to
@@ -848,6 +920,9 @@ jobs:
           fi
           if [[ "$RUNNER_OS" == macOS ]]; then
             args+=(--config '{"bundle":{"macOS":{"signingIdentity":"-"}}}')
+          fi
+          if [[ "$SIGN_WINDOWS" == true ]]; then
+            args+=(--config "$RUNNER_TEMP/windows-signing/tauri-signing.json")
           fi
           pnpm tauri bundle "${args[@]}"
         env:
@@ -971,6 +1046,23 @@ jobs:
         if: always() && env.SIGN_MACOS == 'true'
         run: rm -f "$RUNNER_TEMP/AuthKey.p8"
 
+      # Checks the installer users download once more, after bundling.
+      - name: Verify the Windows signature
+        if: env.SIGN_WINDOWS == 'true'
+        shell: pwsh
+        run: |
+          $installers = @(Get-ChildItem -LiteralPath "$env:BUNDLE_DIR/nsis" -Filter '*.exe' -File)
+          if ($installers.Count -ne 1) { throw "Expected exactly one NSIS installer, found $($installers.Count)" }
+          ./.github/scripts/windows-signing.ps1 -Mode Verify -File $installers[0].FullName
+
+      - name: Sign out of Azure and remove the signing tools
+        if: always() && env.SIGN_WINDOWS == 'true'
+        shell: pwsh
+        run: |
+          az logout --output none 2>$null
+          Remove-Item -LiteralPath "$env:RUNNER_TEMP/windows-signing" -Recurse -Force -ErrorAction SilentlyContinue
+          $global:LASTEXITCODE = 0
+
       # Uploads every installer as its own artifact, named after the file
       # itself, unarchived so users download the installer directly instead
       # of a zip. Fails if any expected bundle format is missing. A release
@@ -1030,6 +1122,7 @@ jobs:
       - audit-frontend
       - audit-backend
       - zizmor
+      - test-windows-signing
       - lint-frontend
       - lint-backend
       - test-frontend
@@ -1133,9 +1226,11 @@ jobs:
           INSTALLERS: ${{ runner.temp }}/installers
           SCREENSHOTS: ${{ runner.temp }}/flow-screenshots-${{ needs.version.outputs.version }}.zip
           RELEASE_NOTES: >-
-            **Windows:** the installer isn't signed yet, so Microsoft Defender
-            SmartScreen may warn about an unknown publisher when you open it.
-            Choose **More info**, then **Run anyway**.
+            **Windows:** the installer is signed by the Open Home Foundation.
+            Microsoft Defender SmartScreen may still warn about a new release
+            while it builds up reputation. Choose **More info**, check that
+            the publisher is the Open Home Foundation, then choose **Run
+            anyway**.
         run: |
           if gh api "repos/$GH_REPO/git/ref/tags/$VERSION" --silent 2>/dev/null; then
             echo "::error::The tag $VERSION already exists"

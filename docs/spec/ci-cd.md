@@ -4,7 +4,7 @@
 
 - **Immutable releases**: Once a version is released, it cannot be changed
 - **Signed artifacts**: Release binaries are signed where the platform has a
-  signing scheme we've set up (macOS today; Windows is #158)
+  signing scheme we've set up (macOS and Windows)
 - **Reproducible builds**: Same commit = same output, apart from the
   translations (see [Translations](#translations))
 - **Multi-platform**: Build and test on macOS, Windows, Linux
@@ -43,7 +43,8 @@ the jobs and their steps; in short:
 - **Build** produces the installers for each platform and uploads each one as
   an unarchived workflow artifact. On pushes to `main` and in release runs,
   the macOS build is signed and notarized (see
-  [Required Secrets](#required-secrets)). Release runs also build the
+  [Required Secrets](#required-secrets)) and the Windows build is signed
+  (see [Windows signing](../windows-signing.md)). Release runs also build the
   updates the installer updates itself with, and sign them.
 
 A new push to a pull request cancels the run for the push before it. Only
@@ -186,8 +187,9 @@ Alphas and betas are marked as prereleases.
 
 ### Release notes
 
-Each release starts with a fixed note in the workflow (that the Windows installer
-isn't signed yet), followed by GitHub's
+Each release starts with a fixed note in the workflow (that SmartScreen may
+still warn about the signed Windows installer while it builds up reputation),
+followed by GitHub's
 [generated release notes](https://docs.github.com/en/repositories/releasing-projects-on-github/automatically-generated-release-notes):
 the pull requests merged since the previous release, grouped by label as
 configured in [`.github/release.yml`](../../.github/release.yml). They start
@@ -210,7 +212,7 @@ names into dots on upload, so the release job does that first, and
 | File | Platform |
 |------|----------|
 | `Home.Assistant.Installer_<version>_universal.dmg` | macOS, signed and notarized |
-| `Home.Assistant.Installer_<version>_x64-setup.exe` | Windows (NSIS), not signed yet (#158) |
+| `Home.Assistant.Installer_<version>_x64-setup.exe` | Windows (NSIS), signed |
 | `Home.Assistant.Installer_<version>_amd64.deb` | Linux |
 | `Home.Assistant.Installer-<version>-1.x86_64.rpm` | Linux |
 | `Home.Assistant.Installer_<version>_amd64.AppImage` | Linux |
@@ -313,8 +315,12 @@ way.
 The workflow uses no repository secrets.
 
 Secrets of the protected `release` environment, which only `main` may deploy
-to. The macOS build job binds to this environment on pushes to `main` and in
-release runs, signs and notarizes the app and the DMG, and uploads the result.
+to. The macOS and Windows build jobs bind to this environment on pushes to
+`main` and in release runs; macOS signs and notarizes the app and the DMG,
+Windows signs the app and the installer, and both upload the result. Windows
+signing uses no secrets, only the `AZURE_CLIENT_ID` and `AZURE_TENANT_ID`
+variables of the environment and the run's OIDC token (see
+[Windows signing](../windows-signing.md)).
 Pull request builds don't reference the environment and stay unsigned. The
 `translations` job binds to it too, so only `main` can use the Lokalise
 token.
