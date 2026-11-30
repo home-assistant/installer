@@ -348,6 +348,7 @@
   "views.proxmox.proxmox_progress_view.uploading": "Uploading",
   "views.proxmox.proxmox_progress_view.uploading_image_to_proxmox": "Uploading image to Proxmox",
   "views.proxmox.proxmox_progress_view.stopped_nothing_created": "Installation stopped. Nothing was created on Proxmox.",
+  "views.proxmox.proxmox_progress_view.vm_not_running": "VM {vm_id} isn't running. Start it in Proxmox, then try again.",
   "components.install_success.app_store": "App Store",
   "common.vm.step_onboard": "Create your user account and start automating!",
   "components.install_success.companion_app": "Get the Home Assistant Companion App",
