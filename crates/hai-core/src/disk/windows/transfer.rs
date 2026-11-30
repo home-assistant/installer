@@ -48,6 +48,72 @@ impl DiskIo for File {
     }
 }
 
+/// What the transfer was doing. A failure names it in the log, so a report
+/// shows which part of the write failed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Step {
+    ReadImage,
+    ClearEnd,
+    ClearStart,
+    WriteBody,
+    VerifyBody,
+    WriteStart,
+    VerifyStart,
+}
+
+impl Step {
+    fn text(self) -> &'static str {
+        match self {
+            Self::ReadImage => "reading the image",
+            Self::ClearEnd => "clearing the end of the drive",
+            Self::ClearStart => "clearing the start of the drive",
+            Self::WriteBody => "writing the image",
+            Self::VerifyBody => "reading back the image",
+            Self::WriteStart => "writing the start of the image",
+            Self::VerifyStart => "reading back the start of the image",
+        }
+    }
+}
+
+fn drive_error(step: Step) -> impl FnOnce(std::io::Error) -> Error {
+    move |error| in_step(step, device_io_error(error))
+}
+
+fn drive_write_error(
+    step: Step,
+    written: u64,
+    image_size: u64,
+) -> impl FnOnce(std::io::Error) -> Error {
+    move |error| in_step(step, device_write_error(error, written, image_size))
+}
+
+fn image_error(error: std::io::Error) -> Error {
+    in_step(Step::ReadImage, Error::Io(error))
+}
+
+/// `error` with `step` in its text. Windows checks access on every write, not
+/// only when the drive is opened, so security software such as Controlled
+/// folder access can let the open through and refuse the writes: on the drive
+/// that is not a file problem but the same block as a refused open.
+fn in_step(step: Step, error: Error) -> Error {
+    let named = |error: std::io::Error| {
+        std::io::Error::new(error.kind(), format!("{}: {error}", step.text()))
+    };
+    match error {
+        Error::Io(error)
+            if step != Step::ReadImage && error.kind() == std::io::ErrorKind::PermissionDenied =>
+        {
+            Error::DriveAccessDenied {
+                step: step.text(),
+                error,
+            }
+        }
+        Error::Io(error) => Error::Io(named(error)),
+        Error::DriveIo(error) => Error::DriveIo(named(error)),
+        other => other,
+    }
+}
+
 pub(super) fn transfer(
     source: &mut (impl Read + Seek),
     device: &mut impl DiskIo,
@@ -59,35 +125,41 @@ pub(super) fn transfer(
     validate_sizes(image_size, disk_size)?;
     let prefix_size = image_size.min(METADATA_SIZE as u64) as usize;
     let mut prefix = vec![0; prefix_size];
-    source.read_exact(&mut prefix)?;
+    source.read_exact(&mut prefix).map_err(image_error)?;
 
     // MSFT_Disk.Clear zeroes the first and last MiB. Do the same through our
     // retained handle: Clear-Disk's separate process cannot own our locks.
     let zeros = vec![0; METADATA_SIZE];
     device
         .seek(SeekFrom::Start(disk_size - METADATA_SIZE as u64))
-        .map_err(device_io_error)?;
-    device.write_all(&zeros).map_err(device_io_error)?;
-    device.rewind().map_err(device_io_error)?;
-    device.write_all(&zeros).map_err(device_io_error)?;
-    device.sync_all().map_err(device_io_error)?;
+        .map_err(drive_error(Step::ClearEnd))?;
+    device
+        .write_all(&zeros)
+        .map_err(drive_error(Step::ClearEnd))?;
+    device.rewind().map_err(drive_error(Step::ClearStart))?;
+    device
+        .write_all(&zeros)
+        .map_err(drive_error(Step::ClearStart))?;
+    device.sync_all().map_err(drive_error(Step::ClearStart))?;
 
     // Like Etcher's Windows writer, publish the first buffer last so new
     // partitions cannot mount during the body write. Old volumes stay locked.
     device
         .seek(SeekFrom::Start(prefix_size as u64))
-        .map_err(device_io_error)?;
+        .map_err(drive_error(Step::WriteBody))?;
     let mut buffer = vec![0; WRITE_BUFFER_SIZE];
     let mut written = 0;
     let mut last_progress = 0;
     let body_size = image_size - prefix_size as u64;
     while written < body_size {
         let count = (body_size - written).min(buffer.len() as u64) as usize;
-        source.read_exact(&mut buffer[..count])?;
+        source
+            .read_exact(&mut buffer[..count])
+            .map_err(image_error)?;
         // A full device reports how much of the image fit
         device
             .write_all(&buffer[..count])
-            .map_err(|error| device_write_error(error, written, image_size))?;
+            .map_err(drive_write_error(Step::WriteBody, written, image_size))?;
         written += count as u64;
         if written - last_progress >= PROGRESS_UPDATE_INTERVAL {
             last_progress = written;
@@ -97,7 +169,7 @@ pub(super) fn transfer(
             // progress honest.
             device
                 .sync_all()
-                .map_err(|error| device_write_error(error, written, image_size))?;
+                .map_err(drive_write_error(Step::WriteBody, written, image_size))?;
             send_progress(
                 progress,
                 FlashProgress::new(
@@ -111,7 +183,7 @@ pub(super) fn transfer(
     }
     device
         .sync_all()
-        .map_err(|error| device_write_error(error, written, image_size))?;
+        .map_err(drive_write_error(Step::WriteBody, written, image_size))?;
 
     if verify {
         send_progress(
@@ -126,13 +198,17 @@ pub(super) fn transfer(
         verify_body(source, device, prefix_size as u64, image_size, progress)?;
     }
 
-    device.rewind().map_err(device_io_error)?;
-    device.write_all(&prefix).map_err(device_io_error)?;
-    device.sync_all().map_err(device_io_error)?;
+    device.rewind().map_err(drive_error(Step::WriteStart))?;
+    device
+        .write_all(&prefix)
+        .map_err(drive_error(Step::WriteStart))?;
+    device.sync_all().map_err(drive_error(Step::WriteStart))?;
     if verify {
-        device.rewind().map_err(device_io_error)?;
+        device.rewind().map_err(drive_error(Step::VerifyStart))?;
         let mut actual = vec![0; prefix_size];
-        device.read_exact(&mut actual).map_err(device_io_error)?;
+        device
+            .read_exact(&mut actual)
+            .map_err(drive_error(Step::VerifyStart))?;
         if actual != prefix {
             return Err(Error::DriveVerificationFailed);
         }
@@ -161,20 +237,22 @@ fn verify_body(
     image_size: u64,
     progress: &Sender<FlashProgress>,
 ) -> Result<()> {
-    source.seek(SeekFrom::Start(offset))?;
+    source.seek(SeekFrom::Start(offset)).map_err(image_error)?;
     device
         .seek(SeekFrom::Start(offset))
-        .map_err(device_io_error)?;
+        .map_err(drive_error(Step::VerifyBody))?;
     let mut expected = vec![0; WRITE_BUFFER_SIZE];
     let mut actual = vec![0; WRITE_BUFFER_SIZE];
     let mut verified = 0;
     let mut last_progress = 0;
     while verified < image_size - offset {
         let count = (image_size - offset - verified).min(expected.len() as u64) as usize;
-        source.read_exact(&mut expected[..count])?;
+        source
+            .read_exact(&mut expected[..count])
+            .map_err(image_error)?;
         device
             .read_exact(&mut actual[..count])
-            .map_err(device_io_error)?;
+            .map_err(drive_error(Step::VerifyBody))?;
         if expected[..count] != actual[..count] {
             return Err(Error::DriveVerificationFailed);
         }
@@ -417,39 +495,88 @@ mod tests {
         }
     }
 
+    const FAILING_SIZE: usize = 2 * METADATA_SIZE;
+
+    /// The error of a verified transfer of a two-MiB image to `disk`
+    fn failed_transfer(image: &mut (impl Read + Seek), disk: &mut Disk) -> Error {
+        let (tx, _rx) = std::sync::mpsc::channel();
+        transfer(
+            image,
+            disk,
+            FAILING_SIZE as u64,
+            (4 * METADATA_SIZE) as u64,
+            true,
+            &tx,
+        )
+        .unwrap_err()
+    }
+
     #[test]
     fn failures_of_the_drive_are_not_blamed_on_the_image() {
-        const SIZE: usize = 2 * METADATA_SIZE;
-        fn run(image: &mut (impl Read + Seek), disk: &mut Disk) -> Error {
-            let (tx, _rx) = std::sync::mpsc::channel();
-            transfer(
-                image,
-                disk,
-                SIZE as u64,
-                (4 * METADATA_SIZE) as u64,
-                true,
-                &tx,
-            )
-            .unwrap_err()
-        }
-
         // Reading the body back fails on the drive
         let mut disk = Disk::new();
         disk.fail_read_at = Some(METADATA_SIZE as u64);
-        let error = run(source(SIZE).as_file_mut(), &mut disk);
-        assert!(matches!(error, Error::DriveIo(_)), "{error:?}");
+        let error = failed_transfer(source(FAILING_SIZE).as_file_mut(), &mut disk);
+        assert!(
+            matches!(&error, Error::DriveIo(inner) if inner.to_string() == "reading back the image: CRC error"),
+            "{error:?}"
+        );
 
         // The drive reports itself full where it is cleared
         let mut disk = Disk::new();
         disk.fail_write_at = Some((3 * METADATA_SIZE) as u64);
         disk.write_error = io::ErrorKind::StorageFull;
-        let error = run(source(SIZE).as_file_mut(), &mut disk);
-        assert!(matches!(error, Error::DriveIo(_)), "{error:?}");
+        let error = failed_transfer(source(FAILING_SIZE).as_file_mut(), &mut disk);
+        assert!(
+            matches!(&error, Error::DriveIo(inner)
+                if inner.kind() == io::ErrorKind::StorageFull
+                    && inner.to_string().starts_with("clearing the end of the drive: ")),
+            "{error:?}"
+        );
 
         // This computer can't read the image again for the check
-        let mut image = ReadOnce(source(SIZE).into_file(), false);
-        let error = run(&mut image, &mut Disk::new());
-        assert!(matches!(error, Error::Io(_)), "{error:?}");
+        let mut image = ReadOnce(source(FAILING_SIZE).into_file(), false);
+        let error = failed_transfer(&mut image, &mut Disk::new());
+        assert!(
+            matches!(&error, Error::Io(inner) if inner.to_string() == "reading the image: image gone"),
+            "{error:?}"
+        );
+    }
+
+    #[test]
+    fn a_refused_drive_write_names_its_step() {
+        for (offset, step) in [
+            (3 * METADATA_SIZE, "clearing the end of the drive"),
+            (0, "clearing the start of the drive"),
+            (METADATA_SIZE, "writing the image"),
+        ] {
+            let mut disk = Disk::new();
+            disk.fail_write_at = Some(offset as u64);
+            disk.write_error = io::ErrorKind::PermissionDenied;
+            let error = failed_transfer(source(FAILING_SIZE).as_file_mut(), &mut disk);
+            match &error {
+                Error::DriveAccessDenied {
+                    step: failed,
+                    error: inner,
+                } => {
+                    assert_eq!(*failed, step);
+                    assert_eq!(inner.kind(), io::ErrorKind::PermissionDenied);
+                }
+                other => panic!("{step}: {other:?}"),
+            }
+        }
+    }
+
+    #[test]
+    fn a_refused_image_read_is_not_blamed_on_the_drive() {
+        let error = in_step(
+            Step::ReadImage,
+            Error::Io(io::ErrorKind::PermissionDenied.into()),
+        );
+        assert!(
+            matches!(&error, Error::Io(inner) if inner.kind() == io::ErrorKind::PermissionDenied),
+            "{error:?}"
+        );
     }
 
     #[test]

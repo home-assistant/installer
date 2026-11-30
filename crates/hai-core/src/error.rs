@@ -78,6 +78,15 @@ pub enum Error {
     #[error("Drive I/O error: {0}")]
     DriveIo(std::io::Error),
 
+    /// Windows refused access to a drive the installer had already opened,
+    /// usually security software such as Controlled folder access. `step` is
+    /// a fixed text naming what was being done, for the log.
+    #[error("Access to the drive was refused while {step}: {error}")]
+    DriveAccessDenied {
+        step: &'static str,
+        error: std::io::Error,
+    },
+
     #[error("The drive didn't read back what was written")]
     DriveVerificationFailed,
 

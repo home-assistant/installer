@@ -136,6 +136,8 @@ impl CommandError {
             Error::UtmVmNameTaken(message) => return Self::with_message("utm_vm_name_taken", message, false),
             Error::DriveDisconnected => ("drive_disconnected", "The drive was disconnected. Reconnect it and select it again.", false),
             Error::DriveIo(_) => return Self::with_message("drive_io", &hai_core::message!("backend.disk.drive_io"), true),
+            // Same fix as a drive Windows refuses to open; the log tells the two apart
+            Error::DriveAccessDenied { .. } => return Self::with_message("permission_denied", &hai_core::message!("backend.disk.write_blocked"), false).with_diagnostic("drive_access_denied"),
             Error::DriveVerificationFailed => return Self::with_message("drive_verification_failed", &hai_core::message!("backend.disk.drive_verification_failed"), false),
             Error::WriteProtected => ("write_protected", "The drive is write-protected. Unlock the SD card or choose another drive.", false),
             Error::UnsupportedSectorSize(_) => ("unsupported_sector_size", "This drive uses a sector size Home Assistant can't start from. Choose another drive.", false),
@@ -290,6 +292,26 @@ mod tests {
         assert_eq!(
             unknown.details["message_key"],
             "backend.disk.unknown_backing"
+        );
+    }
+
+    #[test]
+    fn a_refused_drive_write_says_windows_blocked_it() {
+        let refused = CommandError::from(Error::DriveAccessDenied {
+            step: "clearing the end of the drive",
+            error: std::io::Error::from(std::io::ErrorKind::PermissionDenied),
+        });
+        assert_eq!(refused.code, "permission_denied");
+        assert_eq!(refused.details["message_key"], "backend.disk.write_blocked");
+        assert!(!refused.retryable);
+        // The log keeps the step, which the user's message leaves out
+        assert_eq!(refused.diagnostic, "drive_access_denied");
+        let cause = refused.cause.unwrap();
+        assert!(
+            cause.starts_with(
+                "Access to the drive was refused while clearing the end of the drive: "
+            ),
+            "{cause}"
         );
     }
 
