@@ -182,6 +182,31 @@ jobs:
         with:
           version: latest
 
+  # The Windows signing script and NSIS hook only run for real on main, so
+  # their failure handling is tested here against a mock signer. Nothing is
+  # signed and no installer is run.
+  test-windows-signing:
+    name: Test Windows signing guards
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install NSIS
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y nsis
+
+      - name: Test the signing script and NSIS hook
+        shell: pwsh
+        run: |
+          ./.github/scripts/windows-signing.tests.ps1
+          ./.github/scripts/windows-signing-nsis.tests.ps1
+
   lint-frontend:
     name: Lint Frontend
     if: github.event_name != 'schedule'
@@ -673,11 +698,15 @@ jobs:
     # may deploy to, so pull request builds never see them and stay unsigned.
     # Release runs also sign the updates the installer updates itself with,
     # on every platform, with the update key from the same environment.
+    #
+    # The Windows build of main and of releases is signed too, but not here:
+    # it only compiles, and hands the result to the sign-windows job.
     environment: ${{ (github.event_name == 'workflow_dispatch' || (matrix.os == 'macos-latest' && github.event_name != 'pull_request')) && 'release' || '' }}
     env:
       BUILD_TARGET: ${{ matrix.target }}
       BUNDLE_DIR: target/${{ matrix.target }}/release/bundle
       SIGN_MACOS: ${{ matrix.os == 'macos-latest' && github.event_name != 'pull_request' }}
+      SIGN_WINDOWS: ${{ matrix.os == 'windows-latest' && github.event_name != 'pull_request' }}
       SIGN_UPDATES: ${{ github.event_name == 'workflow_dispatch' }}
       # Bundles hai-live, the program on the live USB stick. Only release
       # builds use it, so other builds don't need hai-live built first.
@@ -735,10 +764,10 @@ jobs:
 
       # Signed and release builds are what users install, so they compile
       # everything themselves instead of linking objects another run cached.
-      # The macOS build on main is signed and saves no cache, so a pull
-      # request's macOS build has none to restore either.
+      # The macOS and Windows builds on main are signed and save no cache, so
+      # a pull request's macOS or Windows build has none to restore either.
       - name: Cache cargo
-        if: runner.os != 'macOS' && github.event_name != 'workflow_dispatch'
+        if: runner.os == 'Linux' && github.event_name != 'workflow_dispatch'
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
@@ -839,7 +868,7 @@ jobs:
       # Home Assistant Installer to it, and finds no Home Assistant on the
       # network. Signed ad hoc, the app is io.home-assistant.installer.
       - name: Bundle
-        if: env.SIGN_MACOS != 'true'
+        if: env.SIGN_MACOS != 'true' && env.SIGN_WINDOWS != 'true'
         shell: bash
         run: |
           args=(--target "$BUILD_TARGET" --config "$LIVE_USB_CONFIG")
@@ -976,45 +1005,159 @@ jobs:
       # of a zip. Fails if any expected bundle format is missing. A release
       # run's updates and signatures go up the same way.
       - name: Upload installers
+        if: env.SIGN_WINDOWS != 'true'
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
-            const path = require('path')
             const {pathToFileURL} = require('url')
-            // @actions/artifact is ESM-only; import it from the project's locked node_modules
-            const {default: artifact} = await import(pathToFileURL(
-              path.join(process.env.GITHUB_WORKSPACE, 'node_modules', '@actions', 'artifact', 'lib', 'artifact.js')
+            const {default: uploadInstallers} = await import(pathToFileURL(
+              `${process.env.GITHUB_WORKSPACE}/.github/scripts/upload-installers.mjs`
             ).href)
+            await uploadInstallers({core, glob})
 
-            const formats = {
-              Linux: ['deb/*.deb', 'rpm/*.rpm', 'appimage/*.AppImage'],
-              macOS: ['dmg/*.dmg'],
-              Windows: ['nsis/*.exe'],
-            }[process.env.RUNNER_OS]
-            // The updates and their signatures, which only release runs build
-            const updates = process.env.SIGN_UPDATES !== 'true' ? [] : {
-              Linux: ['deb/*.deb.sig', 'rpm/*.rpm.sig', 'appimage/*.AppImage.sig'],
-              macOS: ['macos/*.app.tar.gz', 'macos/*.app.tar.gz.sig'],
-              Windows: ['nsis/*.exe.sig'],
-            }[process.env.RUNNER_OS]
+      # The Windows build of main and of releases is bundled and signed by the
+      # sign-windows job. The manifests go along so a release run bundles with
+      # the version it wrote into them.
+      - name: Hand the Windows build to the signing job
+        if: env.SIGN_WINDOWS == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-build
+          retention-days: 1
+          if-no-files-found: error
+          path: |
+            Cargo.toml
+            Cargo.lock
+            target/${{ matrix.target }}/release/hai-desktop.exe
+            target/x86_64-unknown-linux-musl/release/hai-live
 
-            for (const format of [...formats, ...updates]) {
-              const files = await (await glob.create(`${process.env.BUNDLE_DIR}/${format}`)).glob()
-              if (files.length !== 1) {
-                core.setFailed(`Expected exactly one installer for ${format}, found ${files.length}: ${files.join(', ')}`)
-                return
-              }
-              core.info(`Uploading ${path.basename(files[0])}`)
-              await artifact.uploadArtifact(
-                path.basename(files[0]), files, path.dirname(files[0]), {skipArchive: true}
-              )
-            }
+  # Bundles and signs the Windows build of main and of releases with the Open
+  # Home Foundation's Azure Artifact Signing account (docs/windows-signing.md).
+  # This is the only job that can sign: Azure only accepts OIDC tokens for the
+  # `release` environment of this repository, and only this job both binds to
+  # it and may request a token. It compiles nothing, so no cargo build script,
+  # proc macro or frontend build ever runs where the token can be requested.
+  sign-windows:
+    name: Sign (x86_64-pc-windows-msvc)
+    needs: build
+    if: ${{ !cancelled() && needs.build.result == 'success' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
+    runs-on: windows-latest
+    environment: release
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      BUILD_TARGET: x86_64-pc-windows-msvc
+      BUNDLE_DIR: target/x86_64-pc-windows-msvc/release/bundle
+      LIVE_USB_CONFIG: crates/hai-desktop/tauri.live-usb.conf.json
+      SIGN_UPDATES: ${{ github.event_name == 'workflow_dispatch' }}
+      SIGN_WINDOWS: true
+      # These name the account, not a credential: only this job's OIDC token
+      # may sign with it.
+      WINDOWS_SIGNING_ENDPOINT: https://weu.codesigning.azure.net/
+      WINDOWS_SIGNING_ACCOUNT: openhomefoundation
+      WINDOWS_SIGNING_PROFILE: ohf-public
+      WINDOWS_SIGNING_PUBLISHER: Open Home Foundation
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-  # A release run releases the installers the build job produced in this
-  # same run, once every other job has passed, as a draft that someone
-  # finishes and publishes by hand (an alpha anyone with write access, a beta
-  # or stable release an admin); until then nobody without write access can
-  # see it.
+      # The Tauri CLI, to bundle. pnpm runs no dependency build scripts
+      # (allowBuilds), and without a cache nothing another run wrote is used.
+      - name: Setup Node and install
+        uses: $/.github/actions/setup
+        with:
+          cache: false
+
+      # Tauri reads the workspace with cargo metadata while bundling; nothing
+      # is compiled.
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Download the Windows build
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: windows-build
+          path: ${{ github.workspace }}
+
+      # Fetches the pinned SignTool and Artifact Signing client, checks their
+      # hashes, and writes the Tauri config that signs with them. Fails when
+      # the release environment lacks the Azure IDs.
+      - name: Prepare Windows signing
+        shell: pwsh
+        env:
+          AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+          AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+        run: ./.github/scripts/windows-signing.ps1 -Mode Prepare
+
+      # The Artifact Signing client only accepts this Azure CLI session (see
+      # ExcludeCredentials in the script). It is made from the run's OIDC
+      # token, so there is no client secret to store or rotate.
+      - name: Sign in to Azure
+        shell: pwsh
+        env:
+          AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+          AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $token = (Invoke-RestMethod -Uri "$env:ACTIONS_ID_TOKEN_REQUEST_URL&audience=api://AzureADTokenExchange" `
+              -Headers @{ Authorization = "Bearer $env:ACTIONS_ID_TOKEN_REQUEST_TOKEN" }).value
+          Write-Output "::add-mask::$token"
+          az login --service-principal --username $env:AZURE_CLIENT_ID --tenant $env:AZURE_TENANT_ID `
+              --federated-token $token --allow-no-subscriptions --output none
+          if ($LASTEXITCODE -ne 0) { throw 'Azure login failed' }
+
+      # The signing config makes Tauri sign the app before packaging, the
+      # NSIS uninstaller while packaging, and the installer afterwards; each
+      # is verified as it is signed. In a release run, the update is the
+      # signed installer, so the update signature covers it.
+      - name: Bundle (signed)
+        shell: bash
+        run: |
+          args=(--target "$BUILD_TARGET" --config "$LIVE_USB_CONFIG"
+            --config "$RUNNER_TEMP/windows-signing/tauri-signing.json")
+          if [[ "$SIGN_UPDATES" == true ]]; then
+            args+=(--config '{"bundle":{"createUpdaterArtifacts":true}}')
+          fi
+          pnpm tauri bundle "${args[@]}"
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ github.event_name == 'workflow_dispatch' && secrets.TAURI_SIGNING_PRIVATE_KEY || '' }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ github.event_name == 'workflow_dispatch' && secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD || '' }}
+
+      # Checks the installer users download once more, after bundling.
+      - name: Verify the signature
+        shell: pwsh
+        run: |
+          $installers = @(Get-ChildItem -LiteralPath "$env:BUNDLE_DIR/nsis" -Filter '*.exe' -File)
+          if ($installers.Count -ne 1) { throw "Expected exactly one NSIS installer, found $($installers.Count)" }
+          ./.github/scripts/windows-signing.ps1 -Mode Verify -File $installers[0].FullName
+
+      - name: Sign out of Azure and remove the signing tools
+        if: always()
+        shell: pwsh
+        run: |
+          az logout --output none 2>$null
+          Remove-Item -LiteralPath "$env:RUNNER_TEMP/windows-signing" -Recurse -Force -ErrorAction SilentlyContinue
+          $global:LASTEXITCODE = 0
+
+      - name: Upload installers
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const {pathToFileURL} = require('url')
+            const {default: uploadInstallers} = await import(pathToFileURL(
+              `${process.env.GITHUB_WORKSPACE}/.github/scripts/upload-installers.mjs`
+            ).href)
+            await uploadInstallers({core, glob})
+
+  # A release run releases the installers the build and sign-windows jobs
+  # produced in this same run, once every other job has passed, as a draft
+  # that someone finishes and publishes by hand (an alpha anyone with write
+  # access, a beta or stable release an admin); until then nobody without
+  # write access can see it.
   release:
     name: Release
     # Without !cancelled(), a job that failed or was skipped anywhere upstream
@@ -1030,6 +1173,7 @@ jobs:
       - audit-frontend
       - audit-backend
       - zizmor
+      - test-windows-signing
       - lint-frontend
       - lint-backend
       - test-frontend
@@ -1038,6 +1182,7 @@ jobs:
       - test-backend
       - translations
       - build
+      - sign-windows
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -1133,9 +1278,11 @@ jobs:
           INSTALLERS: ${{ runner.temp }}/installers
           SCREENSHOTS: ${{ runner.temp }}/flow-screenshots-${{ needs.version.outputs.version }}.zip
           RELEASE_NOTES: >-
-            **Windows:** the installer isn't signed yet, so Microsoft Defender
-            SmartScreen may warn about an unknown publisher when you open it.
-            Choose **More info**, then **Run anyway**.
+            **Windows:** the installer is signed by the Open Home Foundation.
+            Microsoft Defender SmartScreen may still warn about a new release
+            while it builds up reputation. Choose **More info**, check that
+            the publisher is the Open Home Foundation, then choose **Run
+            anyway**.
         run: |
           if gh api "repos/$GH_REPO/git/ref/tags/$VERSION" --silent 2>/dev/null; then
             echo "::error::The tag $VERSION already exists"
