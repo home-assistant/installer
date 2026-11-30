@@ -131,7 +131,6 @@ describe("success-view next steps", () => {
   }
 
   for (const [board, url] of [
-    ["rpi3-64", "https://www.home-assistant.io/installation/raspberrypi/"],
     ["rpi4-64", "https://www.home-assistant.io/installation/raspberrypi/"],
     ["rpi5-64", "https://www.home-assistant.io/installation/raspberrypi/"],
     ["odroid-c2", "https://www.home-assistant.io/installation/odroid/"],

@@ -52,13 +52,6 @@ fn mock_haos_release() -> HaosRelease {
                 size: 322_239_272,
             },
             HaosImage {
-                board: "rpi3-64".to_string(),
-                format: ImageFormat::Raw,
-                download_url: "https://github.com/home-assistant/operating-system/releases/download/16.3/haos_rpi3-64-16.3.img.xz".to_string(),
-                digest: None,
-                size: 311_438_560,
-            },
-            HaosImage {
                 board: "odroid-n2".to_string(),
                 format: ImageFormat::Raw,
                 download_url: "https://github.com/home-assistant/operating-system/releases/download/16.3/haos_odroid-n2-16.3.img.xz".to_string(),

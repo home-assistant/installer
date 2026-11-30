@@ -65,17 +65,6 @@ export const MOCK_MANIFEST: DeviceManifest = {
         board: "rpi4-64",
       },
     },
-    {
-      id: "rpi3",
-      name: "Raspberry Pi 3",
-      category: "raspberry_pi",
-      image_url: "/assets/devices/raspberry_pi_3.png",
-      haos: {
-        minimum_storage_bytes: 16_000_000_000,
-        recommended_storage_bytes: 32_000_000_000,
-        board: "rpi3-64",
-      },
-    },
     // ODROID devices
     {
       id: "odroid-n2",
@@ -214,14 +203,6 @@ export const MOCK_HAOS_RELEASE: HaosRelease = {
       download_url:
         "https://github.com/home-assistant/operating-system/releases/download/16.3/haos_rpi4-64-16.3.img.xz",
       size: 322_239_272,
-      digest: null,
-    },
-    {
-      board: "rpi3-64",
-      format: "raw",
-      download_url:
-        "https://github.com/home-assistant/operating-system/releases/download/16.3/haos_rpi3-64-16.3.img.xz",
-      size: 311_438_560,
       digest: null,
     },
     {

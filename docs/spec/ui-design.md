@@ -54,7 +54,6 @@ High-quality product photos or illustrations for:
 |--------|--------------|
 | Raspberry Pi 5 | Product photo |
 | Raspberry Pi 4 | Product photo |
-| Raspberry Pi 3 | Product photo |
 | ODROID-N2+ | Product photo |
 | ODROID-M1S | Product photo |
 | Home Assistant Yellow | Product photo |
@@ -209,11 +208,11 @@ installer opens in, Let's go keeps its place when the row appears.
 │  │                       │  │                       │               │
 │  │  ┌─────────────────┐  │  │  ┌─────────────────┐  │               │
 │  │  │                 │  │  │  │                 │  │               │
-│  │  │ [Pi 3 photo]    │  │  │  │ [ODROID photo]  │  │               │
+│  │  │ [ODROID photo]  │  │  │  │ [ODROID photo]  │  │               │
 │  │  │                 │  │  │  │                 │  │               │
 │  │  └─────────────────┘  │  │  └─────────────────┘  │               │
 │  │                       │  │                       │               │
-│  │   Raspberry Pi 3      │  │   ODROID-N2+          │               │
+│  │   ODROID-N2+          │  │   ODROID-M1S          │               │
 │  │                       │  │                       │               │
 │  └───────────────────────┘  └───────────────────────┘               │
 │                                                                     │
