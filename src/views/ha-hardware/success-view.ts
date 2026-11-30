@@ -63,9 +63,11 @@ export class HaHardwareSuccessView extends LitElement {
     return html`
       <install-success
         .heading=${localize("common.success.almost_there")}
-        .subtitle=${writesHaos
-          ? localize("common.success.subtitle")
-          : localize("views.ha_hardware.success_view.subtitle")}
+        .subtitle=${
+          writesHaos
+            ? localize("common.success.subtitle")
+            : localize("views.ha_hardware.success_view.subtitle")
+        }
         .formatWarning=${true}
         .companion=${false}
         .steps=${[

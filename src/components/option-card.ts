@@ -51,9 +51,7 @@ const ICON_PATHS = {
 
 /** The icons an option card can show; `sbc` is a photo of a board. */
 export type OptionCardIcon =
-  | "sbc"
-  | keyof typeof ICON_FILES
-  | keyof typeof ICON_PATHS;
+  "sbc" | keyof typeof ICON_FILES | keyof typeof ICON_PATHS;
 
 // An attribute in a template isn't type-checked, so look the icon up as any
 // string, and only among the map's own keys
@@ -251,15 +249,19 @@ export class OptionCard extends CardButton {
         <div class="icon-container">${this._renderIcon()}</div>
         <div class="heading">
           <p class="title" id="title">${this.heading}</p>
-          ${this.tag
-            ? html`<span class="tag" id="tag">${this.tag}</span>`
-            : nothing}
+          ${
+            this.tag
+              ? html`<span class="tag" id="tag">${this.tag}</span>`
+              : nothing
+          }
         </div>
-        ${this.external
-          ? html`<span class="sr-only" id="external"
-              >${localize("common.opens_in_browser")}</span
-            >`
-          : nothing}
+        ${
+          this.external
+            ? html`<span class="sr-only" id="external"
+                >${localize("common.opens_in_browser")}</span
+              >`
+            : nothing
+        }
         <p class="description" id="description">${this.description}</p>
         <slot id="more"></slot>
         <slot name="end"></slot>

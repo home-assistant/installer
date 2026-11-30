@@ -24,10 +24,7 @@ const MISSES_TO_FORGET = 2;
  * its owner has yet to onboard it, it is onboarded, or it didn't tell.
  */
 export type HomeAssistantState =
-  | "installing"
-  | "not_onboarded"
-  | "onboarded"
-  | "unknown";
+  "installing" | "not_onboarded" | "onboarded" | "unknown";
 
 export interface FoundHomeAssistant {
   /** Where it answers: an IPv4 address, with the port unless that is 80 */

@@ -111,11 +111,13 @@ export abstract class DialogBase extends LitElement {
   protected renderTitle(heading: unknown, tone: "info" | "warning" = "info") {
     return html`
       <span slot="label" class="dialog-title ${tone}">
-        ${tone === "warning"
-          ? html`<span class="warning-icon" aria-hidden="true">⚠️</span>`
-          : html`<span class="info-icon" aria-hidden="true"
-              >${renderIcon(mdiInformation)}</span
-            >`}
+        ${
+          tone === "warning"
+            ? html`<span class="warning-icon" aria-hidden="true">⚠️</span>`
+            : html`<span class="info-icon" aria-hidden="true"
+                >${renderIcon(mdiInformation)}</span
+              >`
+        }
         ${heading}
       </span>
     `;

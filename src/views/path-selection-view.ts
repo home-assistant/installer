@@ -109,9 +109,13 @@ export class PathSelectionView extends LitElement {
     return html`
       <option-card
         heading=${localize("common.virtual_machine")}
-        description=${this._vmNeedsAppleSilicon
-          ? localize("views.path_selection_view.needs_a_mac_with_apple_silicon")
-          : localize("views.path_selection_view.utm_description")}
+        description=${
+          this._vmNeedsAppleSilicon
+            ? localize(
+                "views.path_selection_view.needs_a_mac_with_apple_silicon"
+              )
+            : localize("views.path_selection_view.utm_description")
+        }
         icon="vm"
         data-path="vm"
         @click=${this._onSelectPath}

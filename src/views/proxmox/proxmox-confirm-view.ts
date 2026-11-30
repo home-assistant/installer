@@ -67,12 +67,14 @@ export class ProxmoxConfirmView extends LitElement {
               ${localize("views.proxmox.proxmox_confirm_view.bridge_summary", {
                 bridge: config.bridge,
               })}
-              ${config.vlan_tag != null
-                ? html`<br />${localize(
-                      "views.proxmox.proxmox_confirm_view.vlan_tag_value",
-                      { tag: config.vlan_tag }
-                    )}`
-                : ""}
+              ${
+                config.vlan_tag != null
+                  ? html`<br />${localize(
+                        "views.proxmox.proxmox_confirm_view.vlan_tag_value",
+                        { tag: config.vlan_tag }
+                      )}`
+                  : ""
+              }
             </p>`
         )}
 

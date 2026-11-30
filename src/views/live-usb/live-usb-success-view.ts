@@ -92,56 +92,66 @@ export class LiveUsbSuccessView extends LitElement {
     return html`
       <install-success
         .heading=${localize("common.success.almost_there")}
-        .subtitle=${iso
-          ? localize("views.live_usb.live_usb_success_view.iso_saved")
-          : localize("views.live_usb.live_usb_success_view.usb_ready")}
+        .subtitle=${
+          iso
+            ? localize("views.live_usb.live_usb_success_view.iso_saved")
+            : localize("views.live_usb.live_usb_success_view.usb_ready")
+        }
         .formatWarning=${!iso}
         .companion=${false}
-        .steps=${iso
-          ? [
-              localize("views.live_usb.live_usb_success_view.write_the_iso"),
-              ...boot,
-            ]
-          : [
-              ...ejectStep(selections),
-              localize(
-                "views.live_usb.live_usb_success_view.plug_in_the_stick"
-              ),
-              ...boot,
-            ]}
+        .steps=${
+          iso
+            ? [
+                localize("views.live_usb.live_usb_success_view.write_the_iso"),
+                ...boot,
+              ]
+            : [
+                ...ejectStep(selections),
+                localize(
+                  "views.live_usb.live_usb_success_view.plug_in_the_stick"
+                ),
+                ...boot,
+              ]
+        }
         .footer=${renderExternalLink(
           GENERIC_X86_GUIDE_URL,
           localize("views.live_usb.live_usb_success_view.installation_guide")
         )}
       >
-        ${iso
-          ? html`<div class="saved-row">
-              <span
-                >${localizeContent(
-                  "views.live_usb.live_usb_success_view.saved_to",
-                  { path: html`<bdi dir="ltr">${path}</bdi>` }
-                )}</span
-              >
-              ${path
-                ? html`<wa-button
-                    pill
-                    size="s"
-                    appearance="outlined"
-                    @click=${this._onReveal}
-                    >${localize(
-                      "views.live_usb.live_usb_success_view.show_in_folder"
-                    )}</wa-button
-                  >`
-                : ""}
-              ${this._revealFailed
-                ? html`<p class="reveal-error" data-focus-alert>
-                    ${localize(
-                      "views.live_usb.live_usb_success_view.show_failed"
-                    )}
-                  </p>`
-                : ""}
-            </div>`
-          : ""}
+        ${
+          iso
+            ? html`<div class="saved-row">
+                <span
+                  >${localizeContent(
+                    "views.live_usb.live_usb_success_view.saved_to",
+                    { path: html`<bdi dir="ltr">${path}</bdi>` }
+                  )}</span
+                >
+                ${
+                  path
+                    ? html`<wa-button
+                        pill
+                        size="s"
+                        appearance="outlined"
+                        @click=${this._onReveal}
+                        >${localize(
+                          "views.live_usb.live_usb_success_view.show_in_folder"
+                        )}</wa-button
+                      >`
+                    : ""
+                }
+                ${
+                  this._revealFailed
+                    ? html`<p class="reveal-error" data-focus-alert>
+                        ${localize(
+                          "views.live_usb.live_usb_success_view.show_failed"
+                        )}
+                      </p>`
+                    : ""
+                }
+              </div>`
+            : ""
+        }
       </install-success>
     `;
   }

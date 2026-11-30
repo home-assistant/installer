@@ -429,8 +429,10 @@ export class InstallProgress extends LitElement {
     return html`
       <div class="details">
         <h2>
-          ${this.errorHeading ??
-          localize("components.install_progress.installation_failed")}
+          ${
+            this.errorHeading ??
+            localize("components.install_progress.installation_failed")
+          }
         </h2>
         <p class="error-message" data-focus-alert>${this.error}</p>
         ${renderErrorHelp()}
@@ -450,29 +452,33 @@ export class InstallProgress extends LitElement {
     const open = parts && this._partsOpen;
     return html`
       <div class="details">
-        ${parts
-          ? html`<button
-              class="parts"
-              type="button"
-              aria-expanded=${open ? "true" : "false"}
-              aria-controls="stages"
-              @click=${this._toggleParts}
-            >
-              ${localize("components.install_progress.part_of", {
-                current: current + 1,
-                total: this.stages.length,
-              })}${renderIcon(mdiChevronRight, "chevron")}
-            </button>`
-          : nothing}
+        ${
+          parts
+            ? html`<button
+                class="parts"
+                type="button"
+                aria-expanded=${open ? "true" : "false"}
+                aria-controls="stages"
+                @click=${this._toggleParts}
+              >
+                ${localize("components.install_progress.part_of", {
+                  current: current + 1,
+                  total: this.stages.length,
+                })}${renderIcon(mdiChevronRight, "chevron")}
+              </button>`
+            : nothing
+        }
         <!-- WebKit drops list semantics with list-style: none. Closed, it
                is only the heading. -->
         <ol
           id="stages"
           class="stages ${open ? "open" : ""}"
           role=${open ? "list" : "none"}
-          aria-label=${open
-            ? localize("components.install_progress.installation_stages")
-            : nothing}
+          aria-label=${
+            open
+              ? localize("components.install_progress.installation_stages")
+              : nothing
+          }
         >
           ${done.map((stage) => this._renderStage(stage, true))}
           <li class="current" aria-current=${open ? "step" : nothing}>
@@ -490,72 +496,93 @@ export class InstallProgress extends LitElement {
             ?indeterminate=${this.indeterminate}
             .label=${this._title()}
           ></progress-bar>
-          ${this.measurable || !this.hideEmptyDetails
-            ? html`
-                <div class="progress-details">
-                  <div class="progress-left">
-                    <span class="bytes-info"
-                      >${this.showUnknownBytes && this.indeterminate
-                        ? formatBytes(this.bytesProcessed)
-                        : this.measurable && this.totalBytes > 0
-                          ? this.stage === "extracting"
-                            ? localize(
-                                "components.install_progress.byte_progress_compressed",
-                                {
-                                  completed: formatBytes(this.bytesProcessed),
-                                  total: formatBytes(this.totalBytes),
-                                }
+          ${
+            this.measurable || !this.hideEmptyDetails
+              ? html`
+                  <div class="progress-details">
+                    <div class="progress-left">
+                      <span class="bytes-info"
+                        >${
+                          this.showUnknownBytes && this.indeterminate
+                            ? formatBytes(this.bytesProcessed)
+                            : this.measurable && this.totalBytes > 0
+                              ? this.stage === "extracting"
+                                ? localize(
+                                    "components.install_progress.byte_progress_compressed",
+                                    {
+                                      completed: formatBytes(
+                                        this.bytesProcessed
+                                      ),
+                                      total: formatBytes(this.totalBytes),
+                                    }
+                                  )
+                                : localize(
+                                    "components.install_progress.byte_progress",
+                                    {
+                                      completed: formatBytes(
+                                        this.bytesProcessed
+                                      ),
+                                      total: formatBytes(this.totalBytes),
+                                    }
+                                  )
+                              : ""
+                        }</span
+                      >
+                      <span class="speed"
+                        >${
+                          this.measurable && this.totalBytes > 0
+                            ? this._calculateSpeed()
+                            : ""
+                        }</span
+                      >
+                    </div>
+                    <div class="progress-right">
+                      <span class="percentage"
+                        >${
+                          this.measurable
+                            ? formatNumber(this._percentage() / 100, {
+                                style: "percent",
+                              })
+                            : ""
+                        }</span
+                      >
+                      <span class="eta"
+                        >${
+                          this.measurable &&
+                          (this.totalBytes > 0 ||
+                            this.stageStartProgress !== null)
+                            ? this._calculateEta() ||
+                              localize(
+                                "components.install_progress.calculating"
                               )
-                            : localize(
-                                "components.install_progress.byte_progress",
-                                {
-                                  completed: formatBytes(this.bytesProcessed),
-                                  total: formatBytes(this.totalBytes),
-                                }
-                              )
-                          : ""}</span
-                    >
-                    <span class="speed"
-                      >${this.measurable && this.totalBytes > 0
-                        ? this._calculateSpeed()
-                        : ""}</span
-                    >
+                            : ""
+                        }</span
+                      >
+                    </div>
                   </div>
-                  <div class="progress-right">
-                    <span class="percentage"
-                      >${this.measurable
-                        ? formatNumber(this._percentage() / 100, {
-                            style: "percent",
-                          })
-                        : ""}</span
-                    >
-                    <span class="eta"
-                      >${this.measurable &&
-                      (this.totalBytes > 0 || this.stageStartProgress !== null)
-                        ? this._calculateEta() ||
-                          localize("components.install_progress.calculating")
-                        : ""}</span
-                    >
-                  </div>
-                </div>
-              `
-            : ""}
+                `
+              : ""
+          }
         </div>
         <div class="warning" role="status">
-          ${warning
-            ? html`<inline-notice><p>${warning}</p></inline-notice>`
-            : nothing}
+          ${
+            warning
+              ? html`<inline-notice><p>${warning}</p></inline-notice>`
+              : nothing
+          }
         </div>
-        ${this.address
-          ? html`<p class="address">
-              ${localizeContent(
-                "components.install_progress.checking_address",
-                {
-                  address: renderExternalLink(this.address, this.address),
-                }
-              )}
-            </p>`
-          : nothing}
+        ${
+          this.address
+            ? html`<p class="address">
+                ${localizeContent(
+                  "components.install_progress.checking_address",
+                  {
+                    address: renderExternalLink(this.address, this.address),
+                  }
+                )}
+              </p>`
+            : nothing
+        }
         <slot name="help"></slot>
         ${this.companion ? html`<companion-app></companion-app>` : nothing}
       </div>
@@ -574,11 +601,13 @@ export class InstallProgress extends LitElement {
           aria-hidden="true"
         ></span>
         <span class="stage-label"
-          >${stage.label}${done
-            ? html`<span class="sr-only"
-                >${` ${localize("components.install_progress.completed")}`}</span
-              >`
-            : nothing}</span
+          >${stage.label}${
+            done
+              ? html`<span class="sr-only"
+                  >${` ${localize("components.install_progress.completed")}`}</span
+                >`
+              : nothing
+          }</span
         >
       </div>
     </li>`;

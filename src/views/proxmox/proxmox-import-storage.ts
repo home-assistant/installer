@@ -261,79 +261,89 @@ export class ProxmoxImportStorage {
               { node: lookup.selectedNode }
             )}
           </p>
-          ${this.declined
-            ? html`<p class="setting-description" role="status">
-                ${localize(
-                  "views.proxmox.proxmox_import_storage.import_not_enabled_paused"
-                )}
-              </p>`
-            : ""}
-          ${candidates.length > 1
-            ? html`<wa-select
-                label=${localize(
-                  "views.proxmox.proxmox_import_storage.import_storage"
-                )}
-                size="s"
-                .value=${this.selected}
-                ?disabled=${this.busy || reloading}
-                @change=${this._onStorageChange}
-              >
-                ${candidates.map(
-                  (storage) => html`
-                    <wa-option value=${storage.name}>
-                      ${localize("common.proxmox.storage_free", {
-                        storage: storage.name,
-                        free: formatFreeSpace(storage.available),
-                      })}
-                    </wa-option>
-                  `
-                )}
-              </wa-select>`
-            : selected
-              ? html`<p class="setting-description">
+          ${
+            this.declined
+              ? html`<p class="setting-description" role="status">
                   ${localize(
-                    "views.proxmox.proxmox_import_storage.import_can_be_enabled_on_storage",
-                    {
-                      storage: selected.name,
-                      free: formatFreeSpace(selected.available),
-                    }
+                    "views.proxmox.proxmox_import_storage.import_not_enabled_paused"
                   )}
                 </p>`
-              : html`<p class="setting-description">
-                  ${localize(
-                    "views.proxmox.proxmox_import_storage.no_storage_to_enable_import_on"
+              : ""
+          }
+          ${
+            candidates.length > 1
+              ? html`<wa-select
+                  label=${localize(
+                    "views.proxmox.proxmox_import_storage.import_storage"
                   )}
-                </p>`}
-          ${this.error
-            ? html`<p class="error-text" data-focus-alert>
-                  ${this.error.message}
-                </p>
-                <p class="setting-description">
-                  ${localize(
-                    "views.proxmox.proxmox_import_storage.check_storage_permissions_and_try_again"
-                  )}
-                </p>`
-            : ""}
-          <div class="import-actions">
-            ${selected
-              ? html`<wa-button
-                  pill
-                  class="enable-import"
-                  variant="brand"
                   size="s"
-                  ?loading=${this.busy}
-                  ?disabled=${reloading}
-                  @click=${this._ask}
+                  .value=${this.selected}
+                  ?disabled=${this.busy || reloading}
+                  @change=${this._onStorageChange}
                 >
-                  ${this.busy
-                    ? localize(
-                        "views.proxmox.proxmox_import_storage.enabling_import"
-                      )
-                    : localize(
-                        "views.proxmox.proxmox_import_storage.enable_import_ellipsis"
-                      )}
-                </wa-button>`
-              : ""}
+                  ${candidates.map(
+                    (storage) => html`
+                      <wa-option value=${storage.name}>
+                        ${localize("common.proxmox.storage_free", {
+                          storage: storage.name,
+                          free: formatFreeSpace(storage.available),
+                        })}
+                      </wa-option>
+                    `
+                  )}
+                </wa-select>`
+              : selected
+                ? html`<p class="setting-description">
+                    ${localize(
+                      "views.proxmox.proxmox_import_storage.import_can_be_enabled_on_storage",
+                      {
+                        storage: selected.name,
+                        free: formatFreeSpace(selected.available),
+                      }
+                    )}
+                  </p>`
+                : html`<p class="setting-description">
+                    ${localize(
+                      "views.proxmox.proxmox_import_storage.no_storage_to_enable_import_on"
+                    )}
+                  </p>`
+          }
+          ${
+            this.error
+              ? html`<p class="error-text" data-focus-alert>
+                    ${this.error.message}
+                  </p>
+                  <p class="setting-description">
+                    ${localize(
+                      "views.proxmox.proxmox_import_storage.check_storage_permissions_and_try_again"
+                    )}
+                  </p>`
+              : ""
+          }
+          <div class="import-actions">
+            ${
+              selected
+                ? html`<wa-button
+                    pill
+                    class="enable-import"
+                    variant="brand"
+                    size="s"
+                    ?loading=${this.busy}
+                    ?disabled=${reloading}
+                    @click=${this._ask}
+                  >
+                    ${
+                      this.busy
+                        ? localize(
+                            "views.proxmox.proxmox_import_storage.enabling_import"
+                          )
+                        : localize(
+                            "views.proxmox.proxmox_import_storage.enable_import_ellipsis"
+                          )
+                    }
+                  </wa-button>`
+                : ""
+            }
             <wa-button
               pill
               class="refresh-storage"

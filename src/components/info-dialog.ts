@@ -49,24 +49,28 @@ export class InfoDialog extends DialogBase {
         this.heading,
         this.primaryVariant === "danger" ? "warning" : "info"
       )}
-      ${this.message
-        ? html`<p class="dialog-message">${this.message}</p>`
-        : nothing}
+      ${
+        this.message
+          ? html`<p class="dialog-message">${this.message}</p>`
+          : nothing
+      }
       <slot></slot>
 
-      ${this.secondaryLabel
-        ? html`
-            <wa-button
-              pill
-              slot="footer"
-              variant=${secondaryStandsOut ? "brand" : "neutral"}
-              appearance=${secondaryStandsOut ? "accent" : "outlined"}
-              @click=${this._onSecondary}
-            >
-              ${this.secondaryLabel}
-            </wa-button>
-          `
-        : ""}
+      ${
+        this.secondaryLabel
+          ? html`
+              <wa-button
+                pill
+                slot="footer"
+                variant=${secondaryStandsOut ? "brand" : "neutral"}
+                appearance=${secondaryStandsOut ? "accent" : "outlined"}
+                @click=${this._onSecondary}
+              >
+                ${this.secondaryLabel}
+              </wa-button>
+            `
+          : ""
+      }
       <wa-button
         pill
         slot="footer"

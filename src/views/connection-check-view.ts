@@ -80,28 +80,36 @@ export class ConnectionCheckView extends LitElement {
     return html`
       ${renderBackHeader(this._back)}
       <div class="content">
-        ${this._checking
-          ? // The heading and the status say what it waits for. A label on
-            // the element itself would go unread: it has no role to carry one
-            html`<loading-spinner aria-hidden="true"></loading-spinner>`
-          : html`<casita-mascot mood="sad"></casita-mascot>`}
+        ${
+          this._checking
+            ? // The heading and the status say what it waits for. A label on
+              // the element itself would go unread: it has no role to carry one
+              html`<loading-spinner aria-hidden="true"></loading-spinner>`
+            : html`<casita-mascot mood="sad"></casita-mascot>`
+        }
         <h1>
-          ${this._checking
-            ? localize("views.connection_check_view.checking_connection")
-            : localize("views.connection_check_view.unable_to_connect")}
+          ${
+            this._checking
+              ? localize("views.connection_check_view.checking_connection")
+              : localize("views.connection_check_view.unable_to_connect")
+          }
         </h1>
         <div>
           <p role="status">
-            ${this._checking
-              ? localize("views.connection_check_view.connecting")
-              : ""}
+            ${
+              this._checking
+                ? localize("views.connection_check_view.connecting")
+                : ""
+            }
           </p>
           <p data-focus-alert>${this._error}</p>
           ${this._failed ? renderErrorHelp() : ""}
         </div>
-        ${this._failed
-          ? renderRetryButton(this._checking, () => this._check())
-          : ""}
+        ${
+          this._failed
+            ? renderRetryButton(this._checking, () => this._check())
+            : ""
+        }
       </div>
     `;
   }

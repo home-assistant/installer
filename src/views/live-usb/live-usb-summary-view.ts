@@ -96,41 +96,47 @@ export class LiveUsbSummaryView extends LitElement {
             )}
           </dt>
           <dd>${version}</dd>
-          ${usb
-            ? html`<dt>
-                  ${localize("views.live_usb.live_usb_summary_view.usb_stick")}
-                </dt>
-                <dd>${stick}</dd>`
-            : html`<dt>
-                  ${localize("views.live_usb.live_usb_summary_view.save_as")}
-                </dt>
-                <dd>
-                  <bdi dir="ltr"
-                    >${isoTargetPath(
-                      selections.liveIsoFolder ?? "",
-                      selections.liveIsoName ?? ""
-                    )}</bdi
-                  >
-                  ${selections.liveIsoOverwrite
-                    ? html`<br />${localize(
-                          "views.live_usb.live_usb_summary_view.replaces_existing"
-                        )}`
-                    : ""}
-                </dd>`}
+          ${
+            usb
+              ? html`<dt>
+                    ${localize("views.live_usb.live_usb_summary_view.usb_stick")}
+                  </dt>
+                  <dd>${stick}</dd>`
+              : html`<dt>
+                    ${localize("views.live_usb.live_usb_summary_view.save_as")}
+                  </dt>
+                  <dd>
+                    <bdi dir="ltr"
+                      >${isoTargetPath(
+                        selections.liveIsoFolder ?? "",
+                        selections.liveIsoName ?? ""
+                      )}</bdi
+                    >
+                    ${
+                      selections.liveIsoOverwrite
+                        ? html`<br />${localize(
+                              "views.live_usb.live_usb_summary_view.replaces_existing"
+                            )}`
+                        : ""
+                    }
+                  </dd>`
+          }
         </dl>
       </div>
-      ${usb
-        ? html`<inline-notice>
-            <p>
-              ${localizeContent(
-                "views.live_usb.live_usb_summary_view.erase_warning",
-                {
-                  stick: html`<strong>${stick}</strong>`,
-                }
-              )}
-            </p>
-          </inline-notice>`
-        : ""}
+      ${
+        usb
+          ? html`<inline-notice>
+              <p>
+                ${localizeContent(
+                  "views.live_usb.live_usb_summary_view.erase_warning",
+                  {
+                    stick: html`<strong>${stick}</strong>`,
+                  }
+                )}
+              </p>
+            </inline-notice>`
+          : ""
+      }
     `;
   }
 }

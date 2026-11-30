@@ -224,27 +224,37 @@ export class DriveCard extends WaRadio {
         <div class="icon-container" aria-hidden="true">
           ${renderDriveIcon(this.deviceType)}
         </div>
-        ${this.highlight
-          ? html`<span class="highlight">${this.highlight}</span>`
-          : nothing}
+        ${
+          this.highlight
+            ? html`<span class="highlight">${this.highlight}</span>`
+            : nothing
+        }
         <div class="info">
           <p class="name">${this.name}</p>
           <p class="details">
-            ${this.disabled && this.disabledReason
-              ? this.disabledReason
-              : this._getDetails()}
+            ${
+              this.disabled && this.disabledReason
+                ? this.disabledReason
+                : this._getDetails()
+            }
           </p>
-          ${this.value
-            ? html`<p class="path"><bdi>${this.value}</bdi></p>`
-            : nothing}
+          ${
+            this.value
+              ? html`<p class="path"><bdi>${this.value}</bdi></p>`
+              : nothing
+          }
         </div>
         <span class="size">${formatBytes(this.driveSize)}</span>
-        ${this.checked
-          ? html`<span class="badge" aria-hidden="true">✓</span>`
-          : nothing}
-        ${!this.disabled && this.capacityWarning
-          ? html`<p class="capacity-warning">${this.capacityWarning}</p>`
-          : nothing}
+        ${
+          this.checked
+            ? html`<span class="badge" aria-hidden="true">✓</span>`
+            : nothing
+        }
+        ${
+          !this.disabled && this.capacityWarning
+            ? html`<p class="capacity-warning">${this.capacityWarning}</p>`
+            : nothing
+        }
       </div>
     `;
   }

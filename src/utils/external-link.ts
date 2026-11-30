@@ -35,10 +35,12 @@ export function renderExternalLink(
     target=${EXTERNAL_LINK_TARGET}
     rel=${EXTERNAL_LINK_REL}
     @click=${openExternalLink}
-    >${content}${hint
-      ? html`<span style=${EXTERNAL_LINK_HINT_STYLE}
-          >${` ${localize("common.opens_in_browser")}`}</span
-        >`
-      : nothing}</a
+    >${content}${
+      hint
+        ? html`<span style=${EXTERNAL_LINK_HINT_STYLE}
+            >${` ${localize("common.opens_in_browser")}`}</span
+          >`
+        : nothing
+    }</a
   >`;
 }

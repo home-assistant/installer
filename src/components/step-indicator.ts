@@ -225,23 +225,27 @@ export class StepIndicator extends LitElement {
         aria-current=${ifDefined(isActive ? "step" : undefined)}
       >
         <span
-          class="status-dot ${isActive ? "active" : ""} ${isCompleted
-            ? "completed"
-            : ""}"
+          class="status-dot ${isActive ? "active" : ""} ${
+            isCompleted ? "completed" : ""
+          }"
           aria-hidden="true"
         ></span>
         <span class="step-label ${isActive ? "active" : ""}"
-          >${step.title}${status
-            ? html`<span class="sr-only">${` ${status}`}</span>`
-            : nothing}</span
+          >${step.title}${
+            status
+              ? html`<span class="sr-only">${` ${status}`}</span>`
+              : nothing
+          }</span
         >
       </div>
-      ${!isLast
-        ? html`<span
-            class="step-connector ${isCompleted ? "completed" : ""}"
-            aria-hidden="true"
-          ></span>`
-        : ""}
+      ${
+        !isLast
+          ? html`<span
+              class="step-connector ${isCompleted ? "completed" : ""}"
+              aria-hidden="true"
+            ></span>`
+          : ""
+      }
     `;
   }
 }

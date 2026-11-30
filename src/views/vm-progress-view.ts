@@ -34,11 +34,7 @@ const SHOWN_AS: Record<string, string> = {
 
 /** A flow's own stages from the download on, then the waits, then the end */
 export type VmInstallStage<Stage extends string> =
-  | "downloading"
-  | Stage
-  | WaitStage
-  | "complete"
-  | "error";
+  "downloading" | Stage | WaitStage | "complete" | "error";
 
 /**
  * What the UTM and Proxmox install views share. Each runs its own steps up
@@ -220,9 +216,11 @@ export abstract class VmProgressView<
         .measurable=${this._hasMeasurableProgress(stage)}
         .hideEmptyDetails=${true}
         .error=${this._error?.message ?? null}
-        .warning=${stage === "updating" && this._setup.problem
-          ? haSetupProblemMessage(this._setup.problem)
-          : null}
+        .warning=${
+          stage === "updating" && this._setup.problem
+            ? haSetupProblemMessage(this._setup.problem)
+            : null
+        }
         .address=${checkedAddress(
           stage,
           this._wizardState.selections.ipAddress

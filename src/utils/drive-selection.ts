@@ -85,10 +85,7 @@ export function isSameDrive(
 }
 
 export type DriveFit =
-  | "unavailable"
-  | "too-small"
-  | "below-recommended"
-  | "recommended";
+  "unavailable" | "too-small" | "below-recommended" | "recommended";
 
 /** Nominal capacity allows 5% for manufacturer-reserved space. Keep in sync
  * with HaosConfig::minimum_reported_storage_bytes in hai-core. */

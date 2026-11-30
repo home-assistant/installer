@@ -442,10 +442,10 @@ export class ProxmoxConnectView extends LitElement {
             Enter in the first field to fix leaves focus where it is, and
             nothing else would read out its new error -->
           <span slot="hint" aria-live="polite"
-            >${this._fieldErrors.serverUrl ??
-            localize(
-              "views.proxmox.proxmox_connect_view.server_url_hint"
-            )}</span
+            >${
+              this._fieldErrors.serverUrl ??
+              localize("views.proxmox.proxmox_connect_view.server_url_hint")
+            }</span
           >
         </wa-input>
 
@@ -466,8 +466,10 @@ export class ProxmoxConnectView extends LitElement {
           ${fieldError(this._fieldErrors.username)}
         >
           <span slot="hint" aria-live="polite"
-            >${this._fieldErrors.username ??
-            localize("views.proxmox.proxmox_connect_view.username_hint")}</span
+            >${
+              this._fieldErrors.username ??
+              localize("views.proxmox.proxmox_connect_view.username_hint")
+            }</span
           >
         </wa-input>
 
@@ -492,13 +494,15 @@ export class ProxmoxConnectView extends LitElement {
         <wa-input
           type="text"
           input-id="totp"
-          label=${this._codeRequired
-            ? localize(
-                "views.proxmox.proxmox_connect_view.authenticator_app_code"
-              )
-            : localize(
-                "views.proxmox.proxmox_connect_view.authenticator_app_code_optional"
-              )}
+          label=${
+            this._codeRequired
+              ? localize(
+                  "views.proxmox.proxmox_connect_view.authenticator_app_code"
+                )
+              : localize(
+                  "views.proxmox.proxmox_connect_view.authenticator_app_code_optional"
+                )
+          }
           autocomplete="one-time-code"
           inputmode="numeric"
           ?required=${this._codeRequired}
@@ -509,8 +513,10 @@ export class ProxmoxConnectView extends LitElement {
           ${fieldError(this._fieldErrors.totp)}
         >
           <span slot="hint" aria-live="polite"
-            >${this._fieldErrors.totp ??
-            localize("views.proxmox.proxmox_connect_view.totp_hint")}</span
+            >${
+              this._fieldErrors.totp ??
+              localize("views.proxmox.proxmox_connect_view.totp_hint")
+            }</span
           >
         </wa-input>
       </div>
@@ -532,17 +538,19 @@ export class ProxmoxConnectView extends LitElement {
             }
           )}
         </p>
-        ${this._certificate?.changed
-          ? html`<p class="certificate-changed">
-              ${localize(
-                "views.proxmox.proxmox_connect_view.certificate_changed"
-              )}
-            </p>`
-          : html`<p>
-              ${localize(
-                "views.proxmox.proxmox_connect_view.untrusted_certificate_is_normal"
-              )}
-            </p>`}
+        ${
+          this._certificate?.changed
+            ? html`<p class="certificate-changed">
+                ${localize(
+                  "views.proxmox.proxmox_connect_view.certificate_changed"
+                )}
+              </p>`
+            : html`<p>
+                ${localize(
+                  "views.proxmox.proxmox_connect_view.untrusted_certificate_is_normal"
+                )}
+              </p>`
+        }
         <p>
           ${localize(
             "views.proxmox.proxmox_connect_view.only_continue_for_your_server"

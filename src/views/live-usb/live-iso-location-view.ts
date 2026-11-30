@@ -287,15 +287,17 @@ export class LiveIsoLocationView extends LitElement {
               ${localize("views.live_usb.live_iso_location_view.browse")}
             </wa-button>
           </div>
-          ${this._browseFailed
-            ? html`<inline-notice variant="error" data-focus-alert>
-                <p>
-                  ${localize(
-                    "views.live_usb.live_iso_location_view.browse_failed"
-                  )}
-                </p>
-              </inline-notice>`
-            : ""}
+          ${
+            this._browseFailed
+              ? html`<inline-notice variant="error" data-focus-alert>
+                  <p>
+                    ${localize(
+                      "views.live_usb.live_iso_location_view.browse_failed"
+                    )}
+                  </p>
+                </inline-notice>`
+              : ""
+          }
           <wa-input
             class="name"
             label=${localize("views.live_usb.live_iso_location_view.file_name")}
@@ -306,15 +308,17 @@ export class LiveIsoLocationView extends LitElement {
           >
             ${this._renderHint(nameError)}
           </wa-input>
-          ${problem && !problem.field
-            ? html`<inline-notice
-                class="problem"
-                variant="error"
-                data-focus-alert
-              >
-                <p>${problem.message}</p>
-              </inline-notice>`
-            : ""}
+          ${
+            problem && !problem.field
+              ? html`<inline-notice
+                  class="problem"
+                  variant="error"
+                  data-focus-alert
+                >
+                  <p>${problem.message}</p>
+                </inline-notice>`
+              : ""
+          }
         </div>
         <info-dialog
           ?open=${this._askReplace}

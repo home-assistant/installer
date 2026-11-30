@@ -236,29 +236,37 @@ export class DeviceSetupView extends LitElement {
         .measurable=${measurable}
         .hideEmptyDetails=${true}
         .error=${this._error?.message ?? null}
-        .errorHeading=${this._stage === "waiting"
-          ? localize("views.device_setup_view.not_found_title")
-          : localize("views.device_setup_view.not_ready_title")}
-        .warning=${stage === "updating" && problem
-          ? haSetupProblemMessage(problem, "device")
-          : null}
+        .errorHeading=${
+          this._stage === "waiting"
+            ? localize("views.device_setup_view.not_found_title")
+            : localize("views.device_setup_view.not_ready_title")
+        }
+        .warning=${
+          stage === "updating" && problem
+            ? haSetupProblemMessage(problem, "device")
+            : null
+        }
         .companion=${stage === "updating" && !problem && !this._error}
         .leavable=${true}
       >
-        ${this._error && stage !== "waiting"
-          ? html`<p class="help" slot="help">
-              ${localizeContent("views.device_setup_view.check_on_it", {
-                url: renderHomeAssistantLink(
-                  this._wizard.state.selections.ipAddress
-                ),
-              })}
-            </p>`
-          : nothing}
-        ${this._error?.retryable
-          ? html`<div slot="help">
-              ${renderRetryButton(false, () => this._wait())}
-            </div>`
-          : nothing}
+        ${
+          this._error && stage !== "waiting"
+            ? html`<p class="help" slot="help">
+                ${localizeContent("views.device_setup_view.check_on_it", {
+                  url: renderHomeAssistantLink(
+                    this._wizard.state.selections.ipAddress
+                  ),
+                })}
+              </p>`
+            : nothing
+        }
+        ${
+          this._error?.retryable
+            ? html`<div slot="help">
+                ${renderRetryButton(false, () => this._wait())}
+              </div>`
+            : nothing
+        }
         ${stage === "waiting" ? this._renderSearchHelp() : nothing}
       </install-progress>
     `;
@@ -273,35 +281,41 @@ export class DeviceSetupView extends LitElement {
     const failed = !!this._error;
     const slow = this._slow || failed;
     return html`<div class="help" slot="help">
-      ${failed
-        ? nothing
-        : // One live region whose text changes, so the change is announced
-          html`<p role="status">
-            ${slow
-              ? localize("views.device_setup_view.taking_longer")
-              : localize("views.device_setup_view.usually_minutes")}
-          </p>`}
-      ${slow
-        ? html`<ul>
-              <li>${localize("views.device_setup_view.check_device")}</li>
-              <li>${localize("views.device_setup_view.check_network")}</li>
-              <li>
-                ${localizeContent("views.device_setup_view.try_name", {
-                  url: renderAnnouncedName(),
+      ${
+        failed
+          ? nothing
+          : // One live region whose text changes, so the change is announced
+            html`<p role="status">
+              ${
+                slow
+                  ? localize("views.device_setup_view.taking_longer")
+                  : localize("views.device_setup_view.usually_minutes")
+              }
+            </p>`
+      }
+      ${
+        slow
+          ? html`<ul>
+                <li>${localize("views.device_setup_view.check_device")}</li>
+                <li>${localize("views.device_setup_view.check_network")}</li>
+                <li>
+                  ${localizeContent("views.device_setup_view.try_name", {
+                    url: renderAnnouncedName(),
+                  })}
+                </li>
+              </ul>
+              <wa-details
+                appearance="plain"
+                icon-placement="start"
+                summary=${localize("views.device_setup_view.other_ways")}
+                ?open=${failed}
+              >
+                ${localizeContent("views.device_setup_view.find_ip", {
+                  ip_url: renderIpUrlPlaceholder(),
                 })}
-              </li>
-            </ul>
-            <wa-details
-              appearance="plain"
-              icon-placement="start"
-              summary=${localize("views.device_setup_view.other_ways")}
-              ?open=${failed}
-            >
-              ${localizeContent("views.device_setup_view.find_ip", {
-                ip_url: renderIpUrlPlaceholder(),
-              })}
-            </wa-details>`
-        : nothing}
+              </wa-details>`
+          : nothing
+      }
     </div>`;
   }
 
