@@ -349,27 +349,31 @@ export class DriveSelectionView extends LitElement {
         localize("views.sbc.drive_selection_view.select_your_drive"),
         this._subtitle()
       )}
-      ${this._isHaHardwareFlow() && !this._connectedOnItsOwnStep()
-        ? html`<ha-hardware-connect-instructions
-            .hardware=${wizardState.getState().selections.haHardware}
-          ></ha-hardware-connect-instructions>`
-        : ""}
+      ${
+        this._isHaHardwareFlow() && !this._connectedOnItsOwnStep()
+          ? html`<ha-hardware-connect-instructions
+              .hardware=${wizardState.getState().selections.haHardware}
+            ></ha-hardware-connect-instructions>`
+          : ""
+      }
 
       <!-- The live region stays in the DOM so that inserting the notice into
            it is announced; a region added together with its content often
            is not. -->
       <div class="notice-region" role="status">
-        ${this._selectionLost
-          ? html`
-              <inline-notice variant="error" icon="🔌">
-                <p>
-                  ${localize(
-                    "views.sbc.drive_selection_view.selection_cleared"
-                  )}
-                </p>
-              </inline-notice>
-            `
-          : ""}
+        ${
+          this._selectionLost
+            ? html`
+                <inline-notice variant="error" icon="🔌">
+                  <p>
+                    ${localize(
+                      "views.sbc.drive_selection_view.selection_cleared"
+                    )}
+                  </p>
+                </inline-notice>
+              `
+            : ""
+        }
       </div>
       <p class="sr-only" role="status">${this._scanStatus()}</p>
       ${this._renderContent()}
@@ -502,19 +506,23 @@ export class DriveSelectionView extends LitElement {
                 .deviceType=${drive.device_type}
                 .model=${drive.model || ""}
                 .vendor=${drive.vendor || ""}
-                .highlight=${isModuleEmmc(drive)
-                  ? localize(
-                      "views.sbc.drive_selection_view.compute_module_emmc"
-                    )
-                  : ""}
+                .highlight=${
+                  isModuleEmmc(drive)
+                    ? localize(
+                        "views.sbc.drive_selection_view.compute_module_emmc"
+                      )
+                    : ""
+                }
                 .disabled=${disabled}
                 .disabledReason=${reason}
-                .capacityWarning=${fit === "below-recommended"
-                  ? localize(
-                      "views.sbc.drive_selection_view.recommended_size",
-                      { size: formatBytes(config!.recommended_storage_bytes) }
-                    )
-                  : ""}
+                .capacityWarning=${
+                  fit === "below-recommended"
+                    ? localize(
+                        "views.sbc.drive_selection_view.recommended_size",
+                        { size: formatBytes(config!.recommended_storage_bytes) }
+                      )
+                    : ""
+                }
               ></drive-card>
             `;
           }
@@ -535,11 +543,13 @@ export class DriveSelectionView extends LitElement {
           ${localize("views.sbc.drive_selection_view.restart_as_administrator")}
         </wa-button>
       </inline-notice>
-      ${this._relaunchError
-        ? html`<p class="relaunch-error" data-focus-alert>
-            ${this._relaunchError}
-          </p>`
-        : ""}
+      ${
+        this._relaunchError
+          ? html`<p class="relaunch-error" data-focus-alert>
+              ${this._relaunchError}
+            </p>`
+          : ""
+      }
     `;
   }
 
@@ -567,20 +577,22 @@ export class DriveSelectionView extends LitElement {
     return html`
       <inline-notice>
         <p class="no-usable-drive">
-          ${tooSmall === count
-            ? localize(
-                "views.sbc.drive_selection_view.no_usable_drive_minimum",
-                { count, size }
-              )
-            : tooSmall
+          ${
+            tooSmall === count
               ? localize(
-                  "views.sbc.drive_selection_view.no_usable_drive_minimum_or_unknown",
-                  { size }
+                  "views.sbc.drive_selection_view.no_usable_drive_minimum",
+                  { count, size }
                 )
-              : localize(
-                  "views.sbc.drive_selection_view.no_usable_drive_unavailable",
-                  { count }
-                )}
+              : tooSmall
+                ? localize(
+                    "views.sbc.drive_selection_view.no_usable_drive_minimum_or_unknown",
+                    { size }
+                  )
+                : localize(
+                    "views.sbc.drive_selection_view.no_usable_drive_unavailable",
+                    { count }
+                  )
+          }
         </p>
       </inline-notice>
     `;

@@ -123,11 +123,13 @@ export class HeaderMenu extends LitElement {
         @beforetoggle=${this._onBeforeToggle}
       >
         <div class="body" style=${styleMap({ zoom: String(scale) })}>
-          ${place
-            ? html`<slot></slot>`
-            : // Closed, it holds no controls, also for tools that read the
-              // page without following slots, like Playwright in WebKit
-              nothing}
+          ${
+            place
+              ? html`<slot></slot>`
+              : // Closed, it holds no controls, also for tools that read the
+                // page without following slots, like Playwright in WebKit
+                nothing
+          }
         </div>
       </div>
     `;

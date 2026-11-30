@@ -66,19 +66,21 @@ export class LanguageMenu extends LitElement {
       label=${localize("components.language_menu.language")}
       .icon=${mdiTranslate}
     >
-      ${languages.length > LANGUAGES_WITHOUT_SEARCH
-        ? html`<wa-input
-            type="search"
-            size="s"
-            accessible-label=${localize("components.language_menu.search")}
-            placeholder=${localize("components.language_menu.search")}
-            with-clear
-            .value=${this._search}
-            @input=${this._onSearch}
-          >
-            <ha-svg-icon slot="start" .path=${mdiMagnify}></ha-svg-icon>
-          </wa-input>`
-        : nothing}
+      ${
+        languages.length > LANGUAGES_WITHOUT_SEARCH
+          ? html`<wa-input
+              type="search"
+              size="s"
+              accessible-label=${localize("components.language_menu.search")}
+              placeholder=${localize("components.language_menu.search")}
+              with-clear
+              .value=${this._search}
+              @input=${this._onSearch}
+            >
+              <ha-svg-icon slot="start" .path=${mdiMagnify}></ha-svg-icon>
+            </wa-input>`
+          : nothing
+      }
       <wa-radio-group
         label=${localize("components.language_menu.language")}
         size="s"
@@ -90,11 +92,13 @@ export class LanguageMenu extends LitElement {
             html`<wa-radio value=${tag} lang=${tag}>${name}</wa-radio>`
         )}
       </wa-radio-group>
-      ${found.length
-        ? nothing
-        : html`<p class="none">
-            ${localize("components.language_menu.no_match")}
-          </p>`}
+      ${
+        found.length
+          ? nothing
+          : html`<p class="none">
+              ${localize("components.language_menu.no_match")}
+            </p>`
+      }
     </header-menu>`;
   }
 

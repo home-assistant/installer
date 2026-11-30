@@ -65,54 +65,58 @@ export class WifiView extends LitElement {
         <wa-switch .checked=${wifi !== undefined} @change=${this._onToggle}
           >${localize("views.sbc.wifi_view.connect")}</wa-switch
         >
-        ${wifi
-          ? html`
-              <wa-input
-                input-id="wifi-ssid"
-                label=${localize("views.sbc.wifi_view.network")}
-                autocomplete="off"
-                autocapitalize="off"
-                .autocorrect=${false}
-                .spellcheck=${false}
-                .value=${wifi.ssid}
-                @input=${this._onSsidInput}
-                @blur=${this._onSsidBlur}
-                @keydown=${this._onKeyDown}
-                ${fieldError(ssidError)}
-              >
-                <!-- In the hint slot, so the field describes itself with it.
+        ${
+          wifi
+            ? html`
+                <wa-input
+                  input-id="wifi-ssid"
+                  label=${localize("views.sbc.wifi_view.network")}
+                  autocomplete="off"
+                  autocapitalize="off"
+                  .autocorrect=${false}
+                  .spellcheck=${false}
+                  .value=${wifi.ssid}
+                  @input=${this._onSsidInput}
+                  @blur=${this._onSsidBlur}
+                  @keydown=${this._onKeyDown}
+                  ${fieldError(ssidError)}
+                >
+                  <!-- In the hint slot, so the field describes itself with it.
                   Not role="alert": ViewAccessibility focuses a new alert, which
                   would pull focus out of the field halfway through typing -->
-                <span slot="hint" class="ssid-hint" aria-live="polite"
-                  >${ssidError ?? ""}</span
+                  <span slot="hint" class="ssid-hint" aria-live="polite"
+                    >${ssidError ?? ""}</span
+                  >
+                </wa-input>
+                <wa-input
+                  type="password"
+                  input-id="wifi-password"
+                  label=${localize("views.sbc.wifi_view.password")}
+                  autocomplete="off"
+                  password-toggle
+                  .value=${wifi.password}
+                  @input=${this._onPasswordInput}
+                  @blur=${this._onPasswordBlur}
+                  @keydown=${this._onKeyDown}
+                  ${fieldError(passwordError)}
                 >
-              </wa-input>
-              <wa-input
-                type="password"
-                input-id="wifi-password"
-                label=${localize("views.sbc.wifi_view.password")}
-                autocomplete="off"
-                password-toggle
-                .value=${wifi.password}
-                @input=${this._onPasswordInput}
-                @blur=${this._onPasswordBlur}
-                @keydown=${this._onKeyDown}
-                ${fieldError(passwordError)}
-              >
-                <!-- In the hint slot and not role="alert", like the network
+                  <!-- In the hint slot and not role="alert", like the network
                   name's -->
-                <span slot="hint" class="password-hint" aria-live="polite"
-                  >${passwordError ?? ""}</span
-                >
-              </wa-input>
-            `
-          : nothing}
+                  <span slot="hint" class="password-hint" aria-live="polite"
+                    >${passwordError ?? ""}</span
+                  >
+                </wa-input>
+              `
+            : nothing
+        }
       </div>
-      ${wifi
-        ? html`<p class="note">
-            ${localize("views.sbc.wifi_view.supported_networks")}
-          </p>`
-        : nothing}
+      ${
+        wifi
+          ? html`<p class="note">
+              ${localize("views.sbc.wifi_view.supported_networks")}
+            </p>`
+          : nothing
+      }
     `;
   }
 

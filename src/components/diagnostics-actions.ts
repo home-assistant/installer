@@ -149,32 +149,38 @@ export class DiagnosticsActions extends LitElement {
         @wa-after-hide=${this._onAfterHide}
       >
         <p class="version">
-          ${this._version
-            ? localize("components.diagnostics_actions.installer_version", {
-                version: this._version,
-              })
-            : localize("common.app_title")}
+          ${
+            this._version
+              ? localize("components.diagnostics_actions.installer_version", {
+                  version: this._version,
+                })
+              : localize("common.app_title")
+          }
         </p>
         <p>
           ${localize("components.diagnostics_actions.github_issues_are_public")}
         </p>
-        ${this._data
-          ? html`<textarea
-              dir="ltr"
-              aria-label=${localize(
-                "components.diagnostics_actions.diagnostics"
-              )}
-              readonly
-              .value=${diagnosticText(this._data)}
-            ></textarea>`
-          : ""}
-        ${report?.shortened
-          ? html`<p>
-              ${localize(
-                "components.diagnostics_actions.the_report_contains_a_shortened_log"
-              )}
-            </p>`
-          : ""}
+        ${
+          this._data
+            ? html`<textarea
+                dir="ltr"
+                aria-label=${localize(
+                  "components.diagnostics_actions.diagnostics"
+                )}
+                readonly
+                .value=${diagnosticText(this._data)}
+              ></textarea>`
+            : ""
+        }
+        ${
+          report?.shortened
+            ? html`<p>
+                ${localize(
+                  "components.diagnostics_actions.the_report_contains_a_shortened_log"
+                )}
+              </p>`
+            : ""
+        }
         <p role="status">${this._status}</p>
         <div class="actions">
           <wa-button

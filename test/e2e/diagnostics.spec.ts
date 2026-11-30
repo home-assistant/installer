@@ -32,8 +32,7 @@ async function mockDesktop(page: Page, failingCommand = "") {
       invoke: async (command: string, args: Record<string, unknown>) => {
         if (command === failingCommand) {
           const channel = args.progressChannel as
-            | { onmessage?: (data: unknown) => void }
-            | undefined;
+            { onmessage?: (data: unknown) => void } | undefined;
           channel?.onmessage?.({
             stage: "verifying",
             progress: 80,

@@ -236,20 +236,24 @@ export class InstallSuccess extends LitElement {
             <h3 class="section-label next-steps-title">
               ${localize("components.install_success.next_steps")}
             </h3>
-            ${notice
-              ? html`<inline-notice><p>${notice}</p></inline-notice>`
-              : ""}
+            ${
+              notice
+                ? html`<inline-notice><p>${notice}</p></inline-notice>`
+                : ""
+            }
             <ol
               class="steps-list"
               role="list"
               aria-label=${localize("components.install_success.next_steps")}
             >
-              ${this.optionalStep
-                ? html`<li class="step-item optional">
-                    <span class="badge">0</span>
-                    <span class="step-text">${this.optionalStep}</span>
-                  </li>`
-                : ""}
+              ${
+                this.optionalStep
+                  ? html`<li class="step-item optional">
+                      <span class="badge">0</span>
+                      <span class="step-text">${this.optionalStep}</span>
+                    </li>`
+                  : ""
+              }
               ${this.steps.map(
                 (step, index) => html`
                   <li class="step-item">
@@ -259,9 +263,11 @@ export class InstallSuccess extends LitElement {
                 `
               )}
             </ol>
-            ${this.footer
-              ? html`<p class="next-steps-footer">${this.footer}</p>`
-              : ""}
+            ${
+              this.footer
+                ? html`<p class="next-steps-footer">${this.footer}</p>`
+                : ""
+            }
           </div>
           <slot></slot>
           ${this.tip ? html`<div class="tip-section">${this.tip}</div>` : ""}

@@ -27,9 +27,11 @@ class StatusTestView extends LitElement {
     return html`<p role="status">
         ${this._status.ready && !this.error ? this.stageTitle : ""}
       </p>
-      ${this.error
-        ? html`<p data-focus-alert>${this.error}</p>`
-        : html`<h2>Installing</h2>`}`;
+      ${
+        this.error
+          ? html`<p data-focus-alert>${this.error}</p>`
+          : html`<h2>Installing</h2>`
+      }`;
   }
 }
 customElements.define("status-test-view", StatusTestView);
@@ -52,10 +54,12 @@ class RetryTestView extends LitElement {
   readonly accessibility = new ViewAccessibility(this);
   render() {
     return html`<h2>Step heading</h2>
-      ${this.error
-        ? html`<p data-focus-alert>${this.error}</p>
-            <button class="retry">Try again</button>`
-        : html`<button class="refresh">Refresh</button>`}
+      ${
+        this.error
+          ? html`<p data-focus-alert>${this.error}</p>
+              <button class="retry">Try again</button>`
+          : html`<button class="refresh">Refresh</button>`
+      }
       <input aria-label="Name" />`;
   }
 }

@@ -200,11 +200,13 @@ export class UtmConfigureView extends LitElement {
         ${this._vm.renderName()}
         ${this._vm.renderResources(this._options.cores, this._options.memory)}
       </div>
-      ${generalError
-        ? html`<p class="error-text general-error" data-focus-alert>
-            ${generalError.message}
-          </p>`
-        : ""}
+      ${
+        generalError
+          ? html`<p class="error-text general-error" data-focus-alert>
+              ${generalError.message}
+            </p>`
+          : ""
+      }
     `;
   }
 }

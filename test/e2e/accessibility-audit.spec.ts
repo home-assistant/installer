@@ -32,6 +32,24 @@ function insideSelect(rule: string, node: NodeResult) {
 }
 
 /**
+ * An option card is a button named by its heading and described by the rest
+ * of what it shows: the tag, the description and anything slotted under it.
+ * axe takes all the text inside the button as its label and wants it in the
+ * name, but the heading is the label, and it is the whole name, as WCAG 2.5.3
+ * asks. Folding the description into the name would only have every card
+ * announce a paragraph as its name.
+ */
+function optionCardDescription(rule: string, node: NodeResult) {
+  // The card's own step sits in the option card's shadow root
+  const chain = node.target.flat();
+  return (
+    rule === "label-content-name-mismatch" &&
+    chain.length >= 2 &&
+    chain[chain.length - 2].startsWith("option-card")
+  );
+}
+
+/**
  * Checks the page while `screen` shows. Retried, because a dialog is measured
  * as see-through while it opens; a real problem stays and still fails. The
  * screen has to show still once axe is done, so a step that moved on in the
@@ -45,7 +63,9 @@ async function expectAccessible(page: Page, screen: Locator, name: string) {
       .analyze();
     const violations = results.violations.flatMap(({ id, nodes }) => {
       const targets = nodes
-        .filter((node) => !insideSelect(id, node))
+        .filter(
+          (node) => !insideSelect(id, node) && !optionCardDescription(id, node)
+        )
         .map((node) => node.target.flat().join(" > "));
       return targets.length ? [`${id}: ${targets.join(", ")}`] : [];
     });

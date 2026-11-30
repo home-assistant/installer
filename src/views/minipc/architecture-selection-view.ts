@@ -113,61 +113,67 @@ export class MiniPCArchitectureSelectionView extends LitElement {
           "views.minipc.architecture_selection_view.processor"
         )}
       >
-        ${x86Device
-          ? html`
-              <option-card
-                heading=${localize(
-                  "views.minipc.architecture_selection_view.intel_amd_x86_64"
-                )}
-                description=${localize(
-                  "views.minipc.architecture_selection_view.x86_64_description"
-                )}
-                icon="intel"
-                .value=${x86Device.id}
-                @click=${this._catalog.onPick}
-              >
-                <p class="option-examples">
-                  ${localize(
-                    "views.minipc.architecture_selection_view.x86_64_examples"
+        ${
+          x86Device
+            ? html`
+                <option-card
+                  heading=${localize(
+                    "views.minipc.architecture_selection_view.intel_amd_x86_64"
                   )}
-                </p>
-              </option-card>
-            `
-          : ""}
-        ${arm64Device
-          ? html`
-              <option-card
-                heading=${localize(
-                  "views.minipc.architecture_selection_view.arm_aarch64"
-                )}
-                description=${localize(
-                  "views.minipc.architecture_selection_view.arm64_description"
-                )}
-                icon="arm"
-                .value=${arm64Device.id}
-                @click=${this._catalog.onPick}
-              >
-                <p class="option-examples">
-                  ${localize(
-                    "views.minipc.architecture_selection_view.arm64_examples"
+                  description=${localize(
+                    "views.minipc.architecture_selection_view.x86_64_description"
                   )}
-                </p>
-              </option-card>
-            `
-          : ""}
+                  icon="intel"
+                  .value=${x86Device.id}
+                  @click=${this._catalog.onPick}
+                >
+                  <p class="option-examples">
+                    ${localize(
+                      "views.minipc.architecture_selection_view.x86_64_examples"
+                    )}
+                  </p>
+                </option-card>
+              `
+            : ""
+        }
+        ${
+          arm64Device
+            ? html`
+                <option-card
+                  heading=${localize(
+                    "views.minipc.architecture_selection_view.arm_aarch64"
+                  )}
+                  description=${localize(
+                    "views.minipc.architecture_selection_view.arm64_description"
+                  )}
+                  icon="arm"
+                  .value=${arm64Device.id}
+                  @click=${this._catalog.onPick}
+                >
+                  <p class="option-examples">
+                    ${localize(
+                      "views.minipc.architecture_selection_view.arm64_examples"
+                    )}
+                  </p>
+                </option-card>
+              `
+            : ""
+        }
       </div>
-      ${this._utmSupported
-        ? html`<p class="mac-note">
-            ${localizeContent(
-              "views.minipc.architecture_selection_view.this_mac_note",
-              {
-                option: html`<strong
-                  >${localize("common.virtual_machine")}</strong
-                >`,
-              }
-            )}
-          </p>`
-        : ""}
+      ${
+        this._utmSupported
+          ? html`<p class="mac-note">
+              ${localizeContent(
+                "views.minipc.architecture_selection_view.this_mac_note",
+                {
+                  option: html`<strong
+                    >${localize("common.virtual_machine")}</strong
+                  >`,
+                }
+              )}
+            </p>`
+          : ""
+      }
     `;
   }
 

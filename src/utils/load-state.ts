@@ -116,13 +116,15 @@ export function renderLoadError(
         ${retrying ? "" : error.message}
       </p>
       ${renderErrorHelp()}
-      ${action
-        ? html`<wa-button pill variant="brand" @click=${action.onAction}
-            >${action.label}</wa-button
-          >`
-        : error.retryable
-          ? renderRetryButton(retrying, onRetry)
-          : ""}
+      ${
+        action
+          ? html`<wa-button pill variant="brand" @click=${action.onAction}
+              >${action.label}</wa-button
+            >`
+          : error.retryable
+            ? renderRetryButton(retrying, onRetry)
+            : ""
+      }
     </div>
   `;
 }
@@ -237,14 +239,18 @@ export function renderStatusRow(
   // The title says how it went; the icon adds nothing to read out
   return html`
     <div class="status-row status-${kind}" ?data-focus-alert=${error}>
-      ${kind === "loading"
-        ? html`<loading-spinner aria-hidden="true"></loading-spinner>`
-        : renderIcon(statusIcons[kind], "status-icon")}
+      ${
+        kind === "loading"
+          ? html`<loading-spinner aria-hidden="true"></loading-spinner>`
+          : renderIcon(statusIcons[kind], "status-icon")
+      }
       <div class="status-text">
         <p class="status-title">${title}</p>
-        ${description
-          ? html`<p class="status-description">${description}</p>`
-          : nothing}
+        ${
+          description
+            ? html`<p class="status-description">${description}</p>`
+            : nothing
+        }
         ${error ? renderErrorHelp() : nothing}
       </div>
     </div>

@@ -598,72 +598,80 @@ export class ProxmoxConfigureView extends LitElement {
         <div class="setting-row">
           <div class="setting-icon">${renderIcon(mdiServer)}</div>
           <div class="setting-content">
-            ${lookup.loadingNodes && lookup.reloadFrom !== "nodes"
-              ? html`<span class="loading-text"
-                  >${localize(
-                    "views.proxmox.proxmox_configure_view.loading_nodes"
-                  )}</span
-                >`
-              : html`
-                  <wa-select
-                    id="node"
-                    label=${localize(
-                      "views.proxmox.proxmox_configure_view.node"
-                    )}
-                    size="s"
-                    .value=${lookup.selectedNode}
-                    @change=${this._onNodeChange}
-                    ?disabled=${lookup.nodes.length === 0 ||
-                    lookup.loadingNodes ||
-                    lookup.importStorage.busy}
-                  >
-                    ${lookup.nodes.map(
-                      (node) => html`
-                        <wa-option value=${node.name}>
-                          ${`${node.name}${
-                            node.cpu_usage != null
-                              ? ` ${localize(
-                                  "views.proxmox.proxmox_configure_view.node_cpu_usage",
-                                  {
-                                    // Proxmox reports a fraction (0.15 is 15%)
-                                    percent: formatNumber(node.cpu_usage, {
-                                      style: "percent",
-                                      maximumFractionDigits: 1,
-                                    }),
-                                  }
-                                )}`
-                              : ""
-                          }`}
-                        </wa-option>
-                      `
-                    )}
-                  </wa-select>
-                `}
+            ${
+              lookup.loadingNodes && lookup.reloadFrom !== "nodes"
+                ? html`<span class="loading-text"
+                    >${localize(
+                      "views.proxmox.proxmox_configure_view.loading_nodes"
+                    )}</span
+                  >`
+                : html`
+                    <wa-select
+                      id="node"
+                      label=${localize(
+                        "views.proxmox.proxmox_configure_view.node"
+                      )}
+                      size="s"
+                      .value=${lookup.selectedNode}
+                      @change=${this._onNodeChange}
+                      ?disabled=${
+                        lookup.nodes.length === 0 ||
+                        lookup.loadingNodes ||
+                        lookup.importStorage.busy
+                      }
+                    >
+                      ${lookup.nodes.map(
+                        (node) => html`
+                          <wa-option value=${node.name}>
+                            ${`${node.name}${
+                              node.cpu_usage != null
+                                ? ` ${localize(
+                                    "views.proxmox.proxmox_configure_view.node_cpu_usage",
+                                    {
+                                      // Proxmox reports a fraction (0.15 is 15%)
+                                      percent: formatNumber(node.cpu_usage, {
+                                        style: "percent",
+                                        maximumFractionDigits: 1,
+                                      }),
+                                    }
+                                  )}`
+                                : ""
+                            }`}
+                          </wa-option>
+                        `
+                      )}
+                    </wa-select>
+                  `
+            }
             <p class="setting-description">
               ${localize("views.proxmox.proxmox_configure_view.node_hint")}
             </p>
-            ${lookup.reloadFrom === "nodes" ||
-            (lookup.loaded && !lookup.selectedNode)
-              ? // Storage and bridges come from a node, so this row says
-                // there is none. Like the rows below, it takes the focus
-                // only when Try again finds it, and is empty while trying
-                // again, so the same result is read out again.
-                html`<p
-                    class="error-text"
-                    ?data-focus-alert=${lookup.askedFrom === "nodes"}
-                  >
-                    ${lookup.reloadFrom === "nodes"
-                      ? ""
-                      : localize(
-                          "views.proxmox.proxmox_configure_view.no_online_proxmox_nodes_found"
-                        )}
-                  </p>
-                  ${renderRetryButton(
-                    lookup.reloadFrom === "nodes",
-                    () => this._retryNodes(),
-                    { className: "node-retry" }
-                  )}`
-              : ""}
+            ${
+              lookup.reloadFrom === "nodes" ||
+              (lookup.loaded && !lookup.selectedNode)
+                ? // Storage and bridges come from a node, so this row says
+                  // there is none. Like the rows below, it takes the focus
+                  // only when Try again finds it, and is empty while trying
+                  // again, so the same result is read out again.
+                  html`<p
+                      class="error-text"
+                      ?data-focus-alert=${lookup.askedFrom === "nodes"}
+                    >
+                      ${
+                        lookup.reloadFrom === "nodes"
+                          ? ""
+                          : localize(
+                              "views.proxmox.proxmox_configure_view.no_online_proxmox_nodes_found"
+                            )
+                      }
+                    </p>
+                    ${renderRetryButton(
+                      lookup.reloadFrom === "nodes",
+                      () => this._retryNodes(),
+                      { className: "node-retry" }
+                    )}`
+                : ""
+            }
           </div>
         </div>
 
@@ -671,142 +679,162 @@ export class ProxmoxConfigureView extends LitElement {
         <div class="setting-row">
           <div class="setting-icon">${renderIcon(mdiDatabase)}</div>
           <div class="setting-content">
-            ${(lookup.loadingStorage || lookup.loadingNodes) &&
-            lookup.reloadFrom !== "storage"
-              ? html`<span class="loading-text"
-                  >${localize(
-                    "views.proxmox.proxmox_configure_view.loading_storage"
-                  )}</span
-                >`
-              : html`
-                  <wa-select
-                    id="storage"
-                    label=${localize(
-                      "views.proxmox.proxmox_configure_view.storage_pool"
-                    )}
-                    size="s"
-                    .value=${lookup.selectedStorage}
-                    @change=${this._onStorageChange}
-                    ?disabled=${!lookup.selectedNode ||
-                    lookup.storages.length === 0}
-                    ${fieldError(storageError)}
-                  >
-                    ${lookup.storages.map(
-                      (storage) => html`
-                        <wa-option value=${storage.name}>
-                          ${localize("common.proxmox.storage_free", {
-                            storage: storage.name,
-                            free: formatFreeSpace(storage.available),
-                          })}
-                        </wa-option>
-                      `
-                    )}
-                    ${storageError
-                      ? html`<span slot="hint" class="storage-error"
-                          >${storageError}</span
-                        >`
-                      : ""}
-                  </wa-select>
-                `}
+            ${
+              (lookup.loadingStorage || lookup.loadingNodes) &&
+              lookup.reloadFrom !== "storage"
+                ? html`<span class="loading-text"
+                    >${localize(
+                      "views.proxmox.proxmox_configure_view.loading_storage"
+                    )}</span
+                  >`
+                : html`
+                    <wa-select
+                      id="storage"
+                      label=${localize(
+                        "views.proxmox.proxmox_configure_view.storage_pool"
+                      )}
+                      size="s"
+                      .value=${lookup.selectedStorage}
+                      @change=${this._onStorageChange}
+                      ?disabled=${
+                        !lookup.selectedNode || lookup.storages.length === 0
+                      }
+                      ${fieldError(storageError)}
+                    >
+                      ${lookup.storages.map(
+                        (storage) => html`
+                          <wa-option value=${storage.name}>
+                            ${localize("common.proxmox.storage_free", {
+                              storage: storage.name,
+                              free: formatFreeSpace(storage.available),
+                            })}
+                          </wa-option>
+                        `
+                      )}
+                      ${
+                        storageError
+                          ? html`<span slot="hint" class="storage-error"
+                              >${storageError}</span
+                            >`
+                          : ""
+                      }
+                    </wa-select>
+                  `
+            }
             <p class="setting-description">
               ${localize("views.proxmox.proxmox_configure_view.storage_hint")}
             </p>
-            ${lookup.reloadFrom === "storage" ||
-            (lookup.loaded &&
-              lookup.selectedNode &&
-              lookup.storagesNode === lookup.selectedNode &&
-              lookup.storages.length === 0)
-              ? // Next needs storage for the VM disk, so say how to get one.
-                // Like Refresh storage, retrying waits while Import is enabled.
-                // Only what Try again finds takes the focus; a lookup nobody
-                // asked for is said near Next. Try again stays, busy, while it
-                // reads; the text is empty meanwhile, so the same result is
-                // read out again.
-                html`<p
-                    class="error-text"
-                    ?data-focus-alert=${lookup.askedFrom === "storage"}
-                  >
-                    ${lookup.reloadFrom === "storage"
-                      ? ""
-                      : localize(
-                          "views.proxmox.proxmox_configure_view.no_disk_storage_on_node"
-                        )}
-                  </p>
-                  ${renderRetryButton(
-                    lookup.reloadFrom === "storage",
-                    () => this._retryStorage(),
-                    {
-                      className: "storage-retry",
-                      disabled: lookup.importStorage.busy,
-                    }
-                  )}`
-              : ""}
+            ${
+              lookup.reloadFrom === "storage" ||
+              (lookup.loaded &&
+                lookup.selectedNode &&
+                lookup.storagesNode === lookup.selectedNode &&
+                lookup.storages.length === 0)
+                ? // Next needs storage for the VM disk, so say how to get one.
+                  // Like Refresh storage, retrying waits while Import is enabled.
+                  // Only what Try again finds takes the focus; a lookup nobody
+                  // asked for is said near Next. Try again stays, busy, while it
+                  // reads; the text is empty meanwhile, so the same result is
+                  // read out again.
+                  html`<p
+                      class="error-text"
+                      ?data-focus-alert=${lookup.askedFrom === "storage"}
+                    >
+                      ${
+                        lookup.reloadFrom === "storage"
+                          ? ""
+                          : localize(
+                              "views.proxmox.proxmox_configure_view.no_disk_storage_on_node"
+                            )
+                      }
+                    </p>
+                    ${renderRetryButton(
+                      lookup.reloadFrom === "storage",
+                      () => this._retryStorage(),
+                      {
+                        className: "storage-retry",
+                        disabled: lookup.importStorage.busy,
+                      }
+                    )}`
+                : ""
+            }
           </div>
         </div>
 
         <div class="setting-row">
           <div class="setting-icon">${renderIcon(mdiServer)}</div>
           <div class="setting-content">
-            ${(lookup.loadingStorage || lookup.loadingNodes) &&
-            lookup.reloadFrom !== "bridges"
-              ? html`<span class="loading-text"
-                  >${localize(
-                    "views.proxmox.proxmox_configure_view.loading_network_bridges"
-                  )}</span
-                >`
-              : html`
-                  <wa-select
-                    id="network-bridge"
-                    label=${localize(
-                      "views.proxmox.proxmox_configure_view.network_bridge"
-                    )}
-                    size="s"
-                    .value=${lookup.selectedBridge}
-                    @change=${this._onBridgeChange}
-                    ?disabled=${!lookup.selectedNode ||
-                    lookup.bridges.length === 0}
-                  >
-                    ${lookup.bridges.map(
-                      (bridge) => html`
-                        <wa-option value=${bridge.name}>
-                          ${bridge.name}${bridge.network_type === "vnet"
-                            ? ` ${localize(
-                                "views.proxmox.proxmox_configure_view.sdn_vnet"
-                              )}`
-                            : ""}${bridge.comments
-                            ? ` - ${bridge.comments.trim()}`
-                            : ""}
-                        </wa-option>
-                      `
-                    )}
-                  </wa-select>
-                  ${lookup.reloadFrom === "bridges" ||
-                  (lookup.selectedNode &&
-                    lookup.bridges.length === 0 &&
-                    lookup.bridgesNode === lookup.selectedNode &&
-                    !lookup.error)
-                    ? // A lookup error already offers its own retry above,
-                      // and the node row says when there is no node.
-                      // Like the storage one, it takes the focus only when
-                      // Try again finds it, and is empty while trying again,
-                      // so the same result is read out again.
-                      html`<p
-                          class="error-text"
-                          ?data-focus-alert=${lookup.askedFrom === "bridges"}
-                        >
-                          ${lookup.reloadFrom === "bridges"
-                            ? ""
-                            : localize(
-                                "views.proxmox.proxmox_configure_view.no_bridges"
-                              )}
-                        </p>
-                        ${renderRetryButton(
-                          lookup.reloadFrom === "bridges",
-                          () => this._retryBridges(),
-                          { className: "bridge-retry" }
-                        )}`
-                    : ""}
-                `}
+            ${
+              (lookup.loadingStorage || lookup.loadingNodes) &&
+              lookup.reloadFrom !== "bridges"
+                ? html`<span class="loading-text"
+                    >${localize(
+                      "views.proxmox.proxmox_configure_view.loading_network_bridges"
+                    )}</span
+                  >`
+                : html`
+                    <wa-select
+                      id="network-bridge"
+                      label=${localize(
+                        "views.proxmox.proxmox_configure_view.network_bridge"
+                      )}
+                      size="s"
+                      .value=${lookup.selectedBridge}
+                      @change=${this._onBridgeChange}
+                      ?disabled=${
+                        !lookup.selectedNode || lookup.bridges.length === 0
+                      }
+                    >
+                      ${lookup.bridges.map(
+                        (bridge) => html`
+                          <wa-option value=${bridge.name}>
+                            ${bridge.name}${
+                              bridge.network_type === "vnet"
+                                ? ` ${localize(
+                                    "views.proxmox.proxmox_configure_view.sdn_vnet"
+                                  )}`
+                                : ""
+                            }${
+                              bridge.comments
+                                ? ` - ${bridge.comments.trim()}`
+                                : ""
+                            }
+                          </wa-option>
+                        `
+                      )}
+                    </wa-select>
+                    ${
+                      lookup.reloadFrom === "bridges" ||
+                      (lookup.selectedNode &&
+                        lookup.bridges.length === 0 &&
+                        lookup.bridgesNode === lookup.selectedNode &&
+                        !lookup.error)
+                        ? // A lookup error already offers its own retry above,
+                          // and the node row says when there is no node.
+                          // Like the storage one, it takes the focus only when
+                          // Try again finds it, and is empty while trying again,
+                          // so the same result is read out again.
+                          html`<p
+                              class="error-text"
+                              ?data-focus-alert=${lookup.askedFrom === "bridges"}
+                            >
+                              ${
+                                lookup.reloadFrom === "bridges"
+                                  ? ""
+                                  : localize(
+                                      "views.proxmox.proxmox_configure_view.no_bridges"
+                                    )
+                              }
+                            </p>
+                            ${renderRetryButton(
+                              lookup.reloadFrom === "bridges",
+                              () => this._retryBridges(),
+                              { className: "bridge-retry" }
+                            )}`
+                        : ""
+                    }
+                  `
+            }
           </div>
         </div>
 
@@ -831,10 +859,12 @@ export class ProxmoxConfigureView extends LitElement {
             >
               <!-- In the hint slot and not role="alert", like the name hint -->
               <span slot="hint" class="vm-id-hint" aria-live="polite"
-                >${vmIdError ??
-                localize(
-                  "views.proxmox.proxmox_configure_view.unique_identifier_for_the_virtual_machine"
-                )}</span
+                >${
+                  vmIdError ??
+                  localize(
+                    "views.proxmox.proxmox_configure_view.unique_identifier_for_the_virtual_machine"
+                  )
+                }</span
               >
             </wa-input>
           </div>
@@ -863,20 +893,22 @@ export class ProxmoxConfigureView extends LitElement {
           <!-- Not role="alert": ViewAccessibility focuses a new alert, which
             took focus out of the field as soon as a digit made it invalid -->
           <span slot="hint" class="vlan-hint" aria-live="polite"
-            >${this._vlanError ??
-            (this._vlanTag
-              ? ""
-              : localize(
-                  "views.proxmox.proxmox_configure_view.untagged"
-                ))}</span
+            >${
+              this._vlanError ??
+              (this._vlanTag
+                ? ""
+                : localize("views.proxmox.proxmox_configure_view.untagged"))
+            }</span
           >
         </wa-input>
       </wa-details>
-      ${generalError
-        ? html`<p class="error-text general-error" data-focus-alert>
-            ${generalError.message}
-          </p>`
-        : ""}
+      ${
+        generalError
+          ? html`<p class="error-text general-error" data-focus-alert>
+              ${generalError.message}
+            </p>`
+          : ""
+      }
     `;
   }
 
@@ -943,11 +975,13 @@ export class ProxmoxConfigureView extends LitElement {
         .filter((hint) => hint.focused === focused)
         .map((hint) => html`<p>${hint.text}</p>`);
     return html`<div class="next-hint ${hints.length ? "shown" : ""}">
-      ${hints.length
-        ? html`<svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d=${mdiInformationOutline} />
-          </svg>`
-        : ""}
+      ${
+        hints.length
+          ? html`<svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d=${mdiInformationOutline} />
+            </svg>`
+          : ""
+      }
       <div>
         <div role="status">${lines(false)}</div>
         ${lines(true)}

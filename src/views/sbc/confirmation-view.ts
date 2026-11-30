@@ -125,9 +125,9 @@ export class ConfirmationView extends LitElement {
           // The device's name is right next to its picture
           deviceImage
             ? html`<img
-                class=${deviceImage.endsWith(".svg")
-                  ? "device-icon"
-                  : "device-image"}
+                class=${
+                  deviceImage.endsWith(".svg") ? "device-icon" : "device-image"
+                }
                 src=${deviceImage}
                 alt=""
               />`
@@ -146,28 +146,34 @@ export class ConfirmationView extends LitElement {
           localize("common.target_drive"),
           driveName,
           html`<p class="summary-detail">
-              ${driveModel
-                ? localizeContent(
-                    "views.sbc.confirmation_view.drive_size_and_model",
-                    {
-                      size: this._formatSize(driveSize),
-                      model: html`<bdi>${driveModel}</bdi>`,
-                    }
-                  )
-                : this._formatSize(driveSize)}
+              ${
+                driveModel
+                  ? localizeContent(
+                      "views.sbc.confirmation_view.drive_size_and_model",
+                      {
+                        size: this._formatSize(driveSize),
+                        model: html`<bdi>${driveModel}</bdi>`,
+                      }
+                    )
+                  : this._formatSize(driveSize)
+              }
             </p>
-            ${drivePath
-              ? html`<p class="summary-detail drive-path">
-                  <bdi>${drivePath}</bdi>
-                </p>`
-              : nothing}`
+            ${
+              drivePath
+                ? html`<p class="summary-detail drive-path">
+                    <bdi>${drivePath}</bdi>
+                  </p>`
+                : nothing
+            }`
         )}
 
         <div class="divider"></div>
 
-        ${installer
-          ? this._renderInstaller(installer)
-          : renderHaosVersionRow(this._haosVersion.version)}
+        ${
+          installer
+            ? this._renderInstaller(installer)
+            : renderHaosVersionRow(this._haosVersion.version)
+        }
         ${wifi ? this._renderWifi(wifi.ssid) : nothing}
       </div>
     `;

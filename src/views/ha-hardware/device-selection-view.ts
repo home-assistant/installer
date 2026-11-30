@@ -170,60 +170,66 @@ export class HaHardwareDeviceSelectionView extends LitElement {
     return html`
       <info-dialog
         ?open=${!!this._confirmReinstall}
-        heading=${yellow
-          ? localize(
-              "views.ha_hardware.device_selection_view.yellow_may_be_ready"
-            )
-          : hardware.id === "blue"
-            ? localize("views.ha_hardware.device_selection_view.blue_ready")
-            : localize("views.ha_hardware.device_selection_view.green_ready")}
-        primary-label=${yellow
-          ? localize("common.install")
-          : localize("views.ha_hardware.device_selection_view.reinstall")}
+        heading=${
+          yellow
+            ? localize(
+                "views.ha_hardware.device_selection_view.yellow_may_be_ready"
+              )
+            : hardware.id === "blue"
+              ? localize("views.ha_hardware.device_selection_view.blue_ready")
+              : localize("views.ha_hardware.device_selection_view.green_ready")
+        }
+        primary-label=${
+          yellow
+            ? localize("common.install")
+            : localize("views.ha_hardware.device_selection_view.reinstall")
+        }
         secondary-label=${localize("common.go_back")}
         emphasis=${yellow ? "primary" : "secondary"}
         @dialog-primary=${this._onReinstallConfirmed}
         @dialog-secondary=${this._onReinstallDeclined}
       >
-        ${yellow
-          ? html`
-              <p class="reinstall-message">
-                ${localizeContent(
-                  "views.ha_hardware.device_selection_view.yellow_comes_installed",
-                  { host }
-                )}
-              </p>
-              <p class="reinstall-note">
-                ${localize(
-                  "views.ha_hardware.device_selection_view.yellow_install"
-                )}
-                ${backup}
-              </p>
-            `
-          : html`
-              <p class="reinstall-message">
-                <strong>
-                  ${localize(
-                    "views.ha_hardware.device_selection_view.just_got_it"
+        ${
+          yellow
+            ? html`
+                <p class="reinstall-message">
+                  ${localizeContent(
+                    "views.ha_hardware.device_selection_view.yellow_comes_installed",
+                    { host }
                   )}
-                </strong>
-                ${localizeContent(
-                  "views.ha_hardware.device_selection_view.just_got_it_steps",
-                  { host }
-                )}
-              </p>
-              <p class="reinstall-note">
-                <strong>
+                </p>
+                <p class="reinstall-note">
                   ${localize(
-                    "views.ha_hardware.device_selection_view.starting_over"
+                    "views.ha_hardware.device_selection_view.yellow_install"
                   )}
-                </strong>
-                ${localize(
-                  "views.ha_hardware.device_selection_view.starting_over_steps"
-                )}
-                ${backup}
-              </p>
-            `}
+                  ${backup}
+                </p>
+              `
+            : html`
+                <p class="reinstall-message">
+                  <strong>
+                    ${localize(
+                      "views.ha_hardware.device_selection_view.just_got_it"
+                    )}
+                  </strong>
+                  ${localizeContent(
+                    "views.ha_hardware.device_selection_view.just_got_it_steps",
+                    { host }
+                  )}
+                </p>
+                <p class="reinstall-note">
+                  <strong>
+                    ${localize(
+                      "views.ha_hardware.device_selection_view.starting_over"
+                    )}
+                  </strong>
+                  ${localize(
+                    "views.ha_hardware.device_selection_view.starting_over_steps"
+                  )}
+                  ${backup}
+                </p>
+              `
+        }
       </info-dialog>
     `;
   }

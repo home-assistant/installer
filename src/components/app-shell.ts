@@ -221,14 +221,19 @@ export class AppShell extends LitElement {
         class="leave-dialog"
         ?open=${this._showLeaveDialog}
         .heading=${localize("components.app_shell.leave_installation_title")}
-        .message=${importStorages
-          ? localize("components.app_shell.leave_installation_import_message", {
-              address,
-              storages: importStorages,
-            })
-          : localize("components.app_shell.leave_installation_message", {
-              address,
-            })}
+        .message=${
+          importStorages
+            ? localize(
+                "components.app_shell.leave_installation_import_message",
+                {
+                  address,
+                  storages: importStorages,
+                }
+              )
+            : localize("components.app_shell.leave_installation_message", {
+                address,
+              })
+        }
         .primaryLabel=${localize("components.app_shell.leave_installation")}
         .secondaryLabel=${localize("components.app_shell.keep_waiting")}
         @dialog-primary=${this._onLeaveInstallation}
@@ -335,9 +340,11 @@ export class AppShell extends LitElement {
         .hideFooter=${hideFooter}
         .hideBack=${hideBack}
         .hideNext=${hideNext}
-        .cancelLabel=${last
-          ? localize("components.app_shell.start_over")
-          : localize("common.cancel")}
+        .cancelLabel=${
+          last
+            ? localize("components.app_shell.start_over")
+            : localize("common.cancel")
+        }
         @wizard-cancel=${this._onWizardCancel}
         @wizard-back=${this._onWizardBack}
         @wizard-exit=${this._exitFlow}

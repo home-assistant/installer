@@ -152,54 +152,64 @@ export class UpdateBanner extends LitElement {
       <p class="message">
         <span class="text" aria-hidden="true">${message}</span>
         ${this._renderPercent(state)}
-        ${status === "available"
-          ? renderExternalLink(
-              update.release_url,
-              localize("components.update_banner.whats_new"),
-              { className: "notes" }
-            )
-          : nothing}
+        ${
+          status === "available"
+            ? renderExternalLink(
+                update.release_url,
+                localize("components.update_banner.whats_new"),
+                { className: "notes" }
+              )
+            : nothing
+        }
       </p>
       <div class="actions">
-        ${canInstall
-          ? html`<wa-button
-              pill
-              class="install"
-              size="s"
-              variant="brand"
-              ?loading=${busy}
-              @click=${status === "ready" ? this._onRestart : this._onUpdate}
-            >
-              ${failed
-                ? localize("common.try_again")
-                : status === "ready"
-                  ? localize("components.update_banner.restart_now")
-                  : localize("components.update_banner.update")}
-            </wa-button>`
-          : nothing}
-        ${failed || !update.installable
-          ? html`<wa-button
-              pill
-              class="download"
-              size="s"
-              appearance=${canInstall ? "outlined" : "accent"}
-              variant=${canInstall ? "neutral" : "brand"}
-              @click=${this._onDownload}
-            >
-              ${localize("components.update_banner.download")}
-            </wa-button>`
-          : nothing}
-        ${busy || installerUpdate.restartRequested
-          ? nothing
-          : html`<wa-button
-              pill
-              class="dismiss"
-              size="s"
-              appearance="plain"
-              @click=${this._onDismiss}
-            >
-              ${localize("components.update_banner.not_now")}
-            </wa-button>`}
+        ${
+          canInstall
+            ? html`<wa-button
+                pill
+                class="install"
+                size="s"
+                variant="brand"
+                ?loading=${busy}
+                @click=${status === "ready" ? this._onRestart : this._onUpdate}
+              >
+                ${
+                  failed
+                    ? localize("common.try_again")
+                    : status === "ready"
+                      ? localize("components.update_banner.restart_now")
+                      : localize("components.update_banner.update")
+                }
+              </wa-button>`
+            : nothing
+        }
+        ${
+          failed || !update.installable
+            ? html`<wa-button
+                pill
+                class="download"
+                size="s"
+                appearance=${canInstall ? "outlined" : "accent"}
+                variant=${canInstall ? "neutral" : "brand"}
+                @click=${this._onDownload}
+              >
+                ${localize("components.update_banner.download")}
+              </wa-button>`
+            : nothing
+        }
+        ${
+          busy || installerUpdate.restartRequested
+            ? nothing
+            : html`<wa-button
+                pill
+                class="dismiss"
+                size="s"
+                appearance="plain"
+                @click=${this._onDismiss}
+              >
+                ${localize("components.update_banner.not_now")}
+              </wa-button>`
+        }
       </div>
     </div>`;
   }

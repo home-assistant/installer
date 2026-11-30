@@ -96,19 +96,23 @@ export class ConfirmDialog extends DialogBase {
       )}
 
       <p class="dialog-message">
-        ${this.driveName
-          ? localizeContent("components.confirm_dialog.erase_warning", {
-              drive: html`<span class="drive-name">${this.driveName}</span>`,
-            })
-          : localize("components.confirm_dialog.erase_warning_unknown")}
+        ${
+          this.driveName
+            ? localizeContent("components.confirm_dialog.erase_warning", {
+                drive: html`<span class="drive-name">${this.driveName}</span>`,
+              })
+            : localize("components.confirm_dialog.erase_warning_unknown")
+        }
       </p>
 
       ${this._renderDriveDetails()}
-      ${this._promptsForPassword()
-        ? html`<p class="password-note">
-            ${localize("components.confirm_dialog.password_notice")}
-          </p>`
-        : ""}
+      ${
+        this._promptsForPassword()
+          ? html`<p class="password-note">
+              ${localize("components.confirm_dialog.password_notice")}
+            </p>`
+          : ""
+      }
 
       <wa-button
         pill
@@ -125,9 +129,11 @@ export class ConfirmDialog extends DialogBase {
         appearance="accent"
         @click=${this._onConfirm}
       >
-        ${this.installer
-          ? localize("components.confirm_dialog.erase_and_create")
-          : localize("components.confirm_dialog.erase_and_install")}
+        ${
+          this.installer
+            ? localize("components.confirm_dialog.erase_and_create")
+            : localize("components.confirm_dialog.erase_and_install")
+        }
       </wa-button>
     `;
   }
@@ -139,28 +145,34 @@ export class ConfirmDialog extends DialogBase {
 
     return html`
       <dl class="drive-details">
-        ${this.drivePath
-          ? html`
-              <dt class="detail-label">${localize("common.device")}</dt>
-              <dd class="detail-value path"><bdi>${this.drivePath}</bdi></dd>
-            `
-          : nothing}
-        ${this.driveModel
-          ? html`
-              <dt class="detail-label">
-                ${localize("components.confirm_dialog.model")}
-              </dt>
-              <dd class="detail-value">${this.driveModel}</dd>
-            `
-          : nothing}
-        ${this.driveSize !== undefined
-          ? html`
-              <dt class="detail-label">
-                ${localize("components.confirm_dialog.size")}
-              </dt>
-              <dd class="detail-value">${formatBytes(this.driveSize)}</dd>
-            `
-          : nothing}
+        ${
+          this.drivePath
+            ? html`
+                <dt class="detail-label">${localize("common.device")}</dt>
+                <dd class="detail-value path"><bdi>${this.drivePath}</bdi></dd>
+              `
+            : nothing
+        }
+        ${
+          this.driveModel
+            ? html`
+                <dt class="detail-label">
+                  ${localize("components.confirm_dialog.model")}
+                </dt>
+                <dd class="detail-value">${this.driveModel}</dd>
+              `
+            : nothing
+        }
+        ${
+          this.driveSize !== undefined
+            ? html`
+                <dt class="detail-label">
+                  ${localize("components.confirm_dialog.size")}
+                </dt>
+                <dd class="detail-value">${formatBytes(this.driveSize)}</dd>
+              `
+            : nothing
+        }
       </dl>
     `;
   }

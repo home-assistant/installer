@@ -79,19 +79,23 @@ export class SuccessView extends LitElement {
           isMiniPc
             ? localize("views.sbc.success_view.step_minipc_install_drive")
             : supportsDirectUsb
-              ? html`${deviceName
-                  ? localize(
-                      "views.sbc.success_view.step_insert_or_disconnect",
-                      { device: deviceName }
-                    )
-                  : localize(
-                      "views.sbc.success_view.step_insert_or_disconnect_generic"
-                    )}
-                ${board === "odroid-m1s"
-                  ? localize(
-                      "views.sbc.success_view.remove_the_emmc2ums_sd_card"
-                    )
-                  : localize("views.sbc.success_view.step_boot_switch_to_mmc")}`
+              ? html`${
+                  deviceName
+                    ? localize(
+                        "views.sbc.success_view.step_insert_or_disconnect",
+                        { device: deviceName }
+                      )
+                    : localize(
+                        "views.sbc.success_view.step_insert_or_disconnect_generic"
+                      )
+                }
+                ${
+                  board === "odroid-m1s"
+                    ? localize(
+                        "views.sbc.success_view.remove_the_emmc2ums_sd_card"
+                      )
+                    : localize("views.sbc.success_view.step_boot_switch_to_mmc")
+                }`
               : deviceName
                 ? localize("views.sbc.success_view.step_insert_storage", {
                     device: deviceName,

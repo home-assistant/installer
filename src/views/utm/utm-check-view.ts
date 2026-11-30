@@ -185,15 +185,17 @@ export class UtmCheckView extends LitElement {
 
       <div class="status-card">
         <casita-mascot
-          mood=${this._loading
-            ? "loading"
-            : this._unavailable
-              ? "sad"
-              : this._error
-                ? "problem"
-                : this._utmStatus?.installed
-                  ? "happy"
-                  : "sad"}
+          mood=${
+            this._loading
+              ? "loading"
+              : this._unavailable
+                ? "sad"
+                : this._error
+                  ? "problem"
+                  : this._utmStatus?.installed
+                    ? "happy"
+                    : "sad"
+          }
         ></casita-mascot>
         <!-- Stays in the DOM, so each new status is announced -->
         <div
@@ -202,9 +204,11 @@ export class UtmCheckView extends LitElement {
         >
           ${status}
         </div>
-        ${this._error && !this._loading && !this._unavailable
-          ? this._renderError()
-          : ""}
+        ${
+          this._error && !this._loading && !this._unavailable
+            ? this._renderError()
+            : ""
+        }
         ${this._renderActions()}
       </div>
     `;

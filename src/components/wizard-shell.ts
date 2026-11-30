@@ -282,9 +282,11 @@ export class WizardShell extends LitElement {
       </header>
 
       <main class="content" tabindex=${this._scrolls ? "0" : nothing}>
-        ${this.flowTitle
-          ? html`<h1 class="sr-only">${this.flowTitle}</h1>`
-          : nothing}
+        ${
+          this.flowTitle
+            ? html`<h1 class="sr-only">${this.flowTitle}</h1>`
+            : nothing
+        }
         <slot
           @slotchange=${this._observeContent}
           @wizard-hold-next=${this._holdNext}
@@ -302,20 +304,22 @@ export class WizardShell extends LitElement {
           <span class="sr-only" aria-live="polite"
             >${this.nextBusy ? this.nextLabel : ""}</span
           >
-          ${!this.hideNext
-            ? html`
-                <wa-button
-                  pill
-                  variant="brand"
-                  appearance="accent"
-                  @click=${this._onNext}
-                  ?disabled=${this.nextDisabled}
-                  ?loading=${this.nextBusy}
-                >
-                  ${this.nextLabel}
-                </wa-button>
-              `
-            : ""}
+          ${
+            !this.hideNext
+              ? html`
+                  <wa-button
+                    pill
+                    variant="brand"
+                    appearance="accent"
+                    @click=${this._onNext}
+                    ?disabled=${this.nextDisabled}
+                    ?loading=${this.nextBusy}
+                  >
+                    ${this.nextLabel}
+                  </wa-button>
+                `
+              : ""
+          }
         </div>
       </footer>
     `;
