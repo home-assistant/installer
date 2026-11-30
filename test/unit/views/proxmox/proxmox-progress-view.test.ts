@@ -8,6 +8,7 @@ import {
 import type {
   FlashProgress,
   ProxmoxVmResult,
+  VmStatusInfo,
 } from "../../../../src/api/types.js";
 import { wizardState } from "../../../../src/state/wizard-state.js";
 import "../../../../src/views/proxmox/proxmox-progress-view.js";
@@ -605,12 +606,13 @@ describe("proxmox-progress-view", () => {
     expect(showsError(el)).to.be.false;
   });
 
-  // Before the VM is created, logging in again can start over safely. Once
+  // Before the VM is created, logging in again can start over safely. While
   // it is being created, it may exist half way, unknown to the installer.
+  // Once it starts, it is made in full, and logging in again resumes it.
   for (const [stage, reconnect] of [
     ["uploading", true],
     ["creating_vm", false],
-    ["starting_vm", false],
+    ["starting_vm", true],
   ] as const) {
     it(`${reconnect ? "offers" : "does not offer"} Reconnect when the session expires while ${stage}`, async () => {
       const createVm = deferred<ProxmoxVmResult>();
@@ -649,6 +651,185 @@ describe("proxmox-progress-view", () => {
       );
     });
   }
+
+  /**
+   * Fail `proxmox_create_vm` with `error` once the backend reports `stage`.
+   * The VM reports `vmStatus`, running at an address unless given.
+   */
+  function failCreateAt(
+    stage: FlashProgress["stage"],
+    error: unknown,
+    vmStatus: () => VmStatusInfo = () => ({
+      status: "running",
+      ip_address: "192.168.1.50",
+    })
+  ) {
+    let creates = 0;
+    mockTauriIpc((cmd, args) => {
+      switch (cmd) {
+        case "proxmox_create_vm": {
+          creates++;
+          const { progressChannel } = args as {
+            progressChannel: { onmessage: (progress: FlashProgress) => void };
+          };
+          progressChannel.onmessage({
+            stage,
+            progress: 0,
+            bytes_processed: 0,
+            total_bytes: 0,
+            message: "",
+          });
+          return Promise.reject(error);
+        }
+        case "proxmox_get_vm_status":
+          return vmStatus();
+        case "check_ha_ready":
+        case "check_ha_updated":
+          return true;
+      }
+      throw new Error(`Unexpected IPC command: ${cmd}`);
+    });
+    return { creates: () => creates };
+  }
+
+  it("keeps a VM that failed to start, and waits for it on a retry", async () => {
+    wizardState.setSelections({ proxmoxNode: "pve", proxmoxVmId: 105 });
+    const ipc = failCreateAt(
+      "starting_vm",
+      ipcError("proxmox_action_required", "Couldn't start it.", false, {
+        message_key: "backend.proxmox.vm_created_start_failed",
+        message_params: { vm_id: 105 },
+      })
+    );
+
+    const el = mount();
+    const { detail } = await oneEvent(el, "install-error");
+    // Started in Proxmox by the user, trying again finds its address
+    expect(detail.retryable).to.be.true;
+    expect(detail.reconnect).to.be.false;
+    expect(wizardState.getState().selections.proxmoxVmResult).to.deep.equal({
+      vm_id: 105,
+      node: "pve",
+    });
+
+    const completed = oneEvent(el, "install-complete");
+    el.retry();
+    await completed;
+    expect(ipc.creates()).to.equal(1);
+    expect(wizardState.getState().selections.ipAddress).to.equal(
+      "192.168.1.50"
+    );
+  });
+
+  it("offers Reconnect for a changed certificate while the VM starts", async () => {
+    wizardState.setSelections({ proxmoxNode: "pve", proxmoxVmId: 105 });
+    failCreateAt(
+      "starting_vm",
+      ipcError("proxmox_certificate_changed", "The certificate changed.")
+    );
+
+    const el = mount();
+    const { detail } = await oneEvent(el, "install-error");
+    await el.updateComplete;
+
+    // The VM is complete: nothing to remove, logging in again resumes it
+    expect(detail.reconnect).to.be.true;
+    expect(errorText(el)).not.to.contain("remove it");
+    expect(wizardState.getState().selections.proxmoxVmResult).to.deep.equal({
+      vm_id: 105,
+      node: "pve",
+    });
+  });
+
+  it("says to start a VM whose start the expired session refused, after Reconnect", async () => {
+    wizardState.setSelections({ proxmoxNode: "pve", proxmoxVmId: 105 });
+    // Proxmox turned the start away, so the VM stays stopped
+    let vmStatus: VmStatusInfo = { status: "stopped", ip_address: null };
+    const ipc = failCreateAt(
+      "starting_vm",
+      ipcError("proxmox_session_expired", "Proxmox session expired."),
+      () => vmStatus
+    );
+
+    const first = mount();
+    expect((await oneEvent(first, "install-error")).detail.reconnect).to.be
+      .true;
+    first.remove();
+
+    // Logged in again, the install resumes on the VM it made
+    wizardState.setSelection("proxmoxSession", {
+      server_url: "https://192.168.1.100:8006",
+      ticket: "new-ticket",
+      csrf_token: "new-csrf",
+    });
+    const el = mount();
+    // At once, instead of after waiting out the address timeout
+    const { detail } = await oneEvent(el, "install-error");
+    await el.updateComplete;
+
+    expect(detail.retryable).to.be.true;
+    expect(detail.reconnect).to.be.false;
+    expect(errorText(el)).to.contain(
+      "VM 105 isn't running. Start it in Proxmox"
+    );
+
+    // Started in Proxmox by the user, trying again finds its address
+    vmStatus = { status: "running", ip_address: "192.168.1.50" };
+    const completed = oneEvent(el, "install-complete");
+    el.retry();
+    await completed;
+    expect(ipc.creates()).to.equal(1);
+    expect(wizardState.getState().selections.ipAddress).to.equal(
+      "192.168.1.50"
+    );
+  });
+
+  it("keeps waiting on a new VM that is still stopped while it starts", async () => {
+    // A start Proxmox accepted but didn't confirm, on a busy host
+    let statusCalls = 0;
+    mockTauriIpc((cmd) => {
+      switch (cmd) {
+        case "proxmox_create_vm":
+          return { vm_id: 100, node: "pve" };
+        case "proxmox_get_vm_status":
+          statusCalls++;
+          return statusCalls === 1
+            ? { status: "stopped", ip_address: null }
+            : { status: "running", ip_address: "192.168.1.100" };
+        case "check_ha_ready":
+        case "check_ha_updated":
+          return true;
+      }
+      throw new Error(`Unexpected IPC command: ${cmd}`);
+    });
+
+    const el = mount();
+    await oneEvent(el, "install-complete");
+
+    expect(statusCalls).to.equal(2);
+    expect(showsError(el)).to.be.false;
+  });
+
+  it("keeps Reconnect for an expired session that names the image left behind", async () => {
+    failCreateAt(
+      "uploading",
+      ipcError("proxmox_session_expired", "Proxmox session expired.", false, {
+        message_key: "backend.proxmox.upload_session_expired",
+        message_params: {
+          volume: "local:import/hai-image-1.qcow2",
+          node: "pve",
+        },
+      })
+    );
+
+    const el = mount();
+    const { detail } = await oneEvent(el, "install-error");
+    await el.updateComplete;
+
+    expect(detail.reconnect).to.be.true;
+    expect(errorText(el)).to.contain("local:import/hai-image-1.qcow2");
+    expect(wizardState.getState().selections.proxmoxVmResult).to.be.undefined;
+  });
 
   // The bridge is checked once more right before the VM is asked for, when
   // the stage already says it is being created: a refusal there made

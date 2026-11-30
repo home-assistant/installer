@@ -47,6 +47,21 @@ const NO_SESSION = {
 };
 
 /**
+ * A VM that is still stopped when the install resumes on it. Waiting cannot
+ * fix that, starting it in Proxmox can, and trying again then finds it.
+ */
+function vmNotRunning(vm_id: number) {
+  return {
+    code: "proxmox_action_required",
+    message: localize("views.proxmox.proxmox_progress_view.vm_not_running", {
+      vm_id,
+    }),
+    retryable: true,
+    details: {},
+  };
+}
+
+/**
  * Whether a failed VM status request cannot succeed by asking again.
  *
  * An expired session or a missing permission fails every poll the same way,
@@ -107,6 +122,10 @@ export class ProxmoxProgressView extends VmProgressView<BackendStage> {
     // again after a late failure would try to create a second VM with the
     // same id, which Proxmox rejects.
     let result = selections.proxmoxVmResult;
+    // One kept from an earlier attempt may never have started, like when the
+    // session expired as Proxmox was asked to start it. Its address never
+    // comes then, so a stopped VM ends the wait with what to do about it.
+    const resumed = !!result;
     if (!result) {
       result = await this._createVm(session, config, signal);
       throwIfCancelled(signal);
@@ -117,8 +136,15 @@ export class ProxmoxProgressView extends VmProgressView<BackendStage> {
     const app = "Proxmox";
     await this._waitForHomeAssistant(
       {
-        address: async () =>
-          (await proxmoxGetVmStatus(session, node, vm_id)).ip_address,
+        address: async () => {
+          const { status, ip_address } = await proxmoxGetVmStatus(
+            session,
+            node,
+            vm_id
+          );
+          if (resumed && status === "stopped") throw vmNotRunning(vm_id);
+          return ip_address;
+        },
         stopOn: needsUserAction,
         messages: {
           noAddress: localize("common.vm.no_ip_address", { app }),
@@ -173,6 +199,20 @@ export class ProxmoxProgressView extends VmProgressView<BackendStage> {
    * only logging in again can get past it.
    */
   protected _fail(error: unknown, message?: string) {
+    // The backend reports starting the VM only once it's made in full. Keep
+    // it, so reconnecting or trying again waits for Home Assistant on it,
+    // instead of calling it half made or making a second one with its ID.
+    const startFailed = this._stage === "starting_vm";
+    const selections = wizardState.getState().selections;
+    if (startFailed && !selections.proxmoxVmResult) {
+      const { vm_id, node } = proxmoxVmConfig(selections);
+      wizardState.setSelection("proxmoxVmResult", { vm_id, node });
+    }
+    // Once the user started it in Proxmox, trying again finds its address
+    if (startFailed && !needsReconnect(error)) {
+      error = { ...installerError(error), retryable: true };
+    }
+
     const made = !!wizardState.getState().selections.proxmoxVmResult;
     // Reconnecting resumes a VM made in full, or starts one not made yet. A
     // VM that failed while being made may exist half way, unknown to the
