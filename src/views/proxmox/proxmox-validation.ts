@@ -88,11 +88,12 @@ export function fixedOnConfigure(error: InstallerError): boolean {
 }
 
 /**
- * Refusals of the bridge check the install makes once more right before it
- * asks Proxmox for the VM, after it already says the VM is being created.
- * Nothing was sent, so no VM exists.
+ * Refusals of the VM ID and bridge checks the install makes once more right
+ * before it asks Proxmox for the VM, after it already says the VM is being
+ * created. Nothing was sent, so no VM exists.
  */
 const REFUSED_BEFORE_CREATING = new Set([
+  "backend.proxmox.vm_id_unavailable",
   "backend.proxmox.bridge_unavailable",
   "backend.proxmox.bridge_not_vlan_aware",
 ]);

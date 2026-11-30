@@ -73,9 +73,14 @@ describe("proxmox-validation", () => {
       });
 
     it("is still fixed by another choice", () => {
-      const refusal = leftBehind("backend.proxmox.bridge_unavailable");
-      expect(fixedOnConfigure(refusal)).to.be.true;
-      expect(refusedBeforeCreating(refusal)).to.be.true;
+      for (const key of [
+        "backend.proxmox.bridge_unavailable",
+        "backend.proxmox.vm_id_unavailable",
+      ]) {
+        const refusal = leftBehind(key);
+        expect(fixedOnConfigure(refusal), key).to.be.true;
+        expect(refusedBeforeCreating(refusal), key).to.be.true;
+      }
     });
 
     it("is not when its reason isn't", () => {
