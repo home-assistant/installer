@@ -44,7 +44,7 @@ function isDoubleClick(event: MouseEvent): boolean {
  * into the next step's button in the same place, so a click meant for what
  * it was would do what it is now: Close where Skip was.
  */
-export const NEXT_HOLD_MS = 1000;
+export const NEXT_HOLD_MS = 500;
 
 @customElement("wizard-shell")
 export class WizardShell extends LitElement {
