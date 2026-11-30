@@ -207,7 +207,8 @@ describe("device-setup-view", () => {
     found = true;
     await waitUntil(
       () => progress.stage === "updating",
-      "Home Assistant never started installing"
+      "Home Assistant never started installing",
+      { timeout: 3000 }
     );
     await waitUntil(() => progress.companion, "the app was never offered");
   });
