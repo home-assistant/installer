@@ -235,11 +235,11 @@ importers:
         specifier: 2.0.0
         version: 2.0.0(supports-color@7.2.0)
       '@web/test-runner':
-        specifier: 1.0.0
-        version: 1.0.0(supports-color@7.2.0)
-      '@web/test-runner-commands':
         specifier: 1.0.1
         version: 1.0.1(supports-color@7.2.0)
+      '@web/test-runner-commands':
+        specifier: 1.1.0
+        version: 1.1.0(supports-color@7.2.0)
       axe-core:
         specifier: 4.13.0
         version: 4.13.0
@@ -1359,57 +1359,57 @@ packages:
   '@vscode/web-custom-data@0.4.13':
     resolution: {integrity: sha512-2ZUIRfhofZ/npLlf872EBnPmn27Kt4M2UssmQIfnJvgGgMYZJ5fvtHEDnttBBf2hnVtBgNCqZMVHJA+wsFVqTA==}
 
-  '@web/browser-logs@1.0.0':
-    resolution: {integrity: sha512-hK/pDqdw8SV29QDtFaI/tjU5xBPUCZ2lfi2AnG8NoWZadRJziC5fMDZDR23yWtvqVHyrxJaogBvfOKgzMubSLg==}
+  '@web/browser-logs@1.0.1':
+    resolution: {integrity: sha512-9Dv5P993QBVhu41FvuWM1Sx6l+tQ2tfH03jz1ohtiHxVkhKzXSWH6IQ3QhrvqriG4M5AE9HtxULhBB/uNCQUqg==}
     engines: {node: '>=22.0.0'}
 
-  '@web/config-loader@1.0.0':
-    resolution: {integrity: sha512-qRz0XX0skqymolAJGP7PwefKDkgxZXufb+G+Gj0xioOS6TseMgGvJ6JmB5+4ZWaQFVk5Oie1zerpG7GKMtdxpw==}
+  '@web/config-loader@1.0.1':
+    resolution: {integrity: sha512-G8Ws3YKHERDw8iYQ3z6kqguvAv6wRJnqyJDwL+9RPMtBmtnUDRbNiue3Whu9SFpCUkcEt3bTKRXpjXPUj+DbQQ==}
     engines: {node: '>=22.0.0'}
 
-  '@web/dev-server-core@1.0.1':
-    resolution: {integrity: sha512-hwps4+UoNDoAP5oM2wLuwWi7AB9drW6k1ybRx0eLSly966zqj3gRSHCJmtGtC0u77HdnlED4PDFSdJfrq2Oo3A==}
+  '@web/dev-server-core@1.0.4':
+    resolution: {integrity: sha512-89nMggpNC5typxswsZ0e5U4gznlttpKSK76Lat7LkeouWxjfdVY7a1ZZjoqcLUCagq2n0q/Dn9fojbrw4XhGBw==}
     engines: {node: '>=22.0.0'}
 
   '@web/dev-server-esbuild@2.0.0':
     resolution: {integrity: sha512-D4BPYj3jO3kTDmytKWYB97xIVpR/Mdpy+zOyY1rEpFfFAcM59LCmO76Y8hp78Ssm4+4c2Gvd27gBVLSqWTPN3Q==}
     engines: {node: '>=22.0.0'}
 
-  '@web/dev-server-rollup@1.0.0':
-    resolution: {integrity: sha512-73eZNb5IA/ecrxZKZQq+lRFlPNl75XQ+hltVoWgsP3vQa5aTGWppBc/uuYLc74tGT7jp5WCdpsno7u5uX6GkcQ==}
+  '@web/dev-server-rollup@1.0.1':
+    resolution: {integrity: sha512-sdpnmTzwDPc27Vye/4jaSAq16Ghs5rLDxACtCo0MYIW3x4mkCBCOwx5rMB0mMXr/dWXQQBv6vYZM4bhRfVoCHA==}
     engines: {node: '>=22.0.0'}
 
-  '@web/dev-server@1.0.0':
-    resolution: {integrity: sha512-V8Qf1bdlN3tP2Vsakiu8mvC3IwyTmxOY0Phuk410MzkYK4wOxBFllSFMb8dOmBEMVqrJgvexeiE3TKCLuQYlBg==}
+  '@web/dev-server@1.0.1':
+    resolution: {integrity: sha512-nmlhkOOWwljnr0Juyz8S88Z+MBirM+YPidFWJFHr+x95GHuiyk7hOYzjUlzya1JlPFEFq3hyjlzyD0mZv199XA==}
     engines: {node: '>=22.0.0'}
     hasBin: true
 
-  '@web/parse5-utils@3.0.0':
-    resolution: {integrity: sha512-NmmZneHvBHjZ5rHpEtD7AnvrUQQL4KUyLhj5YH8CDagIfTC/PTTEl7fXYNwA7+diJuaOPXGfYzpxzhAy829ijg==}
+  '@web/parse5-utils@3.0.1':
+    resolution: {integrity: sha512-bkjaP87set5BWuAiP2tL7RZQ6YvNzT7cKJknKwKKIZf+bQQNufN7FfIZt/xlSKpG5IyMUwTrWoIdfVuSRFwlQw==}
     engines: {node: '>=22.0.0'}
 
-  '@web/test-runner-chrome@1.0.1':
-    resolution: {integrity: sha512-ooZoD1HkI5HS+upa/p34wJPh00ZWBmVX3z0BjFQhLdXYZkkxucBr+TutRcC/ZQiDjoYWE4fwYcCosc705GH00Q==}
+  '@web/test-runner-chrome@1.0.2':
+    resolution: {integrity: sha512-ZuZgP60obK5KrRZqsNxuJpZhrT0UM1uzIgOJn6cOmpjadnlz6e9eeIw46FpQcf49gWwIpGFVc1cXvAQhiaLnCw==}
     engines: {node: '>=22.0.0'}
 
-  '@web/test-runner-commands@1.0.1':
-    resolution: {integrity: sha512-rvAvHJKlNzh5Tv8L2wGjnNX/hSkPmQx5eyKqeyExEvA7A2pVXiNYFstJzUGCD52TlAJSPF3BtW1yOwpf6vG7Eg==}
+  '@web/test-runner-commands@1.1.0':
+    resolution: {integrity: sha512-8Psi6Wuc3VjoAyfkzjsJtqpvVSg9JnZV5EjmecaLTJvRMt3L3sx9beNNdrPLDs+gP+kM2sScxx0yHjfKFP0czg==}
     engines: {node: '>=22.0.0'}
 
-  '@web/test-runner-core@1.0.0':
-    resolution: {integrity: sha512-rn+yYVQGrnr0dW7e/6CjwiefjXAGbQV+ddKJ1PLQ6WOvDAzqPBs7rBYFasy3nkJdgyDRhZStvWtunYGmiR53DA==}
+  '@web/test-runner-core@1.0.2':
+    resolution: {integrity: sha512-Ioz+bxIy4AiuHtKIfljYN/kfQX+OKm9jlJW78UNytTrHMfyH/azcB5v0la70F4F5HJKhk2NrewLeUZSqkeU2dw==}
     engines: {node: '>=22.0.0'}
 
-  '@web/test-runner-coverage-v8@1.0.0':
-    resolution: {integrity: sha512-w8mMT6htB3xvHdNtnZeG3vahOKq5G3ns1Z6DXLFcgqNTnYESFHrUR9zdqzPzMfg0qrV6BNpWM7C/whQBjW7NjA==}
+  '@web/test-runner-coverage-v8@1.0.1':
+    resolution: {integrity: sha512-EchusrTmxbGPaVHQFikjfD2cX5ebTXjlIB+amLgH8Xj66c9U6MRZZlOJIdBgwVLsesrmfnl59fNeGZMFvsN8NA==}
     engines: {node: '>=22.0.0'}
 
-  '@web/test-runner-mocha@1.0.0':
-    resolution: {integrity: sha512-5Fb5JvCIa1wJN/mPUG/kz5nMeo8bQys+8mqWsd4g2zVg1HcLzOJiRderOQZXgxOrqDth7lcZDxhIGlyS7gjuzw==}
+  '@web/test-runner-mocha@1.0.1':
+    resolution: {integrity: sha512-W+lrUXHVnQiAkTPRWBkoFSK/q6Ka8K2mfH64pEttNKNGiFHuJRnuHfF6c2Tz/3Wr1DYu4NAPgrWMMns/cpFaRA==}
     engines: {node: '>=22.0.0'}
 
-  '@web/test-runner@1.0.0':
-    resolution: {integrity: sha512-eZkVgRcrhPiPG4V8PlBsnpEjVWzGjyRhWzhsH2QzZKvIgIqamwLfH5NFQqLOQQ7OW+G7bjUE8Pg4URRH0XmhDw==}
+  '@web/test-runner@1.0.1':
+    resolution: {integrity: sha512-ERX9Nlk/A4BoJFUBvD8FEdA0PxrPHlvyrBwC0rAlNYQhOIsObU0GCs/NcoQ61eOp5o7cdB9DwPrGqwpmdPXpfQ==}
     engines: {node: '>=22.0.0'}
     hasBin: true
 
@@ -3717,7 +3717,7 @@ snapshots:
   '@open-wc/semantic-dom-diff@0.21.0(supports-color@7.2.0)':
     dependencies:
       '@types/chai': 4.3.20
-      '@web/test-runner-commands': 1.0.1(supports-color@7.2.0)
+      '@web/test-runner-commands': 1.1.0(supports-color@7.2.0)
     transitivePeerDependencies:
       - bufferutil
       - supports-color
@@ -4245,17 +4245,17 @@ snapshots:
 
   '@vscode/web-custom-data@0.4.13': {}
 
-  '@web/browser-logs@1.0.0':
+  '@web/browser-logs@1.0.1':
     dependencies:
       errorstacks: 2.4.1
 
-  '@web/config-loader@1.0.0': {}
+  '@web/config-loader@1.0.1': {}
 
-  '@web/dev-server-core@1.0.1(supports-color@7.2.0)':
+  '@web/dev-server-core@1.0.4(supports-color@7.2.0)':
     dependencies:
       '@types/koa': 2.15.0
       '@types/ws': 7.4.7
-      '@web/parse5-utils': 3.0.0
+      '@web/parse5-utils': 3.0.1
       chokidar: 4.0.1
       clone: 2.1.2
       es-module-lexer: 1.7.0
@@ -4270,6 +4270,7 @@ snapshots:
       mime-types: 2.1.35
       parse5: 6.0.1
       picomatch: 2.3.2
+      portfinder: 1.0.38(supports-color@7.2.0)
       ws: 7.5.11
     transitivePeerDependencies:
       - bufferutil
@@ -4279,7 +4280,7 @@ snapshots:
   '@web/dev-server-esbuild@2.0.0(supports-color@7.2.0)':
     dependencies:
       '@mdn/browser-compat-data': 4.2.1
-      '@web/dev-server-core': 1.0.1(supports-color@7.2.0)
+      '@web/dev-server-core': 1.0.4(supports-color@7.2.0)
       esbuild: 0.28.1
       parse5: 6.0.1
       ua-parser-js: 1.0.39
@@ -4288,10 +4289,10 @@ snapshots:
       - supports-color
       - utf-8-validate
 
-  '@web/dev-server-rollup@1.0.0(supports-color@7.2.0)':
+  '@web/dev-server-rollup@1.0.1(supports-color@7.2.0)':
     dependencies:
       '@rollup/plugin-node-resolve': 15.3.1(rollup@4.62.2)
-      '@web/dev-server-core': 1.0.1(supports-color@7.2.0)
+      '@web/dev-server-core': 1.0.4(supports-color@7.2.0)
       nanocolors: 0.2.13
       parse5: 6.0.1
       rollup: 4.62.2
@@ -4301,13 +4302,13 @@ snapshots:
       - supports-color
       - utf-8-validate
 
-  '@web/dev-server@1.0.0(supports-color@7.2.0)':
+  '@web/dev-server@1.0.1(supports-color@7.2.0)':
     dependencies:
       '@babel/code-frame': 7.27.1
       '@types/command-line-args': 5.2.3
-      '@web/config-loader': 1.0.0
-      '@web/dev-server-core': 1.0.1(supports-color@7.2.0)
-      '@web/dev-server-rollup': 1.0.0(supports-color@7.2.0)
+      '@web/config-loader': 1.0.1
+      '@web/dev-server-core': 1.0.4(supports-color@7.2.0)
+      '@web/dev-server-rollup': 1.0.1(supports-color@7.2.0)
       camelcase: 6.3.0
       command-line-args: 5.2.1
       command-line-usage: 7.0.3
@@ -4322,15 +4323,15 @@ snapshots:
       - supports-color
       - utf-8-validate
 
-  '@web/parse5-utils@3.0.0':
+  '@web/parse5-utils@3.0.1':
     dependencies:
       '@types/parse5': 6.0.3
       parse5: 6.0.1
 
-  '@web/test-runner-chrome@1.0.1(supports-color@7.2.0)':
+  '@web/test-runner-chrome@1.0.2(supports-color@7.2.0)':
     dependencies:
-      '@web/test-runner-core': 1.0.0(supports-color@7.2.0)
-      '@web/test-runner-coverage-v8': 1.0.0(supports-color@7.2.0)
+      '@web/test-runner-core': 1.0.2(supports-color@7.2.0)
+      '@web/test-runner-coverage-v8': 1.0.1(supports-color@7.2.0)
       chrome-launcher: 0.15.2(supports-color@7.2.0)
       puppeteer-core: 25.16.0
     transitivePeerDependencies:
@@ -4340,16 +4341,16 @@ snapshots:
       - utf-8-validate
       - yauzl
 
-  '@web/test-runner-commands@1.0.1(supports-color@7.2.0)':
+  '@web/test-runner-commands@1.1.0(supports-color@7.2.0)':
     dependencies:
-      '@web/test-runner-core': 1.0.0(supports-color@7.2.0)
+      '@web/test-runner-core': 1.0.2(supports-color@7.2.0)
       mkdirp: 1.0.4
     transitivePeerDependencies:
       - bufferutil
       - supports-color
       - utf-8-validate
 
-  '@web/test-runner-core@1.0.0(supports-color@7.2.0)':
+  '@web/test-runner-core@1.0.2(supports-color@7.2.0)':
     dependencies:
       '@babel/code-frame': 7.27.1
       '@types/babel__code-frame': 7.0.6
@@ -4358,8 +4359,8 @@ snapshots:
       '@types/debounce': 1.2.4
       '@types/istanbul-lib-coverage': 2.0.6
       '@types/istanbul-reports': 3.0.4
-      '@web/browser-logs': 1.0.0
-      '@web/dev-server-core': 1.0.1(supports-color@7.2.0)
+      '@web/browser-logs': 1.0.1
+      '@web/dev-server-core': 1.0.4(supports-color@7.2.0)
       chokidar: 4.0.1
       cli-cursor: 3.1.0
       co-body: 6.2.0
@@ -4382,9 +4383,9 @@ snapshots:
       - supports-color
       - utf-8-validate
 
-  '@web/test-runner-coverage-v8@1.0.0(supports-color@7.2.0)':
+  '@web/test-runner-coverage-v8@1.0.1(supports-color@7.2.0)':
     dependencies:
-      '@web/test-runner-core': 1.0.0(supports-color@7.2.0)
+      '@web/test-runner-core': 1.0.2(supports-color@7.2.0)
       istanbul-lib-coverage: 3.2.2
       lru-cache: 8.0.5
       picomatch: 2.3.2
@@ -4394,23 +4395,23 @@ snapshots:
       - supports-color
       - utf-8-validate
 
-  '@web/test-runner-mocha@1.0.0(supports-color@7.2.0)':
+  '@web/test-runner-mocha@1.0.1(supports-color@7.2.0)':
     dependencies:
-      '@web/test-runner-core': 1.0.0(supports-color@7.2.0)
+      '@web/test-runner-core': 1.0.2(supports-color@7.2.0)
     transitivePeerDependencies:
       - bufferutil
       - supports-color
       - utf-8-validate
 
-  '@web/test-runner@1.0.0(supports-color@7.2.0)':
+  '@web/test-runner@1.0.1(supports-color@7.2.0)':
     dependencies:
-      '@web/browser-logs': 1.0.0
-      '@web/config-loader': 1.0.0
-      '@web/dev-server': 1.0.0(supports-color@7.2.0)
-      '@web/test-runner-chrome': 1.0.1(supports-color@7.2.0)
-      '@web/test-runner-commands': 1.0.1(supports-color@7.2.0)
-      '@web/test-runner-core': 1.0.0(supports-color@7.2.0)
-      '@web/test-runner-mocha': 1.0.0(supports-color@7.2.0)
+      '@web/browser-logs': 1.0.1
+      '@web/config-loader': 1.0.1
+      '@web/dev-server': 1.0.1(supports-color@7.2.0)
+      '@web/test-runner-chrome': 1.0.2(supports-color@7.2.0)
+      '@web/test-runner-commands': 1.1.0(supports-color@7.2.0)
+      '@web/test-runner-core': 1.0.2(supports-color@7.2.0)
+      '@web/test-runner-mocha': 1.0.1(supports-color@7.2.0)
       camelcase: 6.3.0
       command-line-args: 5.2.1
       command-line-usage: 7.0.3
