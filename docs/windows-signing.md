@@ -104,3 +104,14 @@ publisher over releases and downloads, so the first signed releases may still
 warn; the warning then names the Open Home Foundation instead of an unknown
 publisher. A release can be submitted to Microsoft at
 <https://www.microsoft.com/wdsi/filesubmission> to speed that up.
+
+## Releasing without signing
+
+When signing is broken, a release can still go out: start the release run
+with **Sign the Windows installer** unchecked. The Windows build job then
+bundles the installer unsigned, as for a pull request, `sign-windows` is
+skipped, and the release job accepts that, warns about it and says in the
+release notes that the Windows installer is unsigned. The update is still
+signed with the update key, so installed copies update to it as usual.
+SmartScreen warns about the unsigned installer and names no publisher.
+Pushes to `main` always sign, so a broken signing setup still fails them.

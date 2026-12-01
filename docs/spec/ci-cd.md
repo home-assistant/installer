@@ -51,7 +51,9 @@ the jobs and their steps; in short:
 - **Sign** bundles and signs the Windows build on pushes to `main` and in
   release runs, and uploads the installer (see
   [Windows signing](../windows-signing.md)). The Windows build job only
-  compiles then; pull request builds bundle unsigned in the build job.
+  compiles then; pull request builds bundle unsigned in the build job, and
+  so do release runs started with **Sign the Windows installer** unchecked
+  (see [Releasing without signing](../windows-signing.md#releasing-without-signing)).
 
 A new push to a pull request cancels the run for the push before it. Only
 runs on `main` save the cargo and apt caches; pull requests restore them but
@@ -173,10 +175,11 @@ A release run differs from a push to `main` in these ways:
 - **Release job:** runs in every release run that isn't cancelled, and fails
   first thing, naming the jobs, unless every job it waits for passed,
   translations included, so a release is never skipped without an error or
-  made English only. Then it downloads the installers the build jobs uploaded,
-  writes
-  `latest.json` (`scripts/updater-manifest.mjs`), which lists the update and
-  signature of each platform for the installers' update check, creates a
+  made English only. The one exception is `sign-windows`, which may be
+  skipped when the run has Windows signing turned off. Then it downloads the
+  installers the build jobs uploaded, writes `latest.json`
+  (`scripts/updater-manifest.mjs`), which lists the update and signature of
+  each platform for the installers' update check, creates a
   signed [SLSA build provenance](https://slsa.dev/provenance/) attestation for
   each installer with `actions/attest`, and creates the release with
   `gh release create`. There is no `SHA256SUMS` file: GitHub records the
@@ -198,7 +201,8 @@ Alphas and betas are marked as prereleases.
 ### Release notes
 
 Each release starts with a fixed note in the workflow (that SmartScreen may
-still warn about the signed Windows installer while it builds up reputation),
+still warn about the signed Windows installer while it builds up reputation,
+or, with Windows signing turned off, that the Windows installer is unsigned),
 followed by GitHub's
 [generated release notes](https://docs.github.com/en/repositories/releasing-projects-on-github/automatically-generated-release-notes):
 the pull requests merged since the previous release, grouped by label as
@@ -375,7 +379,9 @@ runs the one inside the update.
 ## Release Process
 
 1. Go to **Actions → CI → Run workflow**, keep the branch at `main`, choose the
-   channel and run it
+   channel and run it. Leave **Sign the Windows installer** checked unless
+   Windows signing is broken (see
+   [Releasing without signing](../windows-signing.md#releasing-without-signing))
 2. CI tests, builds and signs everything and creates the release as a draft;
    the run's summary names the version
 3. Finish the draft: add the release image, review the notes and assets, and
