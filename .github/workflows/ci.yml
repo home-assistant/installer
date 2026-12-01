@@ -897,11 +897,13 @@ jobs:
             args+=(--config '{"bundle":{"macOS":{"signingIdentity":"-"}}}')
           fi
           if [[ "$SIGN_UPDATES" == true && "$RUNNER_OS" == Linux ]]; then
-            export LINUXDEPLOY_OUTPUT_VERSION=$VERSION
+            export LINUXDEPLOY_OUTPUT_VERSION=$RELEASE_VERSION
           fi
           pnpm tauri bundle "${args[@]}"
         env:
-          VERSION: ${{ needs.version.outputs.version }}
+          # Not VERSION, which the AppImage plugin also reads, and would write
+          # as an empty version in builds that aren't releases
+          RELEASE_VERSION: ${{ needs.version.outputs.version }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ github.event_name == 'workflow_dispatch' && secrets.TAURI_SIGNING_PRIVATE_KEY || '' }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ github.event_name == 'workflow_dispatch' && secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD || '' }}
 
