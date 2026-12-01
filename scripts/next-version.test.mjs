@@ -24,7 +24,7 @@ test("the first alpha and beta are prereleases of 1.0.0", () => {
   });
 });
 
-test("the alphas of 0.0.0 lead up to 1.0.0 too", () => {
+test("after the alphas of 0.0.0, prereleases are of 1.0.0", () => {
   const tags = ["0.0.0-alpha.9", "0.0.0-alpha.10"];
   assert.deepEqual(next("beta", tags), {
     version: "1.0.0-beta.1",
@@ -32,11 +32,6 @@ test("the alphas of 0.0.0 lead up to 1.0.0 too", () => {
     previous: "0.0.0-alpha.10",
   });
   assert.equal(next("alpha", tags).version, "1.0.0-alpha.1");
-  assert.deepEqual(next("stable", [...tags, "1.0.0-beta.1"]), {
-    version: "1.0.0",
-    prerelease: false,
-    previous: "",
-  });
 });
 
 test("prerelease numbers count up numerically, not as text", () => {
@@ -56,24 +51,11 @@ test("an alpha after a beta of the same version is refused", () => {
   );
 });
 
-test("the first stable release is 1.0.0", () => {
-  assert.deepEqual(next("stable", ["1.0.0-alpha.4", "1.0.0-beta.2"]), {
-    version: "1.0.0",
-    prerelease: false,
-    previous: "",
-  });
-});
-
-test("after 1.0.0, releases are calendar versions", () => {
-  assert.deepEqual(next("stable", ["1.0.0-beta.2", "1.0.0"]), {
+test("the first stable release is the calendar version of this month", () => {
+  assert.deepEqual(next("stable", ["0.0.0-alpha.4", "1.0.0-beta.2"]), {
     version: "2026.11.0",
     prerelease: false,
-    previous: "1.0.0",
-  });
-  assert.deepEqual(next("beta", ["1.0.0-beta.2", "1.0.0"]), {
-    version: "2026.11.0-beta.1",
-    prerelease: true,
-    previous: "1.0.0",
+    previous: "",
   });
 });
 
