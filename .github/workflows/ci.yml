@@ -764,12 +764,19 @@ jobs:
 
       # Signed and release builds are what users install, so they compile
       # everything themselves instead of linking objects another run cached.
-      # The macOS and Windows builds on main are signed and save no cache, so
-      # a pull request's macOS or Windows build has none to restore either.
+      # The signed macOS and Windows builds on main still save what they
+      # compiled, so pull request builds can restore it: with lookup-only,
+      # rust-cache only checks whether the cache exists instead of restoring
+      # it, and saves a new one at the end of the job when there is none for
+      # the current key. Signing comes after compiling, so the cache holds the
+      # same objects an unsigned build would, and none of the signing secrets.
+      # This relies on how rust-cache implements lookup-only rather than on
+      # anything it documents, so check it still holds when updating it.
       - name: Cache cargo
-        if: runner.os == 'Linux' && github.event_name != 'workflow_dispatch'
+        if: github.event_name != 'workflow_dispatch'
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
+          lookup-only: ${{ env.SIGN_MACOS == 'true' || env.SIGN_WINDOWS == 'true' }}
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
       # Cached like in lint-backend
