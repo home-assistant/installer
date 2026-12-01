@@ -2084,6 +2084,7 @@ dependencies = [
 name = "hai-desktop"
 version = "0.0.0"
 dependencies = [
+ "glib",
  "hai-core",
  "libc",
  "log",
