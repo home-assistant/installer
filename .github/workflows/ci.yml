@@ -914,6 +914,9 @@ jobs:
       # as hai_desktop. macOS then applies no local network access given to
       # Home Assistant Installer to it, and finds no Home Assistant on the
       # network. Signed ad hoc, the app is io.home-assistant.installer.
+      #
+      # A release run's AppImage also names its version in its .desktop file
+      # (X-AppImage-Version), for AppImage managers like Gear Lever to show.
       - name: Bundle
         if: env.SIGN_MACOS != 'true' && env.SIGN_WINDOWS != 'true'
         shell: bash
@@ -925,8 +928,14 @@ jobs:
           if [[ "$RUNNER_OS" == macOS ]]; then
             args+=(--config '{"bundle":{"macOS":{"signingIdentity":"-"}}}')
           fi
+          if [[ "$SIGN_UPDATES" == true && "$RUNNER_OS" == Linux ]]; then
+            export LINUXDEPLOY_OUTPUT_VERSION=$RELEASE_VERSION
+          fi
           pnpm tauri bundle "${args[@]}"
         env:
+          # Not VERSION, which the AppImage plugin also reads, and would write
+          # as an empty version in builds that aren't releases
+          RELEASE_VERSION: ${{ needs.version.outputs.version }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ github.event_name == 'workflow_dispatch' && secrets.TAURI_SIGNING_PRIVATE_KEY || '' }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ github.event_name == 'workflow_dispatch' && secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD || '' }}
 
