@@ -64,7 +64,7 @@ test("an other installation method is a link that opens in the browser", async (
     exact: true,
   });
   await expect(container).toHaveAccessibleDescription(
-    "Opens in your browser. Run it with Docker, without apps (add-ons) or the Supervisor"
+    "Opens in your browser. Run it with Docker, without apps or the Supervisor"
   );
   // The five methods and the comparison in the subtitle
   await expect(page.getByRole("link")).toHaveCount(6);
