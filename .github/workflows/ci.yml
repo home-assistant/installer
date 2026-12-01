@@ -696,6 +696,15 @@ jobs:
           LOCALIZATION_PRUNE: "1"
         run: pnpm run localization:check:live
 
+      # Whether a screen fits takes hai-live's own layout, so its catalog tests
+      # run on what's left, and a language that fails one is dropped too. It
+      # needs no system libraries, and on main nothing restores a cache for it.
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+
+      - name: Check the live USB stick's screens
+        run: node scripts/check-live-screens.mjs
+
       - name: Name the catalogs left after the checks
         run: |
           node scripts/import-translations.mjs --regions

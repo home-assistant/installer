@@ -249,14 +249,14 @@ test("the stick's translations of other English are left out", () => {
     },
     undefined,
     {
+      check: true,
       liveEnglish: {
         "live.language_name": "English",
         "live.ui.keys.back": "back",
       },
     }
   );
-  assert.deepEqual(liveCatalogs, {
-    "nl.json": { "live.language_name": "Nederlands" },
-  });
+  // A name alone would offer Dutch with every screen in English
+  assert.deepEqual(liveCatalogs, {});
   assert.match(stdout, /::notice::Left out 1 translations/);
 });

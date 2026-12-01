@@ -89,7 +89,10 @@ the `translations` job:
    translated. `pnpm run localization:check:live` does the same for the
    stick, and also drops a message with a character its console font lacks
    (so CJK and right-to-left scripts stay English there) and a language
-   without `live.language_name`, which its language picker lists;
+   without `live.language_name`, which its language picker lists. Then
+   `scripts/check-live-screens.mjs` runs hai-live's own catalog tests on
+   what's left, and drops a language whose text doesn't fit a screen of the
+   smallest console, 80x25;
 4. names a language's only regional catalog left after the language: `pt` for
    `pt-BR` while it's the only Portuguese, so every Portuguese locale finds
    it, and `pt-BR` once `pt_PT` has usable translations too;

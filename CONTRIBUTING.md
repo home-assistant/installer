@@ -164,7 +164,9 @@ coverage test in `crates/hai-live/src/console_font.rs` rejects a catalog
 with a character the font lacks. `pnpm run localization:check:live` checks the
 translations' keys, placeholders, characters and language names without
 building hai-live, and CI uses it to drop what a Lokalise translation gets
-wrong. It doesn't check that every screen fits; `cargo test` does.
+wrong. Whether every screen fits takes hai-live itself, so CI then runs
+`scripts/check-live-screens.mjs`, which runs those tests and drops a
+language that fails them.
 
 ### Casita
 

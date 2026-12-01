@@ -1,7 +1,8 @@
-// Checks the live USB stick's translations (crates/hai-live/locales) the way
+// Checks the live USB stick's translations (crates/hai-live/locales) like
 // `cargo test -p hai-live` does, without building it. CI runs this on the
 // catalogs it downloads from Lokalise, so a translation that would break the
-// stick, or that its console can't draw, shows the English instead.
+// stick, or that its console can't draw, shows the English instead. Whether
+// a screen fits needs hai-live itself: check-live-screens.mjs runs that.
 //
 // Usage: node scripts/check-live-localization.mjs [en.json]
 //        LOCALIZATION_PRUNE=1 drops what doesn't fit, with a warning, instead
@@ -23,8 +24,18 @@ const read = (filename) => JSON.parse(fs.readFileSync(filename, "utf8"));
 // The element types of intl-messageformat's syntax tree that hai-live knows
 const TYPE = { literal: 0, argument: 1, plural: 6, pound: 7 };
 
-// The code points the console font has a glyph for. Both of hai-live's
-// Terminus sizes cover the same ones (src/console_font.rs).
+// The plural branches hai-live takes: CLDR's categories and exact numbers
+const CATEGORIES = new Set(["zero", "one", "two", "few", "many", "other"]);
+
+// The code points the console font has a glyph for, after hai-live's patch
+// (src/console_font.rs): the logo's ▀ and ▄ take the glyphs of ⌠ and ⌡,
+// with every code point those glyphs had. Both of its Terminus sizes cover
+// the same ones.
+const PATCHED = new Map([
+  [0x2320, 0x2580],
+  [0x2321, 0x2584],
+]);
+
 export function fontCodePoints(data) {
   let count, glyphBytes, start, entries;
   if (data[0] === 0x36 && data[1] === 0x04) {
@@ -53,7 +64,11 @@ export function fontCodePoints(data) {
   } else {
     throw new Error("not a PSF font");
   }
-  return new Set(entries.slice(0, count).flat());
+  const glyphs = entries.slice(0, count).map((points) => {
+    const replaced = points.find((point) => PATCHED.has(point));
+    return replaced === undefined ? points : [PATCHED.get(replaced)];
+  });
+  return new Set(glyphs.flat());
 }
 
 function split(items, separator) {
@@ -66,9 +81,15 @@ function split(items, separator) {
 }
 
 // The placeholders of a message, with whether each is a plural. hai-live only
-// formats {name} and {name, plural, ...}, so anything else is broken there.
+// formats {name} and {name, plural, ...} (src/i18n.rs), so anything else is
+// broken there.
 export function placeholders(message) {
   assert.equal(typeof message, "string", "messages must be plain text");
+  // On the source: the syntax tree has an offset of 0 with or without one
+  assert(
+    !/,\s*(?:selectordinal\b|plural\s*,\s*offset\s*:)/.test(message),
+    "ordinal plurals and plural offsets are more than the stick can show"
+  );
   const ast = new IntlMessageFormat(message, "en", undefined, {
     ignoreTag: true,
   }).getAst();
@@ -85,8 +106,15 @@ export function placeholders(message) {
         element.value,
         found.get(element.value) || element.type === TYPE.plural
       );
-      if (element.options)
+
+      if (element.options) {
+        for (const selector of Object.keys(element.options))
+          assert(
+            CATEGORIES.has(selector) || /^=\d+$/.test(selector),
+            `{${element.value}} has a branch "${selector}", which the stick doesn't know`
+          );
         Object.values(element.options).forEach((option) => visit(option.value));
+      }
     }
   }
   visit(ast);
@@ -116,6 +144,7 @@ export function checkLiveCatalogs(catalogPath, { prune, covered }) {
     .sort((a, b) =>
       path.basename(a, ".json").localeCompare(path.basename(b, ".json"))
     );
+  let kept = 0;
   for (const filename of filenames) {
     const translationPath = path.join(folder, filename);
     const fail = (message) => {
@@ -170,10 +199,11 @@ export function checkLiveCatalogs(catalogPath, { prune, covered }) {
             !plural || source.get(name),
             `${key} makes {${name}} a plural, which the English doesn't`
           );
+        // A line break too: the screens lay out their own lines
         for (const char of message) {
           const code = char.codePointAt(0);
           assert(
-            char === "\n" || covered.has(code),
+            covered.has(code),
             `${key} uses ${JSON.stringify(char)} (U+${code
               .toString(16)
               .toUpperCase()
@@ -199,15 +229,25 @@ export function checkLiveCatalogs(catalogPath, { prune, covered }) {
       fs.rmSync(translationPath);
       continue;
     }
+
+    // Only a name would offer a language in the picker whose screens are
+    // all English
+    if (Object.keys(translation).length === 1) {
+      fail(`${filename}: translates nothing but its name`);
+      fs.rmSync(translationPath);
+      continue;
+    }
     names.add(name);
+
     if (dropped)
       fs.writeFileSync(translationPath, JSON.stringify(translation, null, 2));
+    kept++;
   }
-  return filenames.length;
+  return { checked: filenames.length, kept };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const covered = fontCodePoints(fs.readFileSync(fontPath));
-  const checked = checkLiveCatalogs(catalogPath, { prune, covered });
-  console.log(`Checked ${checked} live USB translations.`);
+  const { checked, kept } = checkLiveCatalogs(catalogPath, { prune, covered });
+  console.log(`Checked ${checked} live USB translations, kept ${kept}.`);
 }

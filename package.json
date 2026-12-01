@@ -15,7 +15,7 @@
     "lint:lit": "lit-analyzer \"src/**/*.ts\"",
     "localization:check": "node scripts/check-localization.mjs",
     "localization:check:live": "node scripts/check-live-localization.mjs",
-    "test:localization": "node --test scripts/check-localization.test.mjs scripts/import-translations.test.mjs",
+    "test:localization": "node --test scripts/check-localization.test.mjs scripts/check-live-localization.test.mjs scripts/import-translations.test.mjs",
     "test:release": "node --test scripts/next-version.test.mjs scripts/updater-manifest.test.mjs",
     "lint:fix": "eslint src/ test/ --fix",
     "format": "prettier --write \"{src,test}/**/*.{ts,css,json}\"",
