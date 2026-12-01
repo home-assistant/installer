@@ -33,6 +33,9 @@ pub fn run() {
     elevation::wait_for_previous_instance();
     #[cfg(target_os = "linux")]
     ignore_host_gio_modules();
+    let context = tauri::generate_context!();
+    #[cfg(target_os = "linux")]
+    name_program(&context);
 
     let builder = tauri::Builder::default();
 
@@ -127,7 +130,7 @@ pub fn run() {
             live_usb::check_iso_location,
             live_usb::reveal_in_folder
         ])
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("error while running tauri application")
         .run(|_, event| {
             if let tauri::RunEvent::Exit = event {
@@ -153,6 +156,18 @@ fn ignore_host_gio_modules() {
     // APPDIR is set whenever the bundled GLib runs, also from an extracted AppImage.
     if std::env::var_os("APPDIR").is_some() {
         std::env::remove_var("GIO_EXTRA_MODULES");
+    }
+}
+
+/// GNOME names a window it can't match to an installed .desktop file, like a
+/// downloaded AppImage, by its app id, which GTK takes from the program name and
+/// so would show the binary name. The product name also matches the bundled
+/// "Home Assistant Installer.desktop" once it is installed.
+#[cfg(target_os = "linux")]
+fn name_program(context: &tauri::Context) {
+    // GTK only falls back to the binary name if no program name is set yet
+    if let Some(name) = &context.config().product_name {
+        glib::set_prgname(Some(name.as_str()));
     }
 }
 
