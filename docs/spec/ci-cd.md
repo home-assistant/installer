@@ -66,28 +66,44 @@ themselves and save nothing for pull requests to restore.
 
 ## Translations
 
-The community translates `src/localization/en.json` in the installer's
-[Lokalise](https://lokalise.com/) project. On pushes to `main` and in release
+The community translates the installer in its
+[Lokalise](https://lokalise.com/) project: the app's
+`src/localization/en.json` and the live USB stick's
+`crates/hai-live/locales/en.json`. On pushes to `main` and in release
 runs, the `translations` job:
 
-1. uploads `en.json`, with its ICU placeholders and plurals kept as written,
-   and deletes the keys it no longer has, unless `main` has moved on to a
-   newer commit (so re-running an older run can't put back English that
-   `main` has changed since);
-2. downloads every verified translation, leaves out those whose English in
+1. uploads both as one file, with their ICU placeholders and plurals kept as
+   written, and deletes the keys neither has any longer, unless `main` has
+   moved on to a newer commit (so re-running an older run can't put back
+   English that `main` has changed since);
+2. sets, on each of the stick's keys in Lokalise, the character limit from
+   `crates/hai-live/limits.json`, which the editor holds a translation to,
+   and a description of what the stick's console can show, and keeps a
+   task that locks those keys in the languages whose own name the console
+   font can't draw, so nobody translates what the stick never shows
+   (`scripts/lokalise-live-keys.mjs`). A failure here only shows on the run;
+3. downloads every verified translation, leaves out those whose English in
    Lokalise isn't this commit's (once `main` has changed it, as for a re-run
-   of an older run), and names each catalog after its language tag, with
-   `zh-Hans` and `zh-Hant` for Lokalise's `zh_CN` and `zh_TW`;
-3. runs `pnpm run localization:check` on them, which drops each message whose
-   key `en.json` doesn't have, whose placeholders don't match the English, or
-   that isn't valid ICU, with a warning on the run, so it shows the English
-   until it's fixed in Lokalise, and removes languages with nothing
-   translated;
-4. names a language's only regional catalog left after the language: `pt` for
+   of an older run), and puts each language's catalog next to the app's
+   `en.json` and its messages of the stick next to the stick's, named after
+   the language tag, with `zh-Hans` and `zh-Hant` for Lokalise's `zh_CN` and
+   `zh_TW`;
+4. runs `pnpm run localization:check` on the app's, which drops each message
+   whose key `en.json` doesn't have, whose placeholders don't match the
+   English, or that isn't valid ICU, with a warning on the run, so it shows
+   the English until it's fixed in Lokalise, and removes languages with
+   nothing translated;
+5. runs `scripts/check-live-translations.mjs` on the stick's, which drops
+   the same, and each message that is over its limit or has a character the
+   console font lacks, and leaves out a language whose own name
+   (`live.language_name`) isn't translated or can't be drawn: the font has
+   Latin, Greek and Cyrillic letters, so languages in other scripts stay
+   English on the stick;
+6. names a language's only regional catalog left after the language: `pt` for
    `pt-BR` while it's the only Portuguese, so every Portuguese locale finds
    it, and `pt-BR` once `pt_PT` has usable translations too;
-5. uploads them as the `translations` artifact, which each build job puts next
-   to `en.json` before it builds.
+7. uploads them as the `translations` artifact, which each build job puts next
+   to each `en.json` before it builds.
 
 Pull requests don't run the job, so translators only see reviewed copy, and
 their builds are English only. A build ships the translations Lokalise had

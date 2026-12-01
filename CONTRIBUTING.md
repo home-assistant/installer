@@ -144,8 +144,10 @@ those changes are integrated.
 catalogs in `crates/hai-live/locales/`, which its `build.rs` compiles in. They
 follow the frontend's conventions above, with keys under `live.` and the
 module that names them (`live.ui.*`, `live.drives.*`), so they never collide
-with the frontend's in Lokalise. Messages support `{name}` and ICU plurals.
-Adding a language is adding `<tag>.json` with at least `live.language_name`,
+with the frontend's in Lokalise. CI uploads `en.json` there together with
+the frontend's, and builds in the translations the console can show (see
+[Translations](docs/spec/ci-cd.md#translations)). Messages support `{name}`
+and ICU plurals. A language needs at least `live.language_name`,
 the language's name in itself, which the stick's language picker lists.
 Keys it leaves out or empty show the English, and so does a message that
 fails to format. The stick starts in the app's language when it was prepared,
@@ -160,6 +162,14 @@ glyphs, so a language works only where that font has every character it
 uses: Latin, Greek and Cyrillic, not CJK or right-to-left scripts. The font
 coverage test in `crates/hai-live/src/console_font.rs` rejects a catalog
 with a character the font lacks.
+
+`crates/hai-live/limits.json` says how long each message may get, counting
+only the longest form of a plural. Lokalise shows translators the limit, and
+CI drops a translation over it. The limits are measured, not chosen: with
+every message at its limit at once, every screen still fits 80x25, which
+`cargo test -p hai-live` checks. After changing `en.json` or a screen,
+measure them again with
+`cargo test -p hai-live measure_limits -- --ignored`.
 
 ### Casita
 

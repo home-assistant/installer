@@ -572,10 +572,11 @@ jobs:
         if: runner.os == 'Linux'
         run: cargo test -p hai-core manifest::tests::bundled_boards_have_stable_release_assets -- --ignored --exact
 
-  # The community translates en.json in Lokalise. Runs on main upload it and
-  # hand the build jobs every translation that fits it, so translators only
-  # see reviewed copy and pull request builds are English only. Fails without
-  # the LOKALISE_PROJECT_ID variable and LOKALISE_TOKEN secret, so a build of
+  # The community translates en.json and the live USB stick's en.json in
+  # Lokalise. Runs on main upload them and hand the build jobs every
+  # translation that fits them, so translators only see reviewed copy and
+  # pull request builds are English only. Fails without the
+  # LOKALISE_PROJECT_ID variable and LOKALISE_TOKEN secret, so a build of
   # main never ships English only by accident. See docs/spec/ci-cd.md.
   translations:
     name: Sync translations
@@ -599,7 +600,7 @@ jobs:
     env:
       LOKALISE: lokalise/lokalise-cli-2:v3.1.7@sha256:bbba240819aa93cf3926f1c1c88411de2c1c2fb92aad3ef45911453a6d1d9972
       LOKALISE_PROJECT_ID: ${{ vars.LOKALISE_PROJECT_ID }}
-    # Only the two Lokalise steps get the token, and they run before pnpm
+    # Only the three Lokalise steps get the token, and they run before pnpm
     # installs anything, like the Apple credentials in the build job.
     steps:
       # Only whether the token is set reaches this step, not the token
@@ -622,11 +623,14 @@ jobs:
       # Placeholders and plurals stay ICU as written. A changed English
       # message makes its translations unverified (the project's Auto-toggle
       # Unverified automation), and the download leaves those out until a
-      # translator updates them. Keys en.json dropped are deleted. A run of an
-      # older commit, like a re-run once main has moved on, would put back
-      # English that main has changed since, and delete keys it has added.
-      # The image is pulled first, so the upload follows that check at once.
-      - name: Upload the English catalog
+      # translator updates them. Keys the upload lacks are deleted, so both
+      # catalogs go up as one file: only the stick's keys start with live.,
+      # so none collide. A run of an older commit, like a re-run once main
+      # has moved on, would put back English that main has changed since, and
+      # delete keys it has added. The image is pulled first, so the upload
+      # follows that check at once.
+      - name: Upload the English catalogs
+        id: upload
         env:
           GH_TOKEN: ${{ github.token }}
           LOKALISE_TOKEN: ${{ secrets.LOKALISE_TOKEN }}
@@ -640,7 +644,10 @@ jobs:
             echo "::notice::Not uploading en.json: main has moved on to a newer one"
             exit 0
           fi
-          docker run --rm -v "$PWD/src/localization:/catalogs:ro" "$LOKALISE" lokalise2 \
+          mkdir "$RUNNER_TEMP/catalogs"
+          jq -s add src/localization/en.json crates/hai-live/locales/en.json \
+            > "$RUNNER_TEMP/catalogs/en.json"
+          docker run --rm -v "$RUNNER_TEMP/catalogs:/catalogs:ro" "$LOKALISE" lokalise2 \
             --token "$LOKALISE_TOKEN" --project-id "$LOKALISE_PROJECT_ID" \
             file upload --file /catalogs/en.json --lang-iso en \
             --convert-placeholders=false --replace-modified --cleanup-mode \
@@ -649,6 +656,19 @@ jobs:
           cat "$RUNNER_TEMP/upload.json"
           # The CLI exits 0 when Lokalise rejects the file
           jq -e '.process.status == "finished"' "$RUNNER_TEMP/upload.json" > /dev/null
+          echo "uploaded=true" >> "$GITHUB_OUTPUT"
+
+      # The editor then holds a translation of the stick's to the length that
+      # fits its console (crates/hai-live/limits.json), says what the console
+      # can show, and locks the stick's keys in the languages it can't. The
+      # check below drops what doesn't fit either way, so this isn't worth
+      # failing the builds over. The script uses no packages.
+      - name: Show the stick's limits in Lokalise
+        if: steps.upload.outputs.uploaded == 'true'
+        continue-on-error: true
+        env:
+          LOKALISE_TOKEN: ${{ secrets.LOKALISE_TOKEN }}
+        run: node scripts/lokalise-live-keys.mjs
 
       # Only an async export works past 10,000 translations
       - name: Download translations
@@ -679,15 +699,24 @@ jobs:
           LOCALIZATION_PRUNE: "1"
         run: pnpm run localization:check
 
-      - name: Name the catalogs left after the check
+      # Drops what the stick's console can't show: a message over its limit
+      # or with a character the console font lacks, and a language whose name
+      # the font can't draw.
+      - name: Check the stick's translations
+        run: node scripts/check-live-translations.mjs
+
+      - name: Name the catalogs left after the checks
         run: node scripts/import-translations.mjs --regions
 
-      # en.json comes along, so the artifact exists before anything is translated
+      # Each en.json comes along, so the artifact exists before anything is
+      # translated, and keeps both folders' paths
       - name: Upload translations
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: translations
-          path: src/localization/*.json
+          path: |
+            src/localization/*.json
+            crates/hai-live/locales/*.json
           if-no-files-found: error
 
   build:
@@ -823,7 +852,6 @@ jobs:
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: translations
-          path: src/localization
 
       # The same static Linux program goes into every platform's app. Not
       # --locked: a release run has just changed the version in Cargo.toml.

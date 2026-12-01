@@ -1,10 +1,12 @@
 // Copies the catalogs of a Lokalise export next to en.json, without the
-// translations of English other than en.json's. CI then runs
-// check-localization.mjs on them, and --regions names what it leaves after a
-// tag the app looks up (src/localization/initialize.ts).
+// translations of English other than en.json's. The live USB stick's
+// messages share the project, and go next to its own en.json. CI then runs
+// check-localization.mjs and check-live-translations.mjs on them, and
+// --regions names what they leave after a tag the app and the stick look up
+// (src/localization/initialize.ts, crates/hai-live/src/i18n.rs).
 //
-// Usage: node scripts/import-translations.mjs <export folder> [catalog folder]
-//        node scripts/import-translations.mjs --regions [catalog folder]
+// Usage: node scripts/import-translations.mjs <export folder> [catalog folder] [live folder]
+//        node scripts/import-translations.mjs --regions [catalog folder]...
 
 import fs from "node:fs";
 import path from "node:path";
@@ -35,7 +37,7 @@ export function catalogName(tag, tags) {
   return tag;
 }
 
-export function importTranslations(exportFolder, catalogFolder) {
+export function importTranslations(exportFolder, catalogFolder, liveFolder) {
   const read = (filename) => JSON.parse(fs.readFileSync(filename, "utf8"));
   const catalogs = new Map(
     fs
@@ -49,7 +51,10 @@ export function importTranslations(exportFolder, catalogFolder) {
   // Once main has moved on, like for a re-run of an older run, Lokalise has
   // newer English than this commit, and its translations mustn't ship next
   // to the old English. A key only one of them has is left to the checker.
-  const english = read(path.join(catalogFolder, "en.json"));
+  const english = {
+    ...read(path.join(catalogFolder, "en.json")),
+    ...read(path.join(liveFolder, "en.json")),
+  };
   const lokalise = catalogs.get("en") ?? {};
   let stale = 0;
   for (const [code, catalog] of catalogs) {
@@ -71,11 +76,19 @@ export function importTranslations(exportFolder, catalogFolder) {
     );
   for (const [code, catalog] of catalogs) {
     const tag = catalogTag(code);
-    if (tag)
+    if (!tag) continue;
+    // Only the stick's keys start with live.
+    const live = Object.entries(catalog).filter(([key]) =>
+      key.startsWith("live.")
+    );
+    for (const [key] of live) delete catalog[key];
+    const write = (folder, messages) =>
       fs.writeFileSync(
-        path.join(catalogFolder, `${tag}.json`),
-        JSON.stringify(catalog, null, 2)
+        path.join(folder, `${tag}.json`),
+        JSON.stringify(messages, null, 2)
       );
+    write(catalogFolder, catalog);
+    if (live.length) write(liveFolder, Object.fromEntries(live));
   }
 }
 
@@ -97,8 +110,13 @@ export function nameRegions(catalogFolder) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const root = fileURLToPath(new URL("../", import.meta.url));
-  const [first, folder = path.join(root, "src/localization")] =
-    process.argv.slice(2);
-  if (first === "--regions") nameRegions(folder);
-  else importTranslations(first, folder);
+  const [first, ...folders] = process.argv.slice(2);
+  const [
+    catalogFolder = path.join(root, "src/localization"),
+    liveFolder = path.join(root, "crates/hai-live/locales"),
+  ] = folders;
+  if (first === "--regions")
+    for (const folder of folders.length ? folders : [catalogFolder, liveFolder])
+      nameRegions(folder);
+  else importTranslations(first, catalogFolder, liveFolder);
 }
