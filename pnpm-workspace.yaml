@@ -10,6 +10,25 @@ minimumReleaseAgeExclude:
   # GHSA-w3gc-668g-rf8f) that fail the audit. Remove after 2026-12-02
   # 03:57 UTC, when it is old enough on its own
   - cross-spawn@7.1.2
+  # Taken early to clear the pending dependency updates before the beta.
+  # Remove after 2026-12-03 22:55 UTC, when all of them are old enough
+  - "@tauri-apps/api@2.13.0"
+  - "@tauri-apps/cli@2.13.0"
+  - "@tauri-apps/cli-darwin-arm64@2.13.0"
+  - "@tauri-apps/cli-darwin-x64@2.13.0"
+  - "@tauri-apps/cli-linux-arm-gnueabihf@2.13.0"
+  - "@tauri-apps/cli-linux-arm64-gnu@2.13.0"
+  - "@tauri-apps/cli-linux-arm64-musl@2.13.0"
+  - "@tauri-apps/cli-linux-riscv64-gnu@2.13.0"
+  - "@tauri-apps/cli-linux-x64-gnu@2.13.0"
+  - "@tauri-apps/cli-linux-x64-musl@2.13.0"
+  - "@tauri-apps/cli-win32-arm64-msvc@2.13.0"
+  - "@tauri-apps/cli-win32-ia32-msvc@2.13.0"
+  - "@tauri-apps/cli-win32-x64-msvc@2.13.0"
+  - "@tauri-apps/plugin-dialog@2.9.0"
+  - glob@15.0.0
+  - minimatch@11.0.10
+  - path-scurry@4.1.0
 trustPolicy: no-downgrade
 trustPolicyExclude:
   # Published by Google's chrome-devtools-npm without provenance, after
@@ -25,5 +44,5 @@ allowBuilds:
   fsevents: false
 
 overrides:
-  glob: ^14.0.2
-  minimatch: ^11.0.1
+  glob: 15.0.0
+  minimatch: 11.0.10

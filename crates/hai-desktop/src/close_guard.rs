@@ -323,7 +323,7 @@ mod tests {
             })
             .expect("tao is in Cargo.lock");
         assert_eq!(
-            tao, "\"0.37.1\"",
+            tao, "\"0.38.0\"",
             "check the termination guard against this tao"
         );
     }
