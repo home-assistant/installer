@@ -11,38 +11,48 @@ function next(channel, tags, now = NOVEMBER) {
   return nextVersion(channel, tags, now);
 }
 
-test("the first alpha and beta are prereleases of 0.0.0", () => {
+test("the first alpha and beta are prereleases of 1.0.0", () => {
   assert.deepEqual(next("alpha", []), {
-    version: "0.0.0-alpha.1",
+    version: "1.0.0-alpha.1",
     prerelease: true,
     previous: "",
   });
-  assert.deepEqual(next("beta", ["0.0.0-alpha.2"]), {
-    version: "0.0.0-beta.1",
+  assert.deepEqual(next("beta", ["1.0.0-alpha.2"]), {
+    version: "1.0.0-beta.1",
     prerelease: true,
-    previous: "0.0.0-alpha.2",
+    previous: "1.0.0-alpha.2",
   });
 });
 
+test("after the alphas of 0.0.0, prereleases are of 1.0.0", () => {
+  const tags = ["0.0.0-alpha.9", "0.0.0-alpha.10"];
+  assert.deepEqual(next("beta", tags), {
+    version: "1.0.0-beta.1",
+    prerelease: true,
+    previous: "0.0.0-alpha.10",
+  });
+  assert.equal(next("alpha", tags).version, "1.0.0-alpha.1");
+});
+
 test("prerelease numbers count up numerically, not as text", () => {
-  const tags = Array.from({ length: 10 }, (_, i) => `0.0.0-alpha.${i + 1}`);
-  assert.equal(next("alpha", tags).version, "0.0.0-alpha.11");
-  assert.equal(next("alpha", tags).previous, "0.0.0-alpha.10");
+  const tags = Array.from({ length: 10 }, (_, i) => `1.0.0-alpha.${i + 1}`);
+  assert.equal(next("alpha", tags).version, "1.0.0-alpha.11");
+  assert.equal(next("alpha", tags).previous, "1.0.0-alpha.10");
   assert.equal(
-    next("beta", ["0.0.0-beta.9", "0.0.0-beta.10"]).version,
-    "0.0.0-beta.11"
+    next("beta", ["1.0.0-beta.9", "1.0.0-beta.10"]).version,
+    "1.0.0-beta.11"
   );
 });
 
 test("an alpha after a beta of the same version is refused", () => {
   assert.throws(
-    () => next("alpha", ["0.0.0-alpha.3", "0.0.0-beta.1"]),
-    /0\.0\.0 already has a beta/
+    () => next("alpha", ["1.0.0-alpha.3", "1.0.0-beta.1"]),
+    /1\.0\.0 already has a beta/
   );
 });
 
 test("the first stable release is the calendar version of this month", () => {
-  assert.deepEqual(next("stable", ["0.0.0-alpha.4", "0.0.0-beta.2"]), {
+  assert.deepEqual(next("stable", ["0.0.0-alpha.4", "1.0.0-beta.2"]), {
     version: "2026.11.0",
     prerelease: false,
     previous: "",
@@ -68,7 +78,7 @@ test("a new month starts at patch 0, without zero padding", () => {
 
 test("after a stable release, prereleases lead up to the next one", () => {
   const december = new Date("2026-12-03T00:00:00Z");
-  assert.deepEqual(next("beta", ["0.0.0-beta.2", "2026.11.0"], december), {
+  assert.deepEqual(next("beta", ["1.0.0-beta.2", "2026.11.0"], december), {
     version: "2026.12.0-beta.1",
     prerelease: true,
     previous: "2026.11.0",
@@ -92,8 +102,8 @@ test("a stable release lists the changes since the previous stable one", () => {
 
 test("tags that aren't versions are ignored", () => {
   assert.equal(
-    next("alpha", ["v1.0.0", "latest", "1.0.0-rc.1", "0.0.0-alpha1"]).version,
-    "0.0.0-alpha.1"
+    next("alpha", ["v1.0.0", "latest", "1.0.0-rc.1", "1.0.0-alpha1"]).version,
+    "1.0.0-alpha.1"
   );
 });
 
@@ -104,13 +114,13 @@ test("a latest release from a later month than the clock is refused", () => {
 test("the command reads tags from stdin and prints GitHub outputs", () => {
   const script = fileURLToPath(new URL("./next-version.mjs", import.meta.url));
   const result = spawnSync(process.execPath, [script, "beta"], {
-    input: "0.0.0-alpha.1\r\n0.0.0-beta.1\r\n",
+    input: "1.0.0-alpha.1\r\n1.0.0-beta.1\r\n",
     encoding: "utf8",
   });
   assert.equal(result.status, 0, result.stderr);
   assert.equal(
     result.stdout,
-    "version=0.0.0-beta.2\nprerelease=true\nprevious=0.0.0-beta.1\n"
+    "version=1.0.0-beta.2\nprerelease=true\nprevious=1.0.0-beta.1\n"
   );
 
   const refused = spawnSync(process.execPath, [script, "nightly"], {

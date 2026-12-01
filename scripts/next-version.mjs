@@ -1,10 +1,11 @@
 // Picks the version of the next release from the existing version tags.
 //
-// Until the first stable release, versions are prereleases of 0.0.0:
-// 0.0.0-alpha.1, 0.0.0-alpha.2, ..., 0.0.0-beta.1, ... From the first stable
-// release on, versions are calendar versions, YEAR.MONTH.PATCH (2026.11.0,
-// 2026.11.1, 2026.12.0, ...), and an alpha or beta is a prerelease of the
-// next one (2026.12.0-beta.1).
+// Until the first stable release, versions are prereleases of 1.0.0:
+// 1.0.0-alpha.1, ..., 1.0.0-beta.1, 1.0.0-beta.2, ... (the earliest alphas
+// were prereleases of 0.0.0). From the first stable release on, versions
+// are calendar versions, YEAR.MONTH.PATCH (2026.11.0, 2026.11.1, 2026.12.0,
+// ...), and an alpha or beta is a prerelease of the next one
+// (2026.12.0-beta.1).
 //
 // Usage: node scripts/next-version.mjs <alpha|beta|stable> < tags
 // Reads one tag per line on stdin and prints `version=`, `prerelease=` and
@@ -85,7 +86,9 @@ export function nextVersion(channel, tags, now = new Date()) {
     };
   }
 
-  const core = lastStable ? nextStableCore(now, lastStable) : [0, 0, 0];
+  // Calendar versions sort after 1.0.0, so the first stable release is an
+  // update for these prereleases too.
+  const core = lastStable ? nextStableCore(now, lastStable) : [1, 0, 0];
   const siblings = versions.filter((v) => sameCore(v.core, core));
   if (channel === "alpha" && siblings.some((v) => v.channel === "beta")) {
     throw new Error(
