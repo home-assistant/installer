@@ -143,8 +143,10 @@ those changes are integrated.
 `hai-live`, the installer on the live USB stick's console, has its own
 catalogs in `crates/hai-live/locales/`, which its `build.rs` compiles in. They
 follow the frontend's conventions above, with keys under `live.` and the
-module that names them (`live.ui.*`, `live.drives.*`), so they never collide
-with the frontend's in Lokalise. Messages support `{name}` and ICU plurals.
+module that names them (`live.ui.*`, `live.drives.*`). They're translated in
+the same Lokalise project as the frontend's, and the `live.` prefix keeps them
+apart there; CI puts them back in `crates/hai-live/locales/` (see
+[docs/spec/ci-cd.md](docs/spec/ci-cd.md#translations)). Messages support `{name}` and ICU plurals.
 Adding a language is adding `<tag>.json` with at least `live.language_name`,
 the language's name in itself, which the stick's language picker lists.
 Keys it leaves out or empty show the English, and so does a message that
@@ -159,7 +161,12 @@ smallest console, 80x25, in every language. The console font has only 512
 glyphs, so a language works only where that font has every character it
 uses: Latin, Greek and Cyrillic, not CJK or right-to-left scripts. The font
 coverage test in `crates/hai-live/src/console_font.rs` rejects a catalog
-with a character the font lacks.
+with a character the font lacks. `pnpm run localization:check:live` checks the
+translations' keys, placeholders, characters and language names without
+building hai-live, and CI uses it to drop what a Lokalise translation gets
+wrong. Whether every screen fits takes hai-live itself, so CI then runs
+`scripts/check-live-screens.mjs`, which runs those tests and drops a
+language that fails them.
 
 ### Casita
 
