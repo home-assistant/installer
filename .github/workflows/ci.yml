@@ -15,6 +15,13 @@ on:
         type: choice
         required: true
         options: [alpha, beta, stable]
+      # Off only while Windows signing is broken: the release then ships an
+      # unsigned Windows installer instead of failing. See
+      # docs/windows-signing.md.
+      sign-windows:
+        description: Sign the Windows installer
+        type: boolean
+        default: true
   # The daily run on main only audits the dependencies, to catch advisories
   # published against what is already locked while nothing is merged.
   schedule:
@@ -700,13 +707,14 @@ jobs:
     # on every platform, with the update key from the same environment.
     #
     # The Windows build of main and of releases is signed too, but not here:
-    # it only compiles, and hands the result to the sign-windows job.
+    # it only compiles, and hands the result to the sign-windows job. A
+    # release run with sign-windows off bundles it here, unsigned.
     environment: ${{ (github.event_name == 'workflow_dispatch' || (matrix.os == 'macos-latest' && github.event_name != 'pull_request')) && 'release' || '' }}
     env:
       BUILD_TARGET: ${{ matrix.target }}
       BUNDLE_DIR: target/${{ matrix.target }}/release/bundle
       SIGN_MACOS: ${{ matrix.os == 'macos-latest' && github.event_name != 'pull_request' }}
-      SIGN_WINDOWS: ${{ matrix.os == 'windows-latest' && github.event_name != 'pull_request' }}
+      SIGN_WINDOWS: ${{ matrix.os == 'windows-latest' && github.event_name != 'pull_request' && (github.event_name != 'workflow_dispatch' || inputs.sign-windows) }}
       SIGN_UPDATES: ${{ github.event_name == 'workflow_dispatch' }}
       # Bundles hai-live, the program on the live USB stick. Only release
       # builds use it, so other builds don't need hai-live built first.
@@ -1047,7 +1055,7 @@ jobs:
   sign-windows:
     name: Sign (x86_64-pc-windows-msvc)
     needs: build
-    if: ${{ !cancelled() && needs.build.result == 'success' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
+    if: ${{ !cancelled() && needs.build.result == 'success' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.sign-windows)) }}
     runs-on: windows-latest
     environment: release
     permissions:
@@ -1198,11 +1206,18 @@ jobs:
       artifact-metadata: write
     steps:
       # Every job above has to have passed. None may be skipped: a release
-      # without translations would be English only.
+      # without translations would be English only. The only exception is
+      # sign-windows, which is skipped when the run was started with
+      # sign-windows off.
       - name: Check every job passed
         env:
           NEEDS: ${{ toJSON(needs) }}
+          SIGN_WINDOWS: ${{ inputs.sign-windows }}
         run: |
+          if [[ "$SIGN_WINDOWS" != true ]]; then
+            echo "::warning::Windows signing is off: the Windows installer of this release is unsigned"
+            NEEDS=$(jq 'del(.["sign-windows"])' <<< "$NEEDS")
+          fi
           jq -r 'to_entries[] | select(.value.result != "success") | "::error::Not releasing: \(.key) \(.value.result)"' <<< "$NEEDS"
           jq -e 'all(.[]; .result == "success")' <<< "$NEEDS" > /dev/null
 
@@ -1284,13 +1299,23 @@ jobs:
           PREVIOUS: ${{ needs.version.outputs.previous }}
           INSTALLERS: ${{ runner.temp }}/installers
           SCREENSHOTS: ${{ runner.temp }}/flow-screenshots-${{ needs.version.outputs.version }}.zip
-          RELEASE_NOTES: >-
+          SIGN_WINDOWS: ${{ inputs.sign-windows }}
+          SIGNED_NOTES: >-
             **Windows:** the installer is signed by the Open Home Foundation.
             Microsoft Defender SmartScreen may still warn about a new release
             while it builds up reputation. Choose **More info**, check that
             the publisher is the Open Home Foundation, then choose **Run
             anyway**.
+          UNSIGNED_NOTES: >-
+            **Windows:** the installer of this release is not signed.
+            Microsoft Defender SmartScreen warns about it and names no
+            publisher. Choose **More info**, then choose **Run anyway**.
         run: |
+          if [[ "$SIGN_WINDOWS" == true ]]; then
+            RELEASE_NOTES=$SIGNED_NOTES
+          else
+            RELEASE_NOTES=$UNSIGNED_NOTES
+          fi
           if gh api "repos/$GH_REPO/git/ref/tags/$VERSION" --silent 2>/dev/null; then
             echo "::error::The tag $VERSION already exists"
             exit 1
