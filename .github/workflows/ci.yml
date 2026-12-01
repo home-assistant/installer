@@ -882,6 +882,14 @@ jobs:
       # as hai_desktop. macOS then applies no local network access given to
       # Home Assistant Installer to it, and finds no Home Assistant on the
       # network. Signed ad hoc, the app is io.home-assistant.installer.
+      #
+      # A release run's AppImage also carries its version and where its
+      # updates are, for AppImage managers like Gear Lever: the version goes
+      # into its .desktop file, and the update information into the AppImage,
+      # next to a .zsync file that the release carries. Gear Lever looks for
+      # the newest release with that .zsync, and compares its checksum with
+      # the AppImage. Prereleases look at prereleases too, as the installer's
+      # own update check does for alphas and betas.
       - name: Bundle
         if: env.SIGN_MACOS != 'true' && env.SIGN_WINDOWS != 'true'
         shell: bash
@@ -893,10 +901,36 @@ jobs:
           if [[ "$RUNNER_OS" == macOS ]]; then
             args+=(--config '{"bundle":{"macOS":{"signingIdentity":"-"}}}')
           fi
+          if [[ "$SIGN_UPDATES" == true && "$RUNNER_OS" == Linux ]]; then
+            channel=latest
+            if [[ "$PRERELEASE" == true ]]; then
+              channel=latest-pre
+            fi
+            export LINUXDEPLOY_OUTPUT_VERSION=$VERSION
+            export LDAI_UPDATE_INFORMATION="gh-releases-zsync|${GITHUB_REPOSITORY/\//|}|$channel|Home.Assistant.Installer_*_amd64.AppImage.zsync"
+          fi
           pnpm tauri bundle "${args[@]}"
         env:
+          VERSION: ${{ needs.version.outputs.version }}
+          PRERELEASE: ${{ needs.version.outputs.prerelease }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ github.event_name == 'workflow_dispatch' && secrets.TAURI_SIGNING_PRIVATE_KEY || '' }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ github.event_name == 'workflow_dispatch' && secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD || '' }}
+
+      # The .zsync file names the AppImage it describes, relative to itself,
+      # for updaters that download it through zsync. The release job turns
+      # the spaces in the name into dots, so the .zsync names it that way.
+      # Only the text header up to the first empty line changes.
+      - name: Name the AppImage in its .zsync file
+        if: env.SIGN_UPDATES == 'true' && runner.os == 'Linux'
+        run: |
+          zsync=("$BUNDLE_DIR"/appimage/*.AppImage.zsync)
+          if [[ ${#zsync[@]} -ne 1 || ! -f "${zsync[0]}" ]]; then
+            echo "::error::Expected exactly one .zsync file, found: ${zsync[*]}"
+            exit 1
+          fi
+          name=$(basename "${zsync[0]}" .zsync)
+          LC_ALL=C sed -i "1,/^\$/ s|^URL: .*|URL: ${name// /.}|" "${zsync[0]}"
+          head -n 8 "${zsync[0]}"
 
       # Tauri skips signing when APPLE_CERTIFICATE is missing and silently
       # skips notarization when the API key is, so check up front rather than

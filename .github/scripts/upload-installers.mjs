@@ -15,9 +15,15 @@ const FORMATS = {
   Windows: ["nsis/*.exe"],
 };
 
-// The updates and their signatures, which only release runs build
+// The updates and their signatures, which only release runs build, and the
+// AppImage's .zsync file for AppImage managers like Gear Lever
 const UPDATES = {
-  Linux: ["deb/*.deb.sig", "rpm/*.rpm.sig", "appimage/*.AppImage.sig"],
+  Linux: [
+    "deb/*.deb.sig",
+    "rpm/*.rpm.sig",
+    "appimage/*.AppImage.sig",
+    "appimage/*.AppImage.zsync",
+  ],
   macOS: ["macos/*.app.tar.gz", "macos/*.app.tar.gz.sig"],
   Windows: ["nsis/*.exe.sig"],
 };
