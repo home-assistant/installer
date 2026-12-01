@@ -91,6 +91,7 @@ rustix = { version = "=1.1.6", features = ["fs", "net"] }
 
 # Linux specific
 zbus = { version = "=6.6.0", default-features = false, features = ["proxy", "tokio"] }
+glib = "=0.22.11"
 libc = "=0.2.191"
 
 # Windows specific
