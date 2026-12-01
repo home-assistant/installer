@@ -27,7 +27,7 @@ pub enum Error {
     #[error("Disk service unavailable: {0}")]
     DiskServiceUnavailable(String),
 
-    #[error("Operation cancelled")]
+    #[error("Operation canceled")]
     Cancelled,
 
     #[error("Proxmox API error: {0}")]

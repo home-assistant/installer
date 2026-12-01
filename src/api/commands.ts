@@ -321,7 +321,7 @@ async function simulateFlashProgress(
       if (mockFlashCancelled) {
         throw {
           code: "cancelled",
-          message: "Installation was cancelled.",
+          message: "Installation was canceled.",
           retryable: true,
           details: {},
         };
@@ -500,7 +500,7 @@ function throwIfMockVmCancelled(): void {
 
   throw {
     code: "cancelled",
-    message: "Installation was cancelled.",
+    message: "Installation was canceled.",
     retryable: true,
     details: {},
   };

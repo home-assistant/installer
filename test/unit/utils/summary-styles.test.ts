@@ -119,7 +119,7 @@ describe("summary-styles", () => {
   for (const [version, value] of [
     [undefined, "Loading..."],
     ["", "Loading..."],
-    [null, "Version Unknown"],
+    [null, "Version unknown"],
     ["16.3", "Version 16.3"],
   ] as const) {
     it(`shows the Home Assistant OS version ${JSON.stringify(version)} as ${value}`, () => {
