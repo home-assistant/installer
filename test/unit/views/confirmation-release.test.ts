@@ -43,7 +43,7 @@ describe("confirmation release selection", () => {
     });
     const view = await fixture(html`<confirmation-view></confirmation-view>`);
     await waitUntil(() =>
-      view.shadowRoot!.textContent!.includes("Version Unknown")
+      view.shadowRoot!.textContent!.includes("Version unknown")
     );
     expect(calls).to.equal(0);
   });
@@ -78,7 +78,7 @@ describe("confirmation release selection", () => {
     mockTauriIpc(() => Promise.reject("Release lookup failed"));
     const view = await fixture(html`<confirmation-view></confirmation-view>`);
     await waitUntil(() =>
-      view.shadowRoot!.textContent!.includes("Version Unknown")
+      view.shadowRoot!.textContent!.includes("Version unknown")
     );
   });
 });

@@ -81,7 +81,7 @@ function errorMessage(el: ProgressView) {
 
 const cancelled = {
   code: "cancelled",
-  message: "Installation was cancelled.",
+  message: "Installation was canceled.",
   retryable: true,
   details: {},
 };
@@ -288,7 +288,7 @@ describe("progress-view", () => {
       await settle();
 
       expect(cancels).to.have.length(0);
-      expect(errorMessage(el)).to.contain("Installation was cancelled.");
+      expect(errorMessage(el)).to.contain("Installation was canceled.");
     });
 
     it("keeps flashing and says so when the stop request fails", async () => {

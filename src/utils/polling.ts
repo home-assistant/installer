@@ -12,7 +12,7 @@
 
 /** Thrown when an operation is aborted through its `AbortSignal`. */
 export class CancelledError extends Error {
-  constructor(message = "Operation cancelled") {
+  constructor(message = "Operation canceled") {
     super(message);
     this.name = "CancelledError";
   }

@@ -123,7 +123,7 @@ describe("localized view contracts", () => {
         return settle();
       };
       await load();
-      expect(output(element).textContent).to.contain("Version Unknown");
+      expect(output(element).textContent).to.contain("Version unknown");
       expect(output(element).textContent).not.to.contain("Loading...");
       replace("common.version_unknown", "Unavailable release fixture");
       expect(output(element).textContent).to.contain(

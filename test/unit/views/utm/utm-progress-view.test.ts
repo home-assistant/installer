@@ -1172,7 +1172,7 @@ describe("utm-progress-view", () => {
   describe("stop", () => {
     const CANCELLED = {
       code: "cancelled",
-      message: "Installation was cancelled.",
+      message: "Installation was canceled.",
       retryable: true,
       details: {},
     };

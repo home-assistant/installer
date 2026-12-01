@@ -49,7 +49,7 @@ describe("installation confirmation views", () => {
         );
         await settle();
         expect(el.shadowRoot!.textContent).to.contain(
-          `Version ${failRelease ? "Unknown" : MOCK_HAOS_RELEASE.version}`
+          `Version ${failRelease ? "unknown" : MOCK_HAOS_RELEASE.version}`
         );
         expect(el.shadowRoot!.textContent).to.contain(
           flow === "sbc" ? MOCK_MANIFEST.devices[0].name : "Test Home Assistant"

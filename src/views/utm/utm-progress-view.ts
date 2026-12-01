@@ -39,7 +39,7 @@ function failsEveryTime(error: unknown): boolean {
 /** Shaped like the backend's rejection after a stop. */
 const STOPPED = {
   code: "cancelled",
-  message: "Installation was cancelled.",
+  message: "Installation was canceled.",
   retryable: true,
   details: {},
 };

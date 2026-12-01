@@ -119,7 +119,7 @@ impl CommandError {
             Error::ChecksumMismatch { .. } => ("checksum_mismatch", "The downloaded image failed its integrity check. Installation stopped before writing the image.", true),
             Error::PermissionDenied(message) => return Self::with_message("permission_denied", message, false),
             Error::DiskServiceUnavailable(_) => ("disk_service_unavailable", "The system disk service is unavailable. Check that udisks2 is installed and running.", false),
-            Error::Cancelled => ("cancelled", "Installation was cancelled.", true),
+            Error::Cancelled => ("cancelled", "Installation was canceled.", true),
             Error::ProxmoxApi(_) => ("proxmox_api", "Proxmox could not complete the request. Check the server, account permissions, and connection.", false),
             // The frontend shows these in the user's language, by key
             Error::ProxmoxActionRequired(message) => return Self::with_message("proxmox_action_required", message, false),

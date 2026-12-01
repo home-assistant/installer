@@ -2064,7 +2064,7 @@ mod mock_tests {
                     result.unwrap().unwrap();
                 }
                 "suspend" => assert!(result.is_none()),
-                "cancel" => assert!(result.unwrap().unwrap_err().message.contains("cancelled")),
+                "cancel" => assert!(result.unwrap().unwrap_err().message.contains("canceled")),
                 "oversized" => {
                     // The board minimum stops a drive this small at the check
                     // before writing; ensure_image_fits has its own tests for

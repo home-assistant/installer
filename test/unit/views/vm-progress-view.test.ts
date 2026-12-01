@@ -335,7 +335,7 @@ describe("vm-progress-view", () => {
 
       const failed = oneEvent(el, "install-error");
       steps[0].reject(
-        ipcError("cancelled", "Installation was cancelled.", true)
+        ipcError("cancelled", "Installation was canceled.", true)
       );
       expect((await failed).detail.retryable).to.be.true;
       await el.updateComplete;
@@ -361,7 +361,7 @@ describe("vm-progress-view", () => {
       el.stop();
       const failed = oneEvent(el, "install-error");
       steps[0].reject(
-        ipcError("cancelled", "Installation was cancelled.", true)
+        ipcError("cancelled", "Installation was canceled.", true)
       );
       await failed;
 

@@ -911,7 +911,7 @@ mod tests {
                 .any(|pair| pair.iter().all(|line| line.ends_with(cause))),
             "{tail:?}"
         );
-        assert!(!tail.join("\n").contains("rust error: Operation cancelled"));
+        assert!(!tail.join("\n").contains("rust error: Operation canceled"));
         // A retry has its cause next to its own failure
         let before = logged();
         for _ in 0..2 {

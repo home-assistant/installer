@@ -162,7 +162,7 @@ async function simulate(
       if (mockCancelled) {
         throw {
           code: "cancelled",
-          message: "Installation was cancelled.",
+          message: "Installation was canceled.",
           retryable: true,
           details: {},
         };
