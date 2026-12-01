@@ -48,6 +48,20 @@ impl Language {
         Self(Box::leak(Box::new(Catalog { tag, messages: &[] })))
     }
 
+    /// A language with `messages` for the keys they name, and the English for the rest.
+    #[cfg(test)]
+    pub fn with_messages(tag: &'static str, mut messages: Vec<(&'static str, String)>) -> Self {
+        messages.sort();
+        let messages: Vec<(&'static str, &'static str)> = messages
+            .into_iter()
+            .map(|(key, message)| (key, &*message.leak()))
+            .collect();
+        Self(Box::leak(Box::new(Catalog {
+            tag,
+            messages: messages.leak(),
+        })))
+    }
+
     /// Every compiled language, sorted by its own name.
     pub fn all() -> Vec<Self> {
         let mut all: Vec<Self> = CATALOGS.iter().map(Self).collect();

@@ -653,10 +653,12 @@ fn no_console() -> ! {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::drives::Reason;
+    use crate::drives::{Disk, Kind, Model, Reason};
     use ratatui::backend::TestBackend;
     use ratatui::buffer::{Buffer, Cell};
     use ratatui::style::Modifier;
+    use std::collections::BTreeMap;
+    use std::ops::Range;
 
     /// The text of `screen` drawn in English on a `width` x `height` console, one string per row.
     fn draw(screen: &Screen, width: u16, height: u16) -> Vec<String> {
@@ -763,25 +765,69 @@ mod tests {
         assert!(shows(&rows, "Choose the disk"));
     }
 
+    /// Every reason a device is hidden.
+    const HIDDEN: [Hidden; 14] = [
+        Hidden::Skipped(Reason::LoopDevice),
+        Hidden::Skipped(Reason::RamDisk),
+        Hidden::Skipped(Reason::OpticalDrive),
+        Hidden::Skipped(Reason::EmmcBootArea),
+        Hidden::Skipped(Reason::UnsupportedType),
+        Hidden::Skipped(Reason::ConnectionUnknown),
+        Hidden::Skipped(Reason::UsbDevice),
+        Hidden::Skipped(Reason::SdCard),
+        Hidden::Skipped(Reason::CardTypeUnknown),
+        Hidden::Skipped(Reason::NoMedia),
+        Hidden::Skipped(Reason::LargeSectors),
+        Hidden::Skipped(Reason::SectorSizeUnknown),
+        Hidden::LiveStick,
+        Hidden::PartitionsUnchecked,
+    ];
+
     /// Every screen, with each text `main` passes in as `lang` has it.
     fn every_screen(lang: Language) -> Vec<Screen> {
         let os = Some("Home Assistant OS 18.3".to_string());
         // The longest error text the OS gives for a disk
         let error = "Inappropriate ioctl for device (os error 25)";
-        let disk_list = |os: Option<String>, scan_error: Option<&str>| Screen::Disks {
+        let disk = |name: &str, kind, model, gigabytes: u64| {
+            let disk = Disk {
+                name: name.into(),
+                kind,
+                model,
+                size_bytes: gigabytes * 1_000_000_000,
+                serial: None,
+            };
+            crate::describe(lang, &disk)
+        };
+        let disk_list = |os: Option<String>, hidden, scan_error: Option<&str>| Screen::Disks {
             os,
             disks: vec![],
             selected: 0,
-            hidden: vec![],
+            hidden,
             scan_error: scan_error.map(String::from),
         };
         let mut screens = vec![
+            Screen::Disks {
+                os: os.clone(),
+                disks: vec![
+                    DiskRow {
+                        label: disk("vda", Kind::Virtio, Model::Virtio, 34),
+                        problem: None,
+                    },
+                    DiskRow {
+                        label: disk("nvme0n1", Kind::Nvme, Model::Unknown, 16),
+                        problem: Some(Problem::TooSmall),
+                    },
+                ],
+                selected: 0,
+                hidden: vec![],
+                scan_error: None,
+            },
             disks(),
-            disk_list(None, None),
-            disk_list(os.clone(), None),
-            disk_list(os, Some(error)),
+            disk_list(None, vec![], None),
+            disk_list(os.clone(), vec![], None),
+            disk_list(os.clone(), vec![], Some(error)),
             Screen::Confirm {
-                disk: "vda      VirtIO VirtIO disk          34.4 GB".into(),
+                disk: disk("vda", Kind::Virtio, Model::Virtio, 34),
                 os: "Home Assistant OS 18.3".into(),
                 erase: true,
             },
@@ -790,10 +836,17 @@ mod tests {
                 selected: 0,
             },
             Screen::Languages {
-                languages: Language::all(),
+                languages: Language::all().into_iter().chain([lang]).collect(),
                 selected: lang,
             },
         ];
+        // Each reason by itself, with its devices named and counted
+        for reason in HIDDEN {
+            for devices in [4, 16] {
+                let hidden = (0..devices).map(|n| (format!("sd{n}"), reason)).collect();
+                screens.push(disk_list(os.clone(), hidden, None));
+            }
+        }
 
         // Every title main shows, as a step and as a message, with all the text of its group
         // and the longest values main passes in
@@ -835,16 +888,31 @@ mod tests {
         screens
     }
 
-    /// The part of `card` that doesn't fit an 80 x 25 console, if any. Measured on the card
-    /// itself, because [`render`] cuts off whatever doesn't fit the screen.
-    fn overflow(card: &Card) -> Option<&'static str> {
+    /// The part of `screen` that doesn't fit an 80 x 25 console in `lang`, if any. Measured on
+    /// the card itself, because [`render`] cuts off whatever doesn't fit the screen.
+    fn overflow(screen: &Screen, lang: Language) -> Option<&'static str> {
+        let card = &content(screen, lang);
         // On 80 columns the card is 78 wide, 68 inside its borders and padding
         let (width, inner_width) = (78, 68);
         let gauge_height = if card.progress.is_some() { 3 } else { 0 };
-        // A card with a focus scrolls to it instead
+        // The picker scrolls: its height is the number of languages, whatever they say
+        let scrolls = matches!(screen, Screen::Languages { .. });
         let height = wrapped_height(&card.lines, inner_width) + gauge_height + 6;
-        if card.focus.is_none() && height > 23 {
+        if !scrolls && height > 23 {
             return Some("text");
+        }
+        // A choice, and what's listed under one, is indented and keeps to its row
+        let listed = |line: &&Line| {
+            let text = line.to_string();
+            text.starts_with("  ") || text.starts_with('\u{25ba}')
+        };
+        if card
+            .lines
+            .iter()
+            .filter(listed)
+            .any(|line| line.width() > inner_width.into())
+        {
+            return Some("list row");
         }
         if Line::from(format!(" {} ", card.title)).width() > usize::from(width - 2) {
             return Some("title");
@@ -868,12 +936,209 @@ mod tests {
         for lang in Language::all() {
             for screen in every_screen(lang) {
                 // 80 x 25 is the plain VGA text console, the smallest one there is
-                if let Some(part) = overflow(&content(&screen, lang)) {
+                if let Some(part) = overflow(&screen, lang) {
                     let rows = draw_in(lang, &screen, 80, 25);
                     panic!("{lang:?}: the {part} doesn't fit\n{}", rows.join("\n"));
                 }
             }
         }
+    }
+
+    /// The longest each message may be: `limits.json`, which Lokalise shows translators and CI
+    /// holds their translations to.
+    fn limits() -> BTreeMap<String, usize> {
+        let json = include_str!("../limits.json");
+        let pairs = json.lines().filter_map(|line| line.trim().split_once(": "));
+        pairs
+            .map(|(key, limit)| {
+                let limit = limit.trim_end_matches(',').parse().unwrap();
+                (key.trim_matches('"').to_string(), limit)
+            })
+            .collect()
+    }
+
+    /// The plural of `message`, if it has one: where the whole placeholder is, and the text of
+    /// each form in it.
+    fn plural(message: &str) -> Option<(Range<usize>, Vec<Range<usize>>)> {
+        let after = message.find(", plural,")?;
+        let start = message[..after].rfind('{')?;
+        let (mut forms, mut depth, mut open) = (Vec::new(), 0, 0);
+        for (at, c) in message[after..].char_indices() {
+            match c {
+                '{' => {
+                    depth += 1;
+                    if depth == 1 {
+                        open = after + at + 1;
+                    }
+                }
+                '}' if depth == 0 => return Some((start..after + at + 1, forms)),
+                '}' => {
+                    depth -= 1;
+                    if depth == 0 {
+                        forms.push(open..after + at);
+                    }
+                }
+                _ => {}
+            }
+        }
+        None
+    }
+
+    /// What a limit counts: the characters of `message` as written, with only the longest
+    /// form of a plural, so a language with more forms has no less room.
+    fn length(message: &str) -> usize {
+        let count = |text: &str| text.chars().count();
+        match plural(message) {
+            None => count(message),
+            Some((whole, forms)) => {
+                let longest = forms.iter().map(|form| count(&message[form.clone()]));
+                count(message) - count(&message[whole]) + longest.max().unwrap_or(0)
+            }
+        }
+    }
+
+    /// `message` made `limit` long, with long words, which wrap the worst.
+    fn stretched(message: &str, limit: usize) -> String {
+        let filler =
+            |length: usize| -> String { " xxxxxxxxxxxx".chars().cycle().take(length).collect() };
+        let extra = limit.saturating_sub(length(message));
+        let Some((_, forms)) = plural(message) else {
+            return format!("{message}{}", filler(extra));
+        };
+        let count = |form: &Range<usize>| message[form.clone()].chars().count();
+        let longest = forms.iter().map(count).max().unwrap_or(0);
+        let mut text = message.to_string();
+        for form in forms.iter().rev() {
+            text.insert_str(form.end, &filler(longest - count(form) + extra));
+        }
+        text
+    }
+
+    /// A language with every message as long as `limits` let it be.
+    fn at_limits(limits: &BTreeMap<String, usize>) -> Language {
+        let messages = Language::english().messages().iter();
+        // Not English, which leaves out "/Language"
+        Language::with_messages(
+            "de",
+            messages
+                .map(|&(key, message)| (key, stretched(message, limits[key])))
+                .collect(),
+        )
+    }
+
+    fn fits(lang: Language) -> bool {
+        let mut screens = every_screen(lang).into_iter();
+        screens.all(|screen| overflow(&screen, lang).is_none())
+    }
+
+    #[test]
+    fn counts_only_the_longest_form_of_a_plural() {
+        assert_eq!(length("Erase {disk}?"), 13);
+        let minutes = "About {minutes, plural, one {# minute} other {# minutes}} left";
+        assert_eq!(length(minutes), "About # minutes left".len());
+        assert_eq!(
+            stretched(minutes, 24),
+            "About {minutes, plural, one {# minute xxxx} other {# minutes xxx}} left"
+        );
+        assert_eq!(stretched("Erase {disk}?", 16), "Erase {disk}? xx");
+    }
+
+    #[test]
+    fn every_message_is_on_a_screen() {
+        let english = Language::english();
+        for &(key, _) in english.messages() {
+            let marked = Language::with_messages("en", vec![(key, "\u{2588}".into())]);
+            let shown = every_screen(marked).iter().any(|screen| {
+                let card = content(screen, marked);
+                let lines: Vec<String> = card.lines.iter().map(ToString::to_string).collect();
+                let time_left = card.progress.and_then(|(_, time_left)| time_left);
+                [
+                    card.title,
+                    card.keys,
+                    lines.concat(),
+                    time_left.unwrap_or_default(),
+                ]
+                .iter()
+                .any(|text| text.contains('\u{2588}'))
+            });
+            assert!(
+                shown,
+                "every_screen shows {key} nowhere, so its limit is a guess"
+            );
+        }
+    }
+
+    #[test]
+    fn every_screen_fits_with_every_message_at_its_limit() {
+        let limits = limits();
+        let english = Language::english();
+        let keys: Vec<&str> = english.messages().iter().map(|&(key, _)| key).collect();
+        assert_eq!(
+            limits.keys().map(String::as_str).collect::<Vec<_>>(),
+            keys,
+            "limits.json and en.json name other keys: measure the limits again"
+        );
+        for &(key, message) in english.messages() {
+            assert!(
+                length(message) <= limits[key],
+                "{key} is over its own limit"
+            );
+        }
+        let lang = at_limits(&limits);
+        for screen in every_screen(lang) {
+            if let Some(part) = overflow(&screen, lang) {
+                let rows = draw_in(lang, &screen, 80, 25);
+                panic!("the {part} doesn't fit at the limits\n{}", rows.join("\n"));
+            }
+        }
+    }
+
+    /// Writes `limits.json`: for every message the longest it can get with every screen still
+    /// fitting an 80 x 25 console, all messages at their limits at once. Messages that share a
+    /// screen share its room in proportion to their English, up to three times its length and
+    /// 20 characters. Run it when en.json or a screen changes:
+    /// `cargo test -p hai-live measure_limits -- --ignored`
+    #[test]
+    #[ignore = "rewrites limits.json"]
+    fn measure_limits() {
+        let english = Language::english();
+        let mut limits: BTreeMap<String, usize> = english
+            .messages()
+            .iter()
+            .map(|&(key, message)| (key.to_string(), length(message)))
+            .collect();
+        assert!(fits(at_limits(&limits)), "the English doesn't fit");
+        let source = limits.clone();
+        let mut growing: Vec<String> = limits.keys().cloned().collect();
+        for percent in (105..=300).step_by(5) {
+            growing.retain(|key| {
+                let target = source[key] * percent / 100 + (percent - 100) / 10;
+                let mut fitting = limits[key];
+                limits.insert(key.clone(), target);
+                if fits(at_limits(&limits)) {
+                    return true;
+                }
+                // The longest that fits is between the last step and this one
+                let mut too_long = target;
+                while too_long - fitting > 1 {
+                    let middle = (fitting + too_long) / 2;
+                    limits.insert(key.clone(), middle);
+                    if fits(at_limits(&limits)) {
+                        fitting = middle;
+                    } else {
+                        too_long = middle;
+                    }
+                }
+                limits.insert(key.clone(), fitting);
+                false
+            });
+        }
+        let lines: Vec<String> = limits
+            .iter()
+            .map(|(key, limit)| format!("  \"{key}\": {limit}"))
+            .collect();
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/limits.json");
+        std::fs::write(path, format!("{{\n{}\n}}\n", lines.join(",\n"))).unwrap();
     }
 
     #[test]
@@ -883,7 +1148,7 @@ mod tests {
                 title: title.into(),
                 body: vec![body],
             };
-            overflow(&content(&screen, Language::english()))
+            overflow(&screen, Language::english())
         };
         let sentence = "Nothing was written. ";
         assert_eq!(overflow_of("Failed", sentence.repeat(30)), None);
