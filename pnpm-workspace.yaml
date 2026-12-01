@@ -6,6 +6,10 @@ minimumReleaseAge: 4320 # 3 days, in minutes
 minimumReleaseAgeExclude:
   # Our own packages, published from our own CI. Keep in sync with renovate.json
   - "@home-assistant/*"
+  # Fixes two Windows command injections (GHSA-ghv9-86vm-4v8m and
+  # GHSA-w3gc-668g-rf8f) that fail the audit. Remove after 2026-12-02
+  # 03:57 UTC, when it is old enough on its own
+  - cross-spawn@7.1.2
 trustPolicy: no-downgrade
 trustPolicyExclude:
   # Published by Google's chrome-devtools-npm without provenance, after
