@@ -169,10 +169,8 @@ A release run differs from a push to `main` in these ways:
   macOS app as a `.app.tar.gz`, the NSIS installer, the `.deb`, the `.rpm`
   and the AppImage) and signs it with the update key from the `release`
   environment, so the Windows and Linux build jobs bind to that environment
-  too. The AppImage also carries its version and update information for
-  AppImage managers like Gear Lever, with a `.zsync` file next to it. The
-  Windows update is the signed installer, so `sign-windows` builds and signs
-  it instead of the Windows build job. Other builds leave the
+  too. The Windows update is the signed installer, so `sign-windows` builds
+  and signs it instead of the Windows build job. Other builds leave the
   updates out, as `tauri.conf.json` does.
 - **Release job:** runs in every release run that isn't cancelled, and fails
   first thing, naming the jobs, unless every job it waits for passed,
@@ -234,7 +232,6 @@ names into dots on upload, so the release job does that first, and
 | `Home.Assistant.Installer_<version>_amd64.AppImage` | Linux |
 | `Home.Assistant.Installer.app.tar.gz` | macOS update: the signed, notarized app |
 | `*.sig` | The update signature of the `.app.tar.gz`, `.exe`, `.deb`, `.rpm` and `.AppImage` |
-| `Home.Assistant.Installer_<version>_amd64.AppImage.zsync` | Linux: the AppImage's checksums, for AppImage managers like Gear Lever |
 | `latest.json` | The updates and their signatures, for the installers' update check |
 
 Linux packages are not signed; the provenance attestation covers them. The
