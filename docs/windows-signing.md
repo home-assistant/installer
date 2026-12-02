@@ -10,8 +10,8 @@ app, the installer and the uninstaller. Pull request builds stay unsigned.
 The Azure side is shared with the other Open Home Foundation desktop apps
 (ESPHome, Music Assistant) and managed by the Foundation's IT:
 
-- Artifact Signing account `openhomefoundation` in West Europe
-  (`https://weu.codesigning.azure.net/`), with the Foundation's organization
+- Artifact Signing account `openhomefoundation` in Switzerland North
+  (`https://swn.codesigning.azure.net/`), with the Foundation's organization
   identity validated.
 - Public Trust certificate profile `ohf-public`.
 - An Entra app with the **Artifact Signing Certificate Profile Signer** role,

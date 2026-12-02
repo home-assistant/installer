@@ -1110,7 +1110,7 @@ jobs:
       SIGN_WINDOWS: true
       # These name the account, not a credential: only this job's OIDC token
       # may sign with it.
-      WINDOWS_SIGNING_ENDPOINT: https://weu.codesigning.azure.net/
+      WINDOWS_SIGNING_ENDPOINT: https://swn.codesigning.azure.net/
       WINDOWS_SIGNING_ACCOUNT: openhomefoundation
       WINDOWS_SIGNING_PROFILE: ohf-public
       WINDOWS_SIGNING_PUBLISHER: Open Home Foundation
