@@ -158,19 +158,18 @@ pub fn relaunch_as_admin(
 /// `write_image` writes to whatever target it is given, so this lookup is the
 /// safety gate: the device must be one that enumeration reported, and it must
 /// be removable, and it must still match the drive the user selected, since
-/// the path can be reassigned while the image downloads.
+/// the path can be reassigned while the image downloads. A drive that got
+/// another path is found there by its serial, and is written at that path.
 fn find_flash_target<'a>(
     devices: &'a [BlockDevice],
     device_id: &str,
     expected: &ExpectedDevice,
     board: &str,
 ) -> Result<&'a BlockDevice, CommandError> {
-    let device = devices
-        .iter()
-        .find(|d| d.id == device_id)
-        .ok_or_else(|| CommandError::from(hai_core::Error::DeviceNotFound(device_id.into())))?;
-
-    if !expected.matches(device) {
+    let Some(device) = expected.find(devices, device_id) else {
+        if !devices.iter().any(|d| d.id == device_id) {
+            return Err(hai_core::Error::DeviceNotFound(device_id.into()).into());
+        }
         return Err(CommandError::new(
             "device_not_found",
             format!(
@@ -180,7 +179,7 @@ fn find_flash_target<'a>(
             ),
             false,
         ));
-    }
+    };
 
     if !device.removable {
         return Err(CommandError::drive_in_system_use());
@@ -349,7 +348,8 @@ where
     let ejected = backend
         .write_image(
             &image,
-            &request.device_id,
+            // Where the drive is now, if it got another path since it was selected
+            &device.id,
             &request.expected_device,
             request.verify,
             callback,
@@ -1688,6 +1688,40 @@ mod tests {
     }
 
     #[test]
+    fn test_find_flash_target_follows_a_drive_to_its_new_path() {
+        let with_serial = |id: &str| BlockDevice {
+            serial: Some("STICK-A".into()),
+            ..flash_target(id, true)
+        };
+        let selected = ExpectedDevice {
+            serial: Some("STICK-A".into()),
+            ..expected()
+        };
+        let devices = [with_serial(r"\\.\PhysicalDrive2")];
+        let device =
+            find_flash_target(&devices, r"\\.\PhysicalDrive1", &selected, "rpi5-64").unwrap();
+        assert_eq!(device.id, r"\\.\PhysicalDrive2");
+
+        // The new path gets every other check too
+        let fixed = [BlockDevice {
+            removable: false,
+            ..with_serial(r"\\.\PhysicalDrive2")
+        }];
+        let err =
+            find_flash_target(&fixed, r"\\.\PhysicalDrive1", &selected, "rpi5-64").unwrap_err();
+        assert_eq!(err.code, "drive_in_system_use");
+        let err = find_flash_target(&devices, r"\\.\PhysicalDrive1", &selected, "unknown-board")
+            .unwrap_err();
+        assert_eq!(err.code, "invalid_config");
+
+        // Without a serial, a drive elsewhere is never taken for the selected one
+        let devices = [flash_target(r"\\.\PhysicalDrive2", true)];
+        let err =
+            find_flash_target(&devices, r"\\.\PhysicalDrive1", &expected(), "rpi5-64").unwrap_err();
+        assert_eq!(err.code, "device_not_found");
+    }
+
+    #[test]
     fn test_find_flash_target_rejects_unknown_device() {
         let devices = [flash_target("/dev/sdb", true)];
         let err = find_flash_target(&devices, "/dev/sdz", &expected(), "rpi5-64").unwrap_err();
@@ -2671,6 +2705,122 @@ mod mock_tests {
                 .write_image(image, device_id, expected, verify, callback)
                 .await
         }
+    }
+
+    /// The mock, except that the 128 GB drive came back as `renumbered` after
+    /// the user selected it, as a USB reset does on Windows. Records where
+    /// the image was written instead of writing it.
+    #[derive(Default)]
+    struct RenumberedDriveBackend {
+        renumbered: Vec<BlockDevice>,
+        written_to: std::sync::Mutex<Option<String>>,
+    }
+
+    impl RenumberedDriveBackend {
+        async fn new(renumber: impl Fn(&mut BlockDevice)) -> Self {
+            let mut devices = BackendMock.list_devices().await.unwrap();
+            for device in &mut devices {
+                if device.id == "mock-usb-drive-128gb" {
+                    renumber(device);
+                }
+            }
+            Self {
+                renumbered: devices,
+                ..Default::default()
+            }
+        }
+    }
+
+    impl ReleaseSource for RenumberedDriveBackend {
+        async fn check_connection(&self) -> hai_core::Result<()> {
+            BackendMock.check_connection().await
+        }
+        async fn get_device_manifest(&self) -> hai_core::Result<DeviceManifest> {
+            BackendMock.get_device_manifest().await
+        }
+        async fn get_latest_haos_release_for_board(
+            &self,
+            board: &str,
+        ) -> hai_core::Result<HaosRelease> {
+            BackendMock.get_latest_haos_release_for_board(board).await
+        }
+        async fn download_image<P: ProgressCallback>(
+            &self,
+            image: &hai_core::HaosImage,
+            dest: &std::path::Path,
+            callback: &P,
+        ) -> hai_core::Result<()> {
+            BackendMock.download_image(image, dest, callback).await
+        }
+        async fn extract_xz<P: ProgressCallback>(
+            &self,
+            archive: &std::path::Path,
+            dest: &std::path::Path,
+            callback: &P,
+        ) -> hai_core::Result<()> {
+            BackendMock.extract_xz(archive, dest, callback).await
+        }
+        fn cache_dir(&self) -> hai_core::Result<std::path::PathBuf> {
+            BackendMock.cache_dir()
+        }
+    }
+
+    impl DeviceBackend for RenumberedDriveBackend {
+        async fn list_devices(&self) -> hai_core::Result<Vec<BlockDevice>> {
+            Ok(self.renumbered.clone())
+        }
+        async fn write_image<P: ProgressCallback>(
+            &self,
+            _: &hai_core::disk::Image,
+            device_id: &str,
+            _: &hai_core::ExpectedDevice,
+            _: bool,
+            _: &P,
+        ) -> hai_core::Result<bool> {
+            *self.written_to.lock().unwrap() = Some(device_id.to_owned());
+            Ok(true)
+        }
+    }
+
+    #[tokio::test]
+    #[serial] // all share the mock cache directory
+    async fn run_flash_writes_a_renumbered_drive_at_its_new_path() {
+        clear_mock_cache();
+        let backend = RenumberedDriveBackend::new(|device| {
+            device.id = "mock-usb-drive-128gb-renumbered".into();
+        })
+        .await;
+        run_flash(
+            &backend,
+            &request("mock-usb-drive-128gb", "rpi5-64").await,
+            &NoOpProgress,
+        )
+        .await
+        .unwrap();
+        assert_eq!(
+            backend.written_to.lock().unwrap().as_deref(),
+            Some("mock-usb-drive-128gb-renumbered")
+        );
+    }
+
+    #[tokio::test]
+    #[serial] // all share the mock cache directory
+    async fn run_flash_never_writes_a_drive_elsewhere_that_is_another_drive() {
+        clear_mock_cache();
+        let backend = RenumberedDriveBackend::new(|device| {
+            device.id = "mock-usb-drive-128gb-renumbered".into();
+            device.serial = Some("ANOTHER-STICK".into());
+        })
+        .await;
+        let error = run_flash(
+            &backend,
+            &request("mock-usb-drive-128gb", "rpi5-64").await,
+            &NoOpProgress,
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(error.code, "device_not_found");
+        assert_eq!(*backend.written_to.lock().unwrap(), None);
     }
 
     /// Cancels as soon as extraction starts, and records every stage seen.
