@@ -13,6 +13,7 @@
   "prHourlyLimit": 2,
   "prConcurrentLimit": 5,
   "minimumReleaseAge": "3 days",
+  "internalChecksFilter": "strict",
   "postUpdateOptions": ["pnpmDedupe"],
   "constraints": {
     "ghActionsLock": "v0.5.1"
