@@ -16,9 +16,17 @@ The Azure side is shared with the other Open Home Foundation desktop apps
 - Public Trust certificate profile `ohf-public`.
 - An Entra app with the **Artifact Signing Certificate Profile Signer** role,
   and a GitHub federated credential for exactly
-  `repo:home-assistant/installer:environment:release` (issuer
-  `https://token.actions.githubusercontent.com`, audience
+  `repo:home-assistant@13844975/installer@1225506497:environment:release`
+  (issuer `https://token.actions.githubusercontent.com`, audience
   `api://AzureADTokenExchange`). There is no client secret.
+
+The repository's OIDC settings use the default subject template with
+**immutable subject claims** turned on, so the subject carries the
+organization and repository IDs (`13844975` and `1225506497`) next to their
+names. A different repository that took over the name after a rename,
+transfer or deletion gets other IDs and can't match the credential. If either
+setting changes, or the repository is renamed or transferred, the subject
+changes and the credential must be updated to match.
 
 The repository's `release` environment, which only `main` may deploy to, has
 these secrets:

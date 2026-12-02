@@ -74,10 +74,18 @@ if ([string]::IsNullOrWhiteSpace($env:WINDOWS_SIGNING_PUBLISHER)) {
     throw 'WINDOWS_SIGNING_PUBLISHER must name the expected publisher'
 }
 $File = (Resolve-Path -LiteralPath $File).Path
+
+# Tauri drops the stdout of its sign command and only reports stderr, and
+# SignTool and the Artifact Signing dlib print the reason for a failure (such
+# as a 403 from the signing service) on stdout, so send it to stderr.
+function Invoke-SignTool {
+    & $signTool @args | ForEach-Object { [Console]::Error.WriteLine($_) }
+}
+
 if ($Mode -eq 'Sign') {
     $dlib = Join-Path $signingDirectory 'client/bin/x64/Azure.CodeSigning.Dlib.dll'
-    & $signTool sign /fd SHA256 /tr http://timestamp.acs.microsoft.com /td SHA256 `
-        /dlib $dlib /dmdf $metadata /d 'Home Assistant Installer' $File
+    Invoke-SignTool sign /fd SHA256 /tr http://timestamp.acs.microsoft.com /td SHA256 `
+        /dlib $dlib /dmdf $metadata /d 'Home Assistant Installer' /v $File
     if ($LASTEXITCODE -ne 0) { throw "SignTool signing failed: $LASTEXITCODE" }
 }
 
@@ -86,7 +94,7 @@ if ($Mode -eq 'Sign') {
 # Artifact Signing rotates its short-lived certificates, so the rest of the
 # subject can change; the common name is the validated organization's name,
 # which Windows shows as the publisher.
-& $signTool verify /pa /all /tw $File
+Invoke-SignTool verify /pa /all /tw $File
 if ($LASTEXITCODE -ne 0) { throw "SignTool verification failed: $LASTEXITCODE" }
 $signature = Get-AuthenticodeSignature -LiteralPath $File
 # Parsed as an X.500 name, so a CN inside another attribute's quoted value
