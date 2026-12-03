@@ -260,8 +260,9 @@ impl ExpectedDevice {
     /// still matches. Otherwise the system may have given the drive another
     /// path, as Windows does with its disk number when a USB drive resets
     /// during a long download; then it is the only other drive with the
-    /// selected serial. Without a serial, or with several drives that match,
-    /// a moved drive can't be told apart, so there is none.
+    /// selected serial. Without a serial, or with several drives that report it
+    /// (whatever their size, model or vendor), a moved drive can't be told
+    /// apart, so there is none.
     pub fn find<'a>(&self, devices: &'a [BlockDevice], device_id: &str) -> Option<&'a BlockDevice> {
         if let Some(device) = devices
             .iter()
@@ -269,12 +270,10 @@ impl ExpectedDevice {
         {
             return Some(device);
         }
-        self.serial.as_ref()?;
-        let mut moved = devices
-            .iter()
-            .filter(|d| d.id != device_id && self.matches(d));
-        match (moved.next(), moved.next()) {
-            (Some(device), None) => Some(device),
+        let serial = self.serial.as_ref()?;
+        let mut same_serial = devices.iter().filter(|d| d.serial.as_ref() == Some(serial));
+        match (same_serial.next(), same_serial.next()) {
+            (Some(device), None) if device.id != device_id && self.matches(device) => Some(device),
             _ => None,
         }
     }
@@ -764,6 +763,25 @@ mod tests {
             ),
             None
         );
+        // A drive that reports the selected serial with another size, model or
+        // vendor makes the serial ambiguous, wherever it is attached
+        let lookalike = BlockDevice {
+            size: 1,
+            ..other("/dev/sdd", Some("SER-1"))
+        };
+        for devices in [
+            vec![other("/dev/sdc", Some("SER-1")), lookalike.clone()],
+            vec![lookalike.clone(), other("/dev/sdc", Some("SER-1"))],
+            vec![
+                BlockDevice {
+                    size: 1,
+                    ..other("/dev/sdb", Some("SER-1"))
+                },
+                other("/dev/sdc", Some("SER-1")),
+            ],
+        ] {
+            assert_eq!(found(&expected, &devices, "/dev/sdb"), None);
+        }
         // Another serial, size, model or vendor is another drive
         for changed in [
             other("/dev/sdc", Some("SER-2")),
