@@ -162,11 +162,12 @@ pub fn relaunch_as_admin(
 /// another path is found there by its serial, and is written at that path.
 fn find_flash_target<'a>(
     devices: &'a [BlockDevice],
+    hidden_serials: &[String],
     device_id: &str,
     expected: &ExpectedDevice,
     board: &str,
 ) -> Result<&'a BlockDevice, CommandError> {
-    let Some(device) = expected.find(devices, device_id) else {
+    let Some(device) = expected.find(devices, device_id, hidden_serials) else {
         if !devices.iter().any(|d| d.id == device_id) {
             return Err(hai_core::Error::DeviceNotFound(device_id.into()).into());
         }
@@ -331,9 +332,11 @@ where
         .len();
 
     let device_list = backend.list_devices().await.map_err(CommandError::from)?;
+    let hidden_serials = backend.hidden_serials().await.map_err(CommandError::from)?;
 
     let device = find_flash_target(
         &device_list,
+        &hidden_serials,
         &request.device_id,
         &request.expected_device,
         &request.board,
@@ -1657,7 +1660,7 @@ mod tests {
     #[test]
     fn test_find_flash_target_accepts_removable_device() {
         let devices = [flash_target("/dev/sdb", true)];
-        let device = find_flash_target(&devices, "/dev/sdb", &expected(), "rpi5-64").unwrap();
+        let device = find_flash_target(&devices, &[], "/dev/sdb", &expected(), "rpi5-64").unwrap();
         assert_eq!(device.id, "/dev/sdb");
     }
 
@@ -1665,9 +1668,11 @@ mod tests {
     fn test_find_flash_target_accepts_newly_discovered_serial() {
         let mut device = flash_target("/dev/sdb", true);
         device.serial = Some("STICK-A".into());
-        assert!(find_flash_target(&[device.clone()], "/dev/sdb", &expected(), "rpi5-64").is_ok());
+        assert!(
+            find_flash_target(&[device.clone()], &[], "/dev/sdb", &expected(), "rpi5-64").is_ok()
+        );
         device.model = Some("Different model".into());
-        assert!(find_flash_target(&[device], "/dev/sdb", &expected(), "rpi5-64").is_err());
+        assert!(find_flash_target(&[device], &[], "/dev/sdb", &expected(), "rpi5-64").is_err());
     }
 
     #[test]
@@ -1680,11 +1685,12 @@ mod tests {
         for serial in [None, Some("STICK-B".into())] {
             device.serial = serial;
             assert!(
-                find_flash_target(&[device.clone()], "/dev/sdb", &expected, "rpi5-64").is_err()
+                find_flash_target(&[device.clone()], &[], "/dev/sdb", &expected, "rpi5-64")
+                    .is_err()
             );
         }
         device.serial = expected.serial.clone();
-        assert!(find_flash_target(&[device], "/dev/sdb", &expected, "rpi5-64").is_ok());
+        assert!(find_flash_target(&[device], &[], "/dev/sdb", &expected, "rpi5-64").is_ok());
     }
 
     #[test]
@@ -1699,7 +1705,7 @@ mod tests {
         };
         let devices = [with_serial(r"\\.\PhysicalDrive2")];
         let device =
-            find_flash_target(&devices, r"\\.\PhysicalDrive1", &selected, "rpi5-64").unwrap();
+            find_flash_target(&devices, &[], r"\\.\PhysicalDrive1", &selected, "rpi5-64").unwrap();
         assert_eq!(device.id, r"\\.\PhysicalDrive2");
 
         // The new path gets every other check too
@@ -1707,39 +1713,51 @@ mod tests {
             removable: false,
             ..with_serial(r"\\.\PhysicalDrive2")
         }];
-        let err =
-            find_flash_target(&fixed, r"\\.\PhysicalDrive1", &selected, "rpi5-64").unwrap_err();
-        assert_eq!(err.code, "drive_in_system_use");
-        let err = find_flash_target(&devices, r"\\.\PhysicalDrive1", &selected, "unknown-board")
+        let err = find_flash_target(&fixed, &[], r"\\.\PhysicalDrive1", &selected, "rpi5-64")
             .unwrap_err();
+        assert_eq!(err.code, "drive_in_system_use");
+        let err = find_flash_target(
+            &devices,
+            &[],
+            r"\\.\PhysicalDrive1",
+            &selected,
+            "unknown-board",
+        )
+        .unwrap_err();
         assert_eq!(err.code, "invalid_config");
 
         // Without a serial, a drive elsewhere is never taken for the selected one
         let devices = [flash_target(r"\\.\PhysicalDrive2", true)];
-        let err =
-            find_flash_target(&devices, r"\\.\PhysicalDrive1", &expected(), "rpi5-64").unwrap_err();
+        let err = find_flash_target(&devices, &[], r"\\.\PhysicalDrive1", &expected(), "rpi5-64")
+            .unwrap_err();
         assert_eq!(err.code, "device_not_found");
     }
 
     #[test]
     fn test_find_flash_target_rejects_unknown_device() {
         let devices = [flash_target("/dev/sdb", true)];
-        let err = find_flash_target(&devices, "/dev/sdz", &expected(), "rpi5-64").unwrap_err();
+        let err = find_flash_target(&devices, &[], "/dev/sdz", &expected(), "rpi5-64").unwrap_err();
         assert_eq!(err.code, "device_not_found");
     }
 
     #[test]
     fn test_find_flash_target_rejects_non_removable_device() {
         let devices = [flash_target("\\\\.\\PhysicalDrive1", false)];
-        let err = find_flash_target(&devices, "\\\\.\\PhysicalDrive1", &expected(), "rpi5-64")
-            .unwrap_err();
+        let err = find_flash_target(
+            &devices,
+            &[],
+            "\\\\.\\PhysicalDrive1",
+            &expected(),
+            "rpi5-64",
+        )
+        .unwrap_err();
         assert_eq!(err.code, "drive_in_system_use");
     }
 
     #[test]
     fn test_find_flash_target_rejects_empty_device_id() {
         let devices = [flash_target("/dev/sdb", true)];
-        let err = find_flash_target(&devices, "", &expected(), "rpi5-64").unwrap_err();
+        let err = find_flash_target(&devices, &[], "", &expected(), "rpi5-64").unwrap_err();
         assert_eq!(err.code, "device_not_found");
     }
 
@@ -1747,7 +1765,8 @@ mod tests {
     fn test_find_flash_target_rejects_different_device_at_same_path() {
         let mut device = flash_target("/dev/sdb", true);
         device.model = Some("Extreme".to_string());
-        let err = find_flash_target(&[device], "/dev/sdb", &expected(), "rpi5-64").unwrap_err();
+        let err =
+            find_flash_target(&[device], &[], "/dev/sdb", &expected(), "rpi5-64").unwrap_err();
         assert!(
             err.message.contains("no longer the one you selected"),
             "{err}"
@@ -1758,7 +1777,7 @@ mod tests {
     fn test_find_flash_target_rejects_unknown_expected_size() {
         let devices = [flash_target("/dev/sdb", true)];
         let unknown = ExpectedDevice::default();
-        assert!(find_flash_target(&devices, "/dev/sdb", &unknown, "rpi5-64").is_err());
+        assert!(find_flash_target(&devices, &[], "/dev/sdb", &unknown, "rpi5-64").is_err());
     }
 
     #[test]
@@ -1778,7 +1797,7 @@ mod tests {
                 ..Default::default()
             };
             let devices = [device];
-            let result = find_flash_target(&devices, "/dev/sdb", &expected, "rpi5-64");
+            let result = find_flash_target(&devices, &[], "/dev/sdb", &expected, "rpi5-64");
             if size < 15_200_000_000 {
                 let error = result.unwrap_err();
                 assert_eq!(error.code, "drive_too_small");
@@ -1803,7 +1822,8 @@ mod tests {
                     size: Some(size),
                     ..Default::default()
                 };
-                let result = find_flash_target(&[device], "/dev/sdb", &expected, board).map(|_| ());
+                let result =
+                    find_flash_target(&[device], &[], "/dev/sdb", &expected, board).map(|_| ());
                 if accepted {
                     assert!(result.is_ok(), "{board} {size}: {result:?}");
                 } else {
@@ -1819,7 +1839,7 @@ mod tests {
     fn test_find_flash_target_rejects_missing_board_requirements() {
         let devices = [flash_target("/dev/sdb", true)];
         let error =
-            find_flash_target(&devices, "/dev/sdb", &expected(), "unknown-board").unwrap_err();
+            find_flash_target(&devices, &[], "/dev/sdb", &expected(), "unknown-board").unwrap_err();
         assert!(error.message.contains("No storage requirements"), "{error}");
     }
 

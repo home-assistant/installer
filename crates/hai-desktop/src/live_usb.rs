@@ -206,7 +206,8 @@ async fn write_to_usb<P: ProgressCallback>(
     Backend.check_write_privileges()?;
     let image_size = std::fs::metadata(image)?.len();
     let devices = Backend.list_devices().await?;
-    let device = find_live_usb_target(&devices, device_id, expected, image_size)?;
+    let hidden_serials = Backend.hidden_serials().await?;
+    let device = find_live_usb_target(&devices, &hidden_serials, device_id, expected, image_size)?;
     Backend
         .write_image(
             &hai_core::disk::Image::new(image),
@@ -228,11 +229,12 @@ async fn write_to_usb<P: ProgressCallback>(
 #[cfg_attr(feature = "mock", allow(dead_code))]
 fn find_live_usb_target<'a>(
     devices: &'a [BlockDevice],
+    hidden_serials: &[String],
     device_id: &str,
     expected: &ExpectedDevice,
     image_size: u64,
 ) -> Result<&'a BlockDevice, CommandError> {
-    let Some(device) = expected.find(devices, device_id) else {
+    let Some(device) = expected.find(devices, device_id, hidden_serials) else {
         if !devices.iter().any(|d| d.id == device_id) {
             return Err(hai_core::Error::DeviceNotFound(device_id.into()).into());
         }
@@ -722,7 +724,8 @@ mod tests {
     fn live_usb_target_accepts_the_same_removable_drive_with_room() {
         let devices = [drive("usb", 2_000_000_000, true)];
         let found =
-            find_live_usb_target(&devices, "usb", &expected(&devices[0]), 1_000_000_000).unwrap();
+            find_live_usb_target(&devices, &[], "usb", &expected(&devices[0]), 1_000_000_000)
+                .unwrap();
         assert_eq!(found.id, "usb");
     }
 
@@ -732,7 +735,7 @@ mod tests {
         let stick = drive(r"\\.\PhysicalDrive7", 2_000_000_000, true);
         let devices = [fixed.clone(), stick.clone()];
         let refused = |id: &str, expected: &ExpectedDevice, image_size: u64| {
-            let error = find_live_usb_target(&devices, id, expected, image_size).unwrap_err();
+            let error = find_live_usb_target(&devices, &[], id, expected, image_size).unwrap_err();
             assert!(!error.message.contains("sdq"), "{error}");
             assert!(!error.message.contains("PhysicalDrive7"), "{error}");
             error.code
@@ -771,7 +774,7 @@ mod tests {
             ..stick.clone()
         };
         let devices = [moved.clone()];
-        let found = find_live_usb_target(&devices, &stick.id, &expected(&stick), 1).unwrap();
+        let found = find_live_usb_target(&devices, &[], &stick.id, &expected(&stick), 1).unwrap();
         assert_eq!(found.id, moved.id);
 
         // Still only ever a removable drive with room for the image
@@ -780,7 +783,7 @@ mod tests {
             ..moved.clone()
         };
         let refused = |devices: &[BlockDevice], image_size| {
-            find_live_usb_target(devices, &stick.id, &expected(&stick), image_size)
+            find_live_usb_target(devices, &[], &stick.id, &expected(&stick), image_size)
                 .unwrap_err()
                 .code
         };

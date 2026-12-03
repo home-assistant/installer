@@ -262,8 +262,14 @@ impl ExpectedDevice {
     /// during a long download; then it is the only other drive with the
     /// selected serial. Without a serial, or with several drives that report it
     /// (whatever their size, model or vendor), a moved drive can't be told
-    /// apart, so there is none.
-    pub fn find<'a>(&self, devices: &'a [BlockDevice], device_id: &str) -> Option<&'a BlockDevice> {
+    /// apart, so there is none. `hidden_serials` are those of attached drives
+    /// that `devices` leaves out, such as read-only ones: they count too.
+    pub fn find<'a>(
+        &self,
+        devices: &'a [BlockDevice],
+        device_id: &str,
+        hidden_serials: &[String],
+    ) -> Option<&'a BlockDevice> {
         if let Some(device) = devices
             .iter()
             .find(|d| d.id == device_id && self.matches(d))
@@ -271,6 +277,9 @@ impl ExpectedDevice {
             return Some(device);
         }
         let serial = self.serial.as_ref()?;
+        if hidden_serials.contains(serial) {
+            return None;
+        }
         let mut same_serial = devices.iter().filter(|d| d.serial.as_ref() == Some(serial));
         match (same_serial.next(), same_serial.next()) {
             (Some(device), None) if device.id != device_id && self.matches(device) => Some(device),
@@ -695,7 +704,9 @@ mod tests {
         devices: &'a [BlockDevice],
         id: &str,
     ) -> Option<&'a str> {
-        expected.find(devices, id).map(|device| device.id.as_str())
+        expected
+            .find(devices, id, &[])
+            .map(|device| device.id.as_str())
     }
 
     #[test]
@@ -782,6 +793,25 @@ mod tests {
         ] {
             assert_eq!(found(&expected, &devices, "/dev/sdb"), None);
         }
+        // A drive the list leaves out, a read-only one for example, that
+        // reports the selected serial makes it ambiguous as well
+        assert!(expected
+            .find(
+                &[other("/dev/sdc", Some("SER-1"))],
+                "/dev/sdb",
+                &["SER-1".to_string()]
+            )
+            .is_none());
+        assert_eq!(
+            expected
+                .find(
+                    &[other("/dev/sdc", Some("SER-1"))],
+                    "/dev/sdb",
+                    &["SER-2".to_string()]
+                )
+                .map(|d| d.id.as_str()),
+            Some("/dev/sdc")
+        );
         // Another serial, size, model or vendor is another drive
         for changed in [
             other("/dev/sdc", Some("SER-2")),
