@@ -34,6 +34,7 @@ import {
   isEligibleFlashTarget,
   isSameDrive,
   readDriveSelection,
+  serialIsUnique,
   storeDriveSelection,
 } from "../../utils/drive-selection.js";
 import "@home-assistant/webawesome/dist/components/button/button.js";
@@ -128,6 +129,8 @@ export class DriveSelectionView extends LitElement {
 
   @state()
   private _drives: BlockDevice[] = [];
+  /** Every drive the last scan listed, fixed ones included. */
+  private _attached: BlockDevice[] = [];
 
   @state()
   private _loading = true;
@@ -176,17 +179,20 @@ export class DriveSelectionView extends LitElement {
       wizardState.setSelection("driveScanReady", false);
     }
 
+    let attached: BlockDevice[];
     let drives: BlockDevice[];
     let error: InstallerError | null = null;
     let scanError: unknown;
     try {
-      drives = (await listBlockDevices()).filter((drive) => drive.removable);
+      attached = await listBlockDevices();
+      drives = attached.filter((drive) => drive.removable);
     } catch (err) {
       scanError = err;
       error = installerError(
         err,
         localize("views.sbc.drive_selection_view.failed_to_load_drives")
       );
+      attached = [];
       drives = [];
     }
 
@@ -198,6 +204,7 @@ export class DriveSelectionView extends LitElement {
 
     const explained = this._noUsableDrive();
     this._drives = drives;
+    this._attached = attached;
     this._error = error;
     if (error) recordFailure("flash", scanError);
     this._loading = false;
@@ -289,13 +296,17 @@ export class DriveSelectionView extends LitElement {
       return;
     }
 
-    if (
-      findDrive(
-        this._drives,
-        selection,
-        wizardState.getState().selections.deviceConfig
-      )
-    ) {
+    const kept = findDrive(
+      this._drives,
+      selection,
+      wizardState.getState().selections.deviceConfig
+    );
+    if (kept) {
+      // A twin plugged in since it was selected makes the serial shared. It
+      // never becomes unique again, since the twin may be the one still here.
+      if (selection.serialUnique && !serialIsUnique(kept, this._attached)) {
+        wizardState.setSelection("driveSerialUnique", false);
+      }
       this._selectedDriveId = selection.id;
       this._selectionLost = false;
       return;
@@ -615,7 +626,7 @@ export class DriveSelectionView extends LitElement {
   private _onSelectDrive(drive: BlockDevice) {
     this._selectedDriveId = drive.id;
     this._selectionLost = false;
-    storeDriveSelection(drive);
+    storeDriveSelection(drive, this._attached);
   }
 }
 

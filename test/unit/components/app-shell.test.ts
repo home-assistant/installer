@@ -83,7 +83,7 @@ function selectTargets({ withBoard = true } = {}) {
   if (withBoard) {
     wizardState.setSelection("deviceConfig", MOCK_MANIFEST.devices[0].haos);
   }
-  storeDriveSelection(CONNECTED);
+  storeDriveSelection(CONNECTED, []);
 }
 
 /** Have the flash fail with `code` before it reaches the drive. */
@@ -696,7 +696,7 @@ describe("app-shell", () => {
       minimum_storage_bytes: 1_000_000_000,
       recommended_storage_bytes: 1_000_000_000,
     });
-    storeDriveSelection(CONNECTED);
+    storeDriveSelection(CONNECTED, []);
     await goToStep(el, "confirm");
     expect(shellOf(el).querySelector("confirmation-view")).to.exist;
 

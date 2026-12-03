@@ -1701,12 +1701,23 @@ mod tests {
         };
         let selected = ExpectedDevice {
             serial: Some("STICK-A".into()),
+            serial_unique: true,
             ..expected()
         };
         let devices = [with_serial(r"\\.\PhysicalDrive2")];
         let device =
             find_flash_target(&devices, &[], r"\\.\PhysicalDrive1", &selected, "rpi5-64").unwrap();
         assert_eq!(device.id, r"\\.\PhysicalDrive2");
+
+        // Not when another drive reported that serial at selection time: the
+        // one at the new path may be that twin, not the selected drive
+        let shared = ExpectedDevice {
+            serial_unique: false,
+            ..selected.clone()
+        };
+        let err = find_flash_target(&devices, &[], r"\\.\PhysicalDrive1", &shared, "rpi5-64")
+            .unwrap_err();
+        assert_eq!(err.code, "device_not_found");
 
         // The new path gets every other check too
         let fixed = [BlockDevice {
@@ -2508,6 +2519,7 @@ mod mock_tests {
                 model: device.model,
                 vendor: device.vendor,
                 serial: device.serial,
+                serial_unique: true,
             },
             wifi: None,
         }

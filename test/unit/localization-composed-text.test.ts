@@ -92,7 +92,7 @@ describe("composed text", () => {
   describe("the drive's size and model", () => {
     async function detail() {
       wizardState.startFlow("sbc");
-      storeDriveSelection(MOCK_BLOCK_DEVICES[0]);
+      storeDriveSelection(MOCK_BLOCK_DEVICES[0], MOCK_BLOCK_DEVICES);
       wizardState.setSelections({
         deviceConfig: MOCK_MANIFEST.devices[0].haos,
         driveSize: 32 * 1000 * 1000 * 1000,
@@ -126,7 +126,7 @@ describe("composed text", () => {
 
     it("shows only the size for a drive without a model", async () => {
       wizardState.startFlow("sbc");
-      storeDriveSelection(MOCK_BLOCK_DEVICES[0]);
+      storeDriveSelection(MOCK_BLOCK_DEVICES[0], MOCK_BLOCK_DEVICES);
       wizardState.setSelections({
         deviceConfig: MOCK_MANIFEST.devices[0].haos,
         driveSize: 32 * 1000 * 1000 * 1000,

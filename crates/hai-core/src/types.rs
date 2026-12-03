@@ -243,6 +243,12 @@ pub struct ExpectedDevice {
     pub model: Option<String>,
     pub vendor: Option<String>,
     pub serial: Option<String>,
+    /// No other attached drive reported `serial` when the user selected this
+    /// one. A drive is followed to another path only then: a twin attached
+    /// at the time could otherwise be taken for it once the selected drive
+    /// is gone. Omitted means it wasn't, so the drive is never followed.
+    #[serde(default)]
+    pub serial_unique: bool,
 }
 
 impl ExpectedDevice {
@@ -260,7 +266,8 @@ impl ExpectedDevice {
     /// still matches. Otherwise the system may have given the drive another
     /// path, as Windows does with its disk number when a USB drive resets
     /// during a long download; then it is the only other drive with the
-    /// selected serial. Without a serial, or with several drives that report it
+    /// selected serial. Without a serial, with one that another drive also
+    /// reported at selection time, or with several drives that report it now
     /// (whatever their size, model or vendor), a moved drive can't be told
     /// apart, so there is none. `hidden_serials` are those of attached drives
     /// that `devices` leaves out, such as read-only ones: they count too.
@@ -276,7 +283,7 @@ impl ExpectedDevice {
         {
             return Some(device);
         }
-        let serial = self.serial.as_ref()?;
+        let serial = self.serial.as_ref().filter(|_| self.serial_unique)?;
         if hidden_serials.contains(serial) {
             return None;
         }
@@ -642,6 +649,7 @@ mod tests {
             model: device.model.clone(),
             vendor: device.vendor.clone(),
             serial: None,
+            serial_unique: false,
         };
         assert!(expected.matches(&device));
         assert!(expected.matches(&BlockDevice {
@@ -690,12 +698,14 @@ mod tests {
         }
     }
 
+    /// Selected while no other attached drive reported its serial
     fn selected(device: &BlockDevice) -> ExpectedDevice {
         ExpectedDevice {
             size: Some(device.size),
             model: device.model.clone(),
             vendor: device.vendor.clone(),
             serial: device.serial.clone(),
+            serial_unique: true,
         }
     }
 
@@ -735,6 +745,42 @@ mod tests {
                 Some(r"\\.\PhysicalDrive2")
             );
         }
+    }
+
+    #[test]
+    fn never_follows_a_drive_whose_twin_was_attached_at_selection() {
+        // Two identical drives with the same serial were attached when the
+        // user picked one, so the frontend sent `serial_unique: false`
+        let drive = stick(r"\\.\PhysicalDrive1", Some("SER-1"));
+        let twin = stick(r"\\.\PhysicalDrive2", Some("SER-1"));
+        let expected = ExpectedDevice {
+            serial_unique: false,
+            ..selected(&drive)
+        };
+        // The picked drive is gone and the twin is now the only match, which
+        // looks exactly like the picked drive having moved
+        assert_eq!(
+            found(&expected, std::slice::from_ref(&twin), &drive.id),
+            None
+        );
+        assert_eq!(
+            found(&selected(&drive), std::slice::from_ref(&twin), &drive.id),
+            Some(twin.id.as_str())
+        );
+        // While the picked drive is still at its path, it is found there
+        assert_eq!(
+            found(&expected, &[twin, drive.clone()], &drive.id),
+            Some(drive.id.as_str())
+        );
+        // A request that doesn't say, from an older frontend, never follows
+        let omitted: ExpectedDevice = serde_json::from_value(serde_json::json!({
+            "size": drive.size,
+            "model": drive.model,
+            "vendor": drive.vendor,
+            "serial": drive.serial,
+        }))
+        .unwrap();
+        assert!(!omitted.serial_unique);
     }
 
     #[test]

@@ -810,6 +810,7 @@ mod tests {
             model: device.model.clone(),
             vendor: device.vendor.clone(),
             serial: device.serial.clone(),
+            serial_unique: true,
         }
     }
 
