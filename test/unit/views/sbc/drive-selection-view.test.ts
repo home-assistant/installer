@@ -550,6 +550,7 @@ describe("drive-selection-view", () => {
   // rpiboot shows the eMMC as a small drive among bigger ones
   for (const [flow, haHardware, highlighted] of [
     ["ha-hardware", "yellow-cm5", true],
+    ["ha-hardware", "yellow-cm4-rpiboot", true],
     ["ha-hardware", "yellow-cm4", false],
     ["sbc", undefined, false],
   ] as const) {

@@ -27,6 +27,7 @@ import "../sbc/success-view.js";
 const GUIDES: Record<HaHardwareId, string> = {
   green: GREEN_GUIDE_URL,
   "yellow-cm4": YELLOW_CM4_GUIDE_URL,
+  "yellow-cm4-rpiboot": YELLOW_CM4_GUIDE_URL,
   "yellow-cm5": YELLOW_CM5_GUIDE_URL,
   blue: ODROID_GUIDE_URL,
 };
@@ -74,7 +75,10 @@ export class HaHardwareSuccessView extends LitElement {
           ...ejectStep(this._wizardState.selections),
           ...this._steps(hardware),
         ]}
-        .optionalStep=${writesHaos ? "" : this._backupStep()}
+        .optionalStep=${
+          // A new compute module has nothing on it to back up
+          writesHaos || hardware === "yellow-cm4" ? "" : this._backupStep()
+        }
         .footer=${renderExternalLink(
           guide,
           localize("views.ha_hardware.success_view.full_instructions", {
@@ -114,10 +118,10 @@ export class HaHardwareSuccessView extends LitElement {
       case "yellow-cm4":
         return [
           localize("views.ha_hardware.success_view.yellow_cm4_unplug_usb"),
-          localize("views.ha_hardware.success_view.yellow_cm4_buttons"),
           localize("views.ha_hardware.success_view.yellow_cm4_insert_drive"),
           localize("views.ha_hardware.success_view.yellow_cm4_remove_drive"),
         ];
+      case "yellow-cm4-rpiboot":
       case "yellow-cm5":
         return [
           localize("views.ha_hardware.success_view.yellow_cm5_unplug"),

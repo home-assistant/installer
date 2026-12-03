@@ -1,5 +1,5 @@
 import type { HaosConfig } from "../api/types.js";
-import { findHaHardware } from "./ha-hardware.js";
+import { findHaHardware, isYellow } from "./ha-hardware.js";
 import {
   stepsFor,
   type WizardFlow,
@@ -75,8 +75,9 @@ const SELECTIONS: { [K in keyof WizardSelections]?: Validator } = {
     value.every((module: unknown) => {
       if (typeof module !== "object" || module === null) return false;
       const { id, config } = module as Record<string, unknown>;
-      return (id === "yellow-cm4" || id === "yellow-cm5") && isConfig(config);
+      return isYellow(findHaHardware(id)?.id) && isConfig(config);
     }),
+  yellowReinstall: (value) => typeof value === "boolean",
   installMethod: (value) => value === "direct" || value === "usb-boot",
   liveMedia: (value) => value === "usb" || value === "iso",
 };

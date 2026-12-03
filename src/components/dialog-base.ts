@@ -7,10 +7,12 @@ import { mdiInformation } from "../utils/icons.js";
 import { renderIcon } from "../utils/render-icon.js";
 
 /**
- * How a dialog was closed: with its main action, or any other way. Escape,
- * backdrop click, and the header close button count as the other way.
+ * How a dialog was closed: with its main action, with the other action a
+ * dialog may offer next to it, or any other way. Escape, backdrop click, and
+ * the header close button count as the other way.
  */
-export type DialogChoice = "dialog-primary" | "dialog-secondary";
+export type DialogChoice =
+  "dialog-primary" | "dialog-alternative" | "dialog-secondary";
 
 /**
  * A dialog built on wa-dialog (focus trap, Escape, backdrop dismiss, and
@@ -171,6 +173,7 @@ export abstract class DialogBase extends LitElement {
 declare global {
   interface HAIEvents {
     "dialog-primary": undefined;
+    "dialog-alternative": undefined;
     "dialog-secondary": undefined;
   }
 }
