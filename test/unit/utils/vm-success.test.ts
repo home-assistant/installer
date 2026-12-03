@@ -25,7 +25,6 @@ describe("utils/vm-success", () => {
     const opened = captureOpenedUrls();
     const { container, steps } = renderSteps("192.0.2.50");
     expect(steps).to.deep.equal([
-      "Wait a few minutes for Home Assistant to complete its initial setup",
       "Open 192.0.2.50 in your browser",
       "Create your user account and start automating!",
     ]);
@@ -39,7 +38,7 @@ describe("utils/vm-success", () => {
 
   it("opens Home Assistant at the name it announces without an address", () => {
     const { container, steps } = renderSteps(undefined);
-    expect(steps[1]).to.equal("Open homeassistant.local in your browser");
+    expect(steps[0]).to.equal("Open homeassistant.local in your browser");
     expect(container.querySelector("a")!.getAttribute("href")).to.equal(
       "http://homeassistant.local"
     );

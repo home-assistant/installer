@@ -360,7 +360,6 @@
   "common.vm.step_open": "Open {url} in your browser",
   "common.vm.tip": "Tip:",
   "views.proxmox.proxmox_success_view.manage_tip": "{tip_prefix} You can manage your Home Assistant virtual machine anytime from the Proxmox web interface. The VM is configured to start automatically when Proxmox boots.",
-  "common.vm.step_wait": "Wait a few minutes for Home Assistant to complete its initial setup",
   "components.install_success.title": "You're all set!",
   "views.device_setup_view.looking_for_device": "Looking for your device on the network",
   "views.device_setup_view.installing_description": "Installing Home Assistant (this can take up to 20 minutes)",
