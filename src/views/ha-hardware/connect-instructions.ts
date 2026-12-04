@@ -105,10 +105,12 @@ export class HaHardwareConnectInstructions extends LitElement {
             )}
           </p>`
         );
+      // rpiboot shows the eMMC of either module the same way
+      case "yellow-cm4-rpiboot":
       case "yellow-cm5":
         return this._renderBox(
           localize("views.ha_hardware.connect_instructions.yellow_cm5_title"),
-          this._renderYellowCm5()
+          this._renderYellowRpiboot()
         );
       case "blue":
         return this._renderBox(
@@ -130,8 +132,8 @@ export class HaHardwareConnectInstructions extends LitElement {
     `;
   }
 
-  private _renderYellowCm5() {
-    const [rpiboot, drivePrompt] = this._yellowCm5PlatformSteps();
+  private _renderYellowRpiboot() {
+    const [rpiboot, drivePrompt] = this._rpibootPlatformSteps();
     return html`
       <ol>
         <li>
@@ -163,7 +165,7 @@ export class HaHardwareConnectInstructions extends LitElement {
   }
 
   // How to run rpiboot, and what the OS asks when the drive shows up.
-  private _yellowCm5PlatformSteps() {
+  private _rpibootPlatformSteps() {
     const rpiboot = renderExternalLink(RPIBOOT_URL, "rpiboot");
     const command = html`<code>sudo ./rpiboot -d mass-storage-gadget64</code>`;
     const shortcut = html`<code>rpiboot-CM4-CM5 - Mass Storage Gadget</code>`;

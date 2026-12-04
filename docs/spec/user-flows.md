@@ -291,15 +291,22 @@ Picking a device goes on, as it does on the other device and architecture steps,
 but first opens a dialog saying the device is ready to use: the Green and Blue,
 and a Yellow bought with its compute module, come with Home Assistant installed
 and only need power and Ethernet. A second paragraph says that reinstalling, to
-reset or recover it, erases everything on it. Reinstall (Install for a Yellow,
-which may need a compute module of the user's own set up) goes on; Go back stays
+reset or recover it, erases everything on it. Reinstall goes on; Go back stays
 on the step.
+
+The Yellow's dialog has two ways to go on, since a kit may need a compute module
+of the user's own set up: Install for a module that has never been used, and
+Reinstall for one that had Home Assistant or anything else on it. The answer
+decides how a CM4 is prepared on the next step, and is asked again each time the
+Yellow is picked.
 
 ### Step 2: Select Module (Yellow only)
 
 The Yellow has a Raspberry Pi Compute Module 4 or 5 inside, and each is prepared
-differently: the CM4 boots a USB flash drive that installs Home Assistant, the
-CM5 is written directly over USB-C with rpiboot. So only the Yellow gets this
+differently: a new CM4 boots a USB flash drive that installs Home Assistant, the
+CM5 is written directly over USB-C with rpiboot. A CM4 only starts from the USB
+flash drive while its eMMC is empty, so after Reinstall in the dialog it is
+written with rpiboot too, with the same Connect step as the CM5. So only the Yellow gets this
 step, after the dialog, offering the modules the catalog has (the CM5 needs the
 `yellow` board). The step indicator shows it as soon as the Yellow is picked.
 
