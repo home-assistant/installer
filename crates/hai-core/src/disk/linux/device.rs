@@ -277,6 +277,26 @@ fn check_target(lsblk: &LsblkOutput, device_id: &str) -> Result<()> {
     Ok(())
 }
 
+/// Disks `list_devices` leaves out: read-only ones and those the running
+/// system uses.
+fn is_hidden(dev: &LsblkDevice) -> bool {
+    dev.ro == Some(true) || backs_running_system(dev)
+}
+
+/// Serials of the attached disks `list_devices` leaves out.
+pub async fn hidden_serials() -> Result<Vec<String>> {
+    Ok(hidden_serials_in(&read_devices()?))
+}
+
+fn hidden_serials_in(lsblk: &LsblkOutput) -> Vec<String> {
+    lsblk
+        .blockdevices
+        .iter()
+        .filter(|dev| dev.device_type.as_deref() == Some("disk") && is_hidden(dev))
+        .filter_map(|dev| normalize_serial(dev.serial.as_deref()))
+        .collect()
+}
+
 pub async fn list_devices() -> Result<Vec<BlockDevice>> {
     let lsblk = read_devices()?;
 
@@ -288,8 +308,7 @@ pub async fn list_devices() -> Result<Vec<BlockDevice>> {
             continue;
         }
 
-        // Skip read-only devices
-        if dev.ro == Some(true) || backs_running_system(&dev) {
+        if is_hidden(&dev) {
             continue;
         }
 
@@ -617,6 +636,22 @@ mod tests {
         let dev: LsblkDevice =
             serde_json::from_str(r#"{"name":"sdb","mountpoints":[],"maj:min":"8:16"}"#).unwrap();
         assert_eq!(dev.serial, None);
+    }
+
+    #[test]
+    fn lists_the_serials_of_disks_that_are_left_out() {
+        let lsblk: LsblkOutput = serde_json::from_str(
+            r#"{"blockdevices":[
+                {"name":"sda","type":"disk","ro":false,"serial":"WRITABLE","mountpoints":[],"maj:min":"8:0"},
+                {"name":"sdb","type":"disk","ro":true,"serial":" LOCKED ","mountpoints":[],"maj:min":"8:16"},
+                {"name":"sdc","type":"disk","ro":false,"serial":"SYSTEM","mountpoints":[],"maj:min":"8:32",
+                 "children":[{"name":"sdc1","type":"part","mountpoints":["/"],"maj:min":"8:33"}]},
+                {"name":"sdd","type":"disk","ro":true,"serial":null,"mountpoints":[],"maj:min":"8:48"},
+                {"name":"loop0","type":"loop","ro":true,"serial":"LOOP","mountpoints":[],"maj:min":"7:0"}
+            ]}"#,
+        )
+        .unwrap();
+        assert_eq!(hidden_serials_in(&lsblk), ["LOCKED", "SYSTEM"]);
     }
 
     fn mmc_disks(types: &[(&str, Option<&str>)]) -> (tempfile::TempDir, Vec<LsblkDevice>) {

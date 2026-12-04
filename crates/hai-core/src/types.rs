@@ -243,6 +243,12 @@ pub struct ExpectedDevice {
     pub model: Option<String>,
     pub vendor: Option<String>,
     pub serial: Option<String>,
+    /// No other attached drive reported `serial` when the user selected this
+    /// one. A drive is followed to another path only then: a twin attached
+    /// at the time could otherwise be taken for it once the selected drive
+    /// is gone. Omitted means it wasn't, so the drive is never followed.
+    #[serde(default)]
+    pub serial_unique: bool,
 }
 
 impl ExpectedDevice {
@@ -254,6 +260,38 @@ impl ExpectedDevice {
             && self.model == device.model
             && self.vendor == device.vendor
             && (self.serial.is_none() || self.serial == device.serial)
+    }
+
+    /// The selected drive among `devices`: the one at `device_id` while it
+    /// still matches. Otherwise the system may have given the drive another
+    /// path, as Windows does with its disk number when a USB drive resets
+    /// during a long download; then it is the only other drive with the
+    /// selected serial. Without a serial, with one that another drive also
+    /// reported at selection time, or with several drives that report it now
+    /// (whatever their size, model or vendor), a moved drive can't be told
+    /// apart, so there is none. `hidden_serials` are those of attached drives
+    /// that `devices` leaves out, such as read-only ones: they count too.
+    pub fn find<'a>(
+        &self,
+        devices: &'a [BlockDevice],
+        device_id: &str,
+        hidden_serials: &[String],
+    ) -> Option<&'a BlockDevice> {
+        if let Some(device) = devices
+            .iter()
+            .find(|d| d.id == device_id && self.matches(d))
+        {
+            return Some(device);
+        }
+        let serial = self.serial.as_ref().filter(|_| self.serial_unique)?;
+        if hidden_serials.contains(serial) {
+            return None;
+        }
+        let mut same_serial = devices.iter().filter(|d| d.serial.as_ref() == Some(serial));
+        match (same_serial.next(), same_serial.next()) {
+            (Some(device), None) if device.id != device_id && self.matches(device) => Some(device),
+            _ => None,
+        }
     }
 }
 
@@ -611,6 +649,7 @@ mod tests {
             model: device.model.clone(),
             vendor: device.vendor.clone(),
             serial: None,
+            serial_unique: false,
         };
         assert!(expected.matches(&device));
         assert!(expected.matches(&BlockDevice {
@@ -644,6 +683,201 @@ mod tests {
                 ..device.clone()
             }));
         }
+    }
+
+    fn stick(id: &str, serial: Option<&str>) -> BlockDevice {
+        BlockDevice {
+            id: id.into(),
+            name: "USB Drive".into(),
+            size: 1_000_204_886_016,
+            device_type: DeviceType::UsbDrive,
+            removable: true,
+            model: Some("SNV3S500G".into()),
+            vendor: Some("KINGSTON".into()),
+            serial: serial.map(Into::into),
+        }
+    }
+
+    /// Selected while no other attached drive reported its serial
+    fn selected(device: &BlockDevice) -> ExpectedDevice {
+        ExpectedDevice {
+            size: Some(device.size),
+            model: device.model.clone(),
+            vendor: device.vendor.clone(),
+            serial: device.serial.clone(),
+            serial_unique: true,
+        }
+    }
+
+    fn found<'a>(
+        expected: &ExpectedDevice,
+        devices: &'a [BlockDevice],
+        id: &str,
+    ) -> Option<&'a str> {
+        expected
+            .find(devices, id, &[])
+            .map(|device| device.id.as_str())
+    }
+
+    #[test]
+    fn finds_the_selected_drive_at_its_path() {
+        let drive = stick(r"\\.\PhysicalDrive1", Some("SER-1"));
+        let devices = [stick(r"\\.\PhysicalDrive2", Some("SER-1")), drive.clone()];
+        // The path wins over a drive elsewhere that matches too
+        assert_eq!(
+            found(&selected(&drive), &devices, &drive.id),
+            Some(r"\\.\PhysicalDrive1")
+        );
+    }
+
+    #[test]
+    fn finds_the_selected_drive_under_its_new_path() {
+        let drive = stick(r"\\.\PhysicalDrive1", Some("SER-1"));
+        let expected = selected(&drive);
+        let moved = stick(r"\\.\PhysicalDrive2", Some("SER-1"));
+        // Its old path is gone, or now holds another drive
+        for devices in [
+            vec![moved.clone()],
+            vec![stick(r"\\.\PhysicalDrive1", Some("SER-9")), moved.clone()],
+        ] {
+            assert_eq!(
+                found(&expected, &devices, &drive.id),
+                Some(r"\\.\PhysicalDrive2")
+            );
+        }
+    }
+
+    #[test]
+    fn never_follows_a_drive_whose_twin_was_attached_at_selection() {
+        // Two identical drives with the same serial were attached when the
+        // user picked one, so the frontend sent `serial_unique: false`
+        let drive = stick(r"\\.\PhysicalDrive1", Some("SER-1"));
+        let twin = stick(r"\\.\PhysicalDrive2", Some("SER-1"));
+        let expected = ExpectedDevice {
+            serial_unique: false,
+            ..selected(&drive)
+        };
+        // The picked drive is gone and the twin is now the only match, which
+        // looks exactly like the picked drive having moved
+        assert_eq!(
+            found(&expected, std::slice::from_ref(&twin), &drive.id),
+            None
+        );
+        assert_eq!(
+            found(&selected(&drive), std::slice::from_ref(&twin), &drive.id),
+            Some(twin.id.as_str())
+        );
+        // While the picked drive is still at its path, it is found there
+        assert_eq!(
+            found(&expected, &[twin, drive.clone()], &drive.id),
+            Some(drive.id.as_str())
+        );
+        // A request that doesn't say, from an older frontend, never follows
+        let omitted: ExpectedDevice = serde_json::from_value(serde_json::json!({
+            "size": drive.size,
+            "model": drive.model,
+            "vendor": drive.vendor,
+            "serial": drive.serial,
+        }))
+        .unwrap();
+        assert!(!omitted.serial_unique);
+    }
+
+    #[test]
+    fn never_finds_a_drive_elsewhere_that_cant_be_told_apart() {
+        let other = |id: &str, serial: Option<&str>| stick(id, serial);
+        // No serial was known when it was selected: any stick of that model
+        // and size could be the one
+        let no_serial = stick("/dev/sdb", None);
+        assert_eq!(
+            found(
+                &selected(&no_serial),
+                &[other("/dev/sdc", None)],
+                "/dev/sdb"
+            ),
+            None
+        );
+        assert_eq!(
+            found(
+                &selected(&no_serial),
+                &[other("/dev/sdc", Some("SER-1"))],
+                "/dev/sdb"
+            ),
+            None
+        );
+
+        let drive = stick("/dev/sdb", Some("SER-1"));
+        let expected = selected(&drive);
+        // Two drives elsewhere report the selected serial
+        assert_eq!(
+            found(
+                &expected,
+                &[
+                    other("/dev/sdc", Some("SER-1")),
+                    other("/dev/sdd", Some("SER-1"))
+                ],
+                "/dev/sdb"
+            ),
+            None
+        );
+        // A drive that reports the selected serial with another size, model or
+        // vendor makes the serial ambiguous, wherever it is attached
+        let lookalike = BlockDevice {
+            size: 1,
+            ..other("/dev/sdd", Some("SER-1"))
+        };
+        for devices in [
+            vec![other("/dev/sdc", Some("SER-1")), lookalike.clone()],
+            vec![lookalike.clone(), other("/dev/sdc", Some("SER-1"))],
+            vec![
+                BlockDevice {
+                    size: 1,
+                    ..other("/dev/sdb", Some("SER-1"))
+                },
+                other("/dev/sdc", Some("SER-1")),
+            ],
+        ] {
+            assert_eq!(found(&expected, &devices, "/dev/sdb"), None);
+        }
+        // A drive the list leaves out, a read-only one for example, that
+        // reports the selected serial makes it ambiguous as well
+        assert!(expected
+            .find(
+                &[other("/dev/sdc", Some("SER-1"))],
+                "/dev/sdb",
+                &["SER-1".to_string()]
+            )
+            .is_none());
+        assert_eq!(
+            expected
+                .find(
+                    &[other("/dev/sdc", Some("SER-1"))],
+                    "/dev/sdb",
+                    &["SER-2".to_string()]
+                )
+                .map(|d| d.id.as_str()),
+            Some("/dev/sdc")
+        );
+        // Another serial, size, model or vendor is another drive
+        for changed in [
+            other("/dev/sdc", Some("SER-2")),
+            other("/dev/sdc", None),
+            BlockDevice {
+                size: 1,
+                ..other("/dev/sdc", Some("SER-1"))
+            },
+            BlockDevice {
+                model: None,
+                ..other("/dev/sdc", Some("SER-1"))
+            },
+            BlockDevice {
+                vendor: Some("Other".into()),
+                ..other("/dev/sdc", Some("SER-1"))
+            },
+        ] {
+            assert_eq!(found(&expected, &[changed], "/dev/sdb"), None);
+        }
+        assert_eq!(found(&expected, &[], "/dev/sdb"), None);
     }
 
     #[test]

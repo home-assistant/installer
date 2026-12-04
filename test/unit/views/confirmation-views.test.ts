@@ -27,7 +27,7 @@ describe("installation confirmation views", () => {
     for (const failRelease of [false, true]) {
       it(`keeps ${flow} selections visible when release lookup ${failRelease ? "fails" : "succeeds"}`, async () => {
         wizardState.startFlow(flow);
-        storeDriveSelection(MOCK_BLOCK_DEVICES[0]);
+        storeDriveSelection(MOCK_BLOCK_DEVICES[0], []);
         wizardState.setSelection("deviceName", MOCK_MANIFEST.devices[0].name);
         wizardState.setSelection("deviceConfig", MOCK_MANIFEST.devices[0].haos);
         wizardState.setSelection("vmName", "Test Home Assistant");
@@ -78,7 +78,7 @@ describe("installation confirmation views", () => {
       [sd, "0 0 24 24"],
     ] as const) {
       wizardState.startFlow("sbc");
-      storeDriveSelection(drive);
+      storeDriveSelection(drive, []);
       wizardState.setSelection("deviceConfig", MOCK_MANIFEST.devices[0].haos);
       mockTauriIpc(() => MOCK_HAOS_RELEASE);
       const el = fixtureSync(html`<confirmation-view></confirmation-view>`);
@@ -99,7 +99,7 @@ describe("installation confirmation views", () => {
     it(`keeps the ${flow} summary's pictures from screen readers`, async () => {
       const device = MOCK_MANIFEST.devices[0];
       wizardState.startFlow(flow);
-      storeDriveSelection(MOCK_BLOCK_DEVICES[0]);
+      storeDriveSelection(MOCK_BLOCK_DEVICES[0], []);
       wizardState.setSelection("deviceName", device.name);
       wizardState.setSelection("deviceImage", device.image_url!);
       wizardState.setSelection("deviceConfig", device.haos);
@@ -136,7 +136,7 @@ describe("installation confirmation views", () => {
   ] as const) {
     it(`heads each row of the ${flow} summary under the step's heading`, async () => {
       wizardState.startFlow(flow);
-      storeDriveSelection(MOCK_BLOCK_DEVICES[0]);
+      storeDriveSelection(MOCK_BLOCK_DEVICES[0], []);
       wizardState.setSelection("deviceName", MOCK_MANIFEST.devices[0].name);
       wizardState.setSelection("deviceConfig", MOCK_MANIFEST.devices[0].haos);
       mockTauriIpc(() => MOCK_HAOS_RELEASE);
@@ -162,7 +162,7 @@ describe("installation confirmation views", () => {
       ["odroid-n2", false],
     ] as const) {
       wizardState.startFlow("sbc");
-      storeDriveSelection(MOCK_BLOCK_DEVICES[0]);
+      storeDriveSelection(MOCK_BLOCK_DEVICES[0], []);
       wizardState.setSelection("deviceConfig", {
         board,
         minimum_storage_bytes: 1_000_000_000,
@@ -184,7 +184,7 @@ describe("installation confirmation views", () => {
 
   it("reads the drive path left to right in a right-to-left language", async () => {
     wizardState.startFlow("sbc");
-    storeDriveSelection({ ...MOCK_BLOCK_DEVICES[0], id: "/dev/sdb" });
+    storeDriveSelection({ ...MOCK_BLOCK_DEVICES[0], id: "/dev/sdb" }, []);
     wizardState.setSelection("deviceConfig", MOCK_MANIFEST.devices[0].haos);
     mockTauriIpc(() => MOCK_HAOS_RELEASE);
     const el = fixtureSync(
