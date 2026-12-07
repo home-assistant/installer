@@ -176,6 +176,8 @@ describe("Home Assistant hardware views", () => {
         await el.updateComplete;
         expect(dialog.primaryLabel).to.equal("Install");
         expect(dialog.alternativeLabel).to.equal("Reinstall");
+        // Its close button goes back, so two buttons are enough
+        expect(dialog.secondaryLabel).to.equal("");
         expect(dialog.textContent).to.contain("has never been used");
         expect(dialog.textContent).to.contain("Used before?");
         fireEvent(dialog, event);
@@ -813,6 +815,7 @@ describe("Home Assistant hardware views", () => {
         [
           "Unplug every USB device",
           "blinks fast while it writes",
+          "start over and choose Reinstall",
           "When only the red LED is on",
           "remove the USB flash drive",
           "connect power again",

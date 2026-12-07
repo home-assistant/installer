@@ -21,6 +21,8 @@ export type DialogChoice =
  * Toggle `open`, and listen for `dialog-primary` / `dialog-secondary`. The
  * main action button calls `choose("dialog-primary")` and the other one
  * `choose("dialog-secondary")`, so every dialog reports the same two events.
+ * A dialog that asks which of two ways to go on applies reports the second
+ * one as `dialog-alternative`.
  */
 export abstract class DialogBase extends LitElement {
   static styles: CSSResultGroup = [

@@ -167,9 +167,16 @@ test.describe("Home Assistant hardware flow", () => {
     const shot = (step: string) =>
       flowScreenshot(page, "ha-yellow-cm4-reinstall", step);
     await page.locator('device-card[value="ha-yellow"]').click();
+    // Two ways to go on, so the close button is the way back
+    await expect(
+      reinstallDialog(page).getByRole("button", {
+        name: "Install",
+        exact: true,
+      })
+    ).toBeVisible();
     await expect(
       reinstallDialog(page).getByRole("button", { name: "Go back" })
-    ).toBeVisible();
+    ).toHaveCount(0);
     await shot("dialog");
     await reinstallDialog(page)
       .getByRole("button", { name: "Reinstall", exact: true })

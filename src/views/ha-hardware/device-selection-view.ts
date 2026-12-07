@@ -197,7 +197,11 @@ export class HaHardwareDeviceSelectionView extends LitElement {
             ? localize("views.ha_hardware.device_selection_view.reinstall")
             : ""
         }
-        secondary-label=${localize("common.go_back")}
+        secondary-label=${
+          // The Yellow's has two ways to go on already; its close button and
+          // Escape still go back
+          yellow ? "" : localize("common.go_back")
+        }
         emphasis=${yellow ? "primary" : "secondary"}
         @dialog-primary=${yellow ? this._onNewModule : this._onReinstallConfirmed}
         @dialog-alternative=${this._onUsedModule}
