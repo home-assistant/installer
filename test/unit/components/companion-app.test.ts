@@ -16,7 +16,7 @@ describe("companion-app", () => {
     expect(codes).to.have.length(1);
     const [code] = codes;
     expect(code.value).to.equal(
-      "https://www.home-assistant.io/get-mobile-app/"
+      "https://www.home-assistant.io/get-mobile-app/?redirect"
     );
     await code.updateComplete;
     // Named for what it does, not read out as an address
