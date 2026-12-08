@@ -138,11 +138,11 @@ describe("success-view next steps", () => {
     ["odroid-m1", "https://www.home-assistant.io/installation/odroid/"],
     [
       "odroid-n2",
-      "https://www.home-assistant.io/installation/odroid/#flashing-an-odroid-n2",
+      "https://www.home-assistant.io/installation/odroid/#starting-up-your-odroid",
     ],
     [
       "odroid-m1s",
-      "https://www.home-assistant.io/installation/odroid/#flashing-an-odroid-m1s",
+      "https://www.home-assistant.io/installation/odroid/#starting-up-your-odroid",
     ],
     [
       "generic-x86-64",
