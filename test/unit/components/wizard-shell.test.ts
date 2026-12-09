@@ -201,7 +201,12 @@ describe("wizard-shell", () => {
     backButton.dispatchEvent(new MouseEvent("click", { detail: 2 })); // right after: would otherwise fire wizard-exit
     expect(fired).to.deep.equal(["wizard-back"]);
 
+    // A slow double-click the system still counts as one: still held
     await new Promise((resolve) => setTimeout(resolve, STEP_CHANGE_HOLD_MS));
+    backButton.dispatchEvent(new MouseEvent("click", { detail: 2 }));
+    expect(fired).to.deep.equal(["wizard-back"]);
+
+    // The next separate click is meant for leaving the flow
     backButton.dispatchEvent(new MouseEvent("click", { detail: 1 }));
     expect(fired).to.deep.equal(["wizard-back", "wizard-exit"]);
   });

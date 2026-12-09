@@ -563,9 +563,16 @@ export class AppShell extends LitElement {
     if (step?.install && this._installError) {
       const detour = this._installDetour(step.install);
       if (detour) {
-        // Log in again and carry on, or change the choice that failed
+        // Log in again and carry on, or change the choice that failed. Next
+        // turns into the Next of that step in the same place, which must not
+        // take the rest of this double-click: it would go on with the choice
+        // the user came back to change.
+        const label = this._getNextLabel(step);
         this._resetErrorState();
         this._goToStep(detour.step);
+        if (this._getNextLabel(this._step) !== label) {
+          this._holdNextRepeatClicks();
+        }
       } else if (this._installRetryable) {
         this._installError = false;
         this._stepView?.retry?.();

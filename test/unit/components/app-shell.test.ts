@@ -648,7 +648,14 @@ describe("app-shell", () => {
     await settle();
     expect(calls).to.deep.equal([]);
 
+    // A system that allows slow double-clicks still counts this one as the
+    // same double-click: still held, however long after
     await new Promise((resolve) => setTimeout(resolve, STEP_CHANGE_HOLD_MS));
+    nextButton().dispatchEvent(new MouseEvent("click", { detail: 2 }));
+    await settle();
+    expect(calls).to.deep.equal([]);
+
+    // The next separate click is meant for Close
     nextButton().dispatchEvent(new MouseEvent("click", { detail: 1 }));
     await settle();
     expect(calls).to.deep.equal([
@@ -1343,6 +1350,30 @@ describe("app-shell", () => {
       fireEvent(shellOf(el), "wizard-next");
       await el.updateComplete;
       expect(wizardState.currentStep?.id).to.equal("drive");
+    });
+
+    // "Choose another drive" turns into the drive step's Next in the same
+    // place; the rest of that double-click would go on with the old drive
+    it("holds the rest of a double-click on Choose another drive", async () => {
+      await fail({ retryable: false, changeChoice: true });
+      const nextButton = () =>
+        shellOf(el).shadowRoot!.querySelector<HTMLElement>(
+          ".footer-right wa-button"
+        )!;
+      let presses = 0;
+      shellOf(el).addEventListener("wizard-next", (event) => {
+        if (event.target === shellOf(el)) presses++;
+      });
+
+      nextButton().dispatchEvent(new MouseEvent("click", { detail: 1 }));
+      await el.updateComplete;
+      expect(wizardState.currentStep?.id).to.equal("drive");
+      nextButton().dispatchEvent(new MouseEvent("click", { detail: 2 }));
+      expect(presses).to.equal(1);
+
+      // The next separate click is meant for the drive step's Next
+      nextButton().dispatchEvent(new MouseEvent("click", { detail: 1 }));
+      expect(presses).to.equal(2);
     });
 
     it("tries the same drive again first when that can work", async () => {

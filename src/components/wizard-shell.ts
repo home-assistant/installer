@@ -30,24 +30,21 @@ function findHeading(root: ParentNode): HTMLElement | null {
 }
 
 /**
- * How long Back and Next take no clicks right after a step change. Whichever
- * button is under the pointer can turn into a different one in the same
- * place: Close where Skip was, Next on a step the user never saw, or Back
- * leaving the flow instead of going up one step. A click so soon after is
- * far more likely a leftover second click of a double-click aimed at the
- * button that used to be there than a deliberate click on the new one.
+ * How long Next takes no pointer clicks after a step went on by itself.
+ * Whichever button is under the pointer can turn into a different one in
+ * the same place: Close where Skip was, or Next on a step the user never
+ * saw. A click so soon after is far more likely one aimed at the button
+ * that used to be there than a deliberate click on the new one.
  *
- * `event.detail` (the browser's own double-click count) can't tell those
- * apart on its own: it only says the clicks landed close together, not that
- * the step changed between them, so clicking a single button several times
- * fast - normal when going back several steps at once - was swallowed past
- * the first click even with nothing under it ever changing.
- *
- * So it takes both. After a click of the user's own changed what the button
- * does (Skip turning into Close, Back into leaving the flow), only the rest
- * of that same double-click (`event.detail > 1`) is held: a separate single
- * click is a deliberate one on the new button. When a step goes on by itself
- * there was no click to continue, so any pointer click is held then.
+ * When a click of the user's own changes what Back or Next does (Skip
+ * turning into Close, Back into leaving the flow), there is a click to tell
+ * the rest of apart: the browser counts the clicks of one double-click in
+ * `event.detail`. Those (`detail > 1`) are held until the next separate
+ * click (`detail` 1), however slow a double-click the system allows, so no
+ * time limit applies there. `event.detail` alone, without the change, can't
+ * be the rule: clicking one button several times fast - normal when going
+ * back several steps at once - would be swallowed past the first click even
+ * with nothing under it ever changing.
  *
  * A keyboard activation (Space or Enter on the focused button,
  * `event.detail === 0`) has no screen position to mis-land on: it always
@@ -169,16 +166,16 @@ export class WizardShell extends LitElement {
   private _holdUntil = 0;
 
   /**
-   * Until when Next takes no further clicks of a double-click, after a click
-   * of the user's own changed what it does
+   * Whether Next takes no further clicks of a double-click, after a click of
+   * the user's own changed what it does. Until the next separate click.
    */
-  private _repeatHeldUntil = 0;
+  private _repeatHeld = false;
 
   /**
-   * Until when Back takes no further clicks of a double-click, right after
-   * it reached the first step
+   * Whether Back takes no further clicks of a double-click, after it reached
+   * the first step. Until the next separate click.
    */
-  private _exitHeldUntil = 0;
+  private _exitHeld = false;
 
   @query(".content")
   private _content?: HTMLElement;
@@ -354,7 +351,10 @@ export class WizardShell extends LitElement {
     // at leaving the flow. This is Back's own transition, so it only holds
     // Back: it says nothing about what Next means.
     if (this.isFirstStep) {
-      if (event.detail > 1 && performance.now() < this._exitHeldUntil) return;
+      // Held until the next separate click, however slow a double-click
+      // the system allows
+      if (event.detail > 1 && this._exitHeld) return;
+      this._exitHeld = false;
       fireEvent(this, "wizard-exit");
       return;
     }
@@ -363,10 +363,8 @@ export class WizardShell extends LitElement {
     // leaves: whatever Next would have become there does not apply to the
     // step Back returns to.
     this._holdUntil = 0;
-    this._repeatHeldUntil = 0;
-    if (this.isFirstStep) {
-      this._exitHeldUntil = performance.now() + STEP_CHANGE_HOLD_MS;
-    }
+    this._repeatHeld = false;
+    this._exitHeld = this.isFirstStep;
     fireEvent(this, "wizard-back");
   }
 
@@ -375,17 +373,19 @@ export class WizardShell extends LitElement {
   }
 
   private _holdRepeatClicks() {
-    this._repeatHeldUntil = performance.now() + STEP_CHANGE_HOLD_MS;
+    this._repeatHeld = true;
   }
 
   private _onNext(event: MouseEvent) {
-    const now = performance.now();
     // The step went on by itself: no click of the user's started this, so
     // any pointer click right after was aimed at what Next used to be
-    if (event.detail > 0 && now < this._holdUntil) return;
-    // A click of the user's own changed what Next does: only the rest of
-    // that same double-click is held, a separate click is meant for this
-    if (event.detail > 1 && now < this._repeatHeldUntil) return;
+    if (event.detail > 0 && performance.now() < this._holdUntil) return;
+    // A click of the user's own changed what Next does: the rest of that
+    // same double-click is held, however slow a double-click the system
+    // allows. The next separate click is meant for what Next is now.
+    if (event.detail > 1 && this._repeatHeld) return;
+    this._repeatHeld = false;
+    this._exitHeld = false;
 
     fireEvent(this, "wizard-next");
   }
