@@ -340,6 +340,10 @@ export class WizardShell extends LitElement {
       return;
     }
     wizardState.previousStep();
+    // Back is never held by a forward hold Next armed for the step this
+    // leaves: whatever Next would have become there does not apply to the
+    // step Back returns to.
+    this._holdUntil = 0;
     if (this.isFirstStep) {
       this._exitHeldUntil = performance.now() + STEP_CHANGE_HOLD_MS;
     }

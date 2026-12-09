@@ -172,8 +172,10 @@ describe("wizard-shell", () => {
       el.addEventListener(type, () => fired.push(type));
     }
 
-    backButton.click();
-    backButton.click();
+    // Real detail (1, then 2 for the browser's own double-click count), so
+    // this still catches a reintroduced event.detail-based double-click guard
+    backButton.dispatchEvent(new MouseEvent("click", { detail: 1 }));
+    backButton.dispatchEvent(new MouseEvent("click", { detail: 2 }));
 
     expect(fired).to.deep.equal(["wizard-back", "wizard-back"]);
     expect(wizardState.getState().currentStepIndex).to.equal(0);
@@ -237,8 +239,8 @@ describe("wizard-shell", () => {
     const fired: string[] = [];
     el.addEventListener("wizard-next", () => fired.push("wizard-next"));
 
-    nextButton.click();
-    nextButton.click();
+    nextButton.dispatchEvent(new MouseEvent("click", { detail: 1 }));
+    nextButton.dispatchEvent(new MouseEvent("click", { detail: 2 }));
 
     expect(fired).to.deep.equal(["wizard-next", "wizard-next"]);
   });

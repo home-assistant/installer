@@ -655,6 +655,59 @@ describe("app-shell", () => {
     ]);
   });
 
+  // Next keeps meaning the same thing across an ordinary step-to-step
+  // transition (drive -> Wi-Fi, both plain "Next"), so fast clicks meant to
+  // go through both steps must all register, same as Back
+  it("takes every fast click on ordinary Next-to-Next steps", async () => {
+    await enterSbcFlow(el);
+    selectTargets();
+    await goToStep(el, "drive");
+    await waitUntil(
+      () => wizardState.getState().selections.driveScanReady === true
+    );
+    expect(shellOf(el).nextLabel).to.equal("Next");
+    const nextButton = () =>
+      shellOf(el).shadowRoot!.querySelector<HTMLElement>(
+        ".footer-right wa-button"
+      )!;
+
+    nextButton().click(); // drive -> Wi-Fi
+    await el.updateComplete;
+    expect(wizardState.currentStep?.id).to.equal("wifi");
+    expect(shellOf(el).nextLabel).to.equal("Next");
+
+    nextButton().click(); // right after: must still go on from Wi-Fi
+    await el.updateComplete;
+    expect(wizardState.currentStep?.id).to.equal("confirm");
+  });
+
+  // Wi-Fi -> Next arms a hold, since Confirm's label differs. Back then
+  // undoes that step; the hold must not outlive it and swallow a deliberate
+  // Next clicked again right after, back on Wi-Fi
+  it("does not hold Next on a step Back returned to", async () => {
+    await enterSbcFlow(el);
+    selectTargets();
+    await goToStep(el, "wifi");
+    const nextButton = () =>
+      shellOf(el).shadowRoot!.querySelector<HTMLElement>(
+        ".footer-right wa-button"
+      )!;
+    const backButton = () =>
+      shellOf(el).shadowRoot!.querySelector<HTMLElement>(".header wa-button")!;
+
+    nextButton().click(); // Wi-Fi -> Confirm, a different label: holds Next
+    await el.updateComplete;
+    expect(wizardState.currentStep?.id).to.equal("confirm");
+
+    backButton().click(); // Confirm -> Wi-Fi, right after
+    await el.updateComplete;
+    expect(wizardState.currentStep?.id).to.equal("wifi");
+
+    nextButton().click(); // a deliberate Next on Wi-Fi, still within the hold
+    await el.updateComplete;
+    expect(wizardState.currentStep?.id).to.equal("confirm");
+  });
+
   // Back would write the drive again
   it("offers no Back once the drive is written", async () => {
     await enterSbcFlow(el);

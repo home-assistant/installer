@@ -611,15 +611,23 @@ export class AppShell extends LitElement {
 
     if (wizardState.isLastStep) {
       this._close();
-    } else if (skipIndex >= 0) {
-      // The step Next goes to next may render Next as something else in the
-      // same place (Skip turning into Close, say); a click so soon after is
-      // far more likely the next of a fast click meant for this step's Next
-      this._holdNextClicks();
+      return;
+    }
+
+    // What Next does now, before it goes on: ordinary Next-to-Next steps
+    // keep this label and a fast click must still advance every time, same
+    // as Back. Only a transition that changes it (Skip turning into Close,
+    // Next turning into Install, say) puts something else in the same
+    // place, where a click so soon after is far more likely the next of a
+    // fast click meant for what it was.
+    const label = this._getNextLabel(step);
+    if (skipIndex >= 0) {
       wizardState.goToStep(skipIndex);
     } else {
-      this._holdNextClicks();
       wizardState.nextStep();
+    }
+    if (this._getNextLabel(this._step) !== label) {
+      this._holdNextClicks();
     }
   }
 
