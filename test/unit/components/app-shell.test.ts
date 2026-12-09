@@ -639,16 +639,48 @@ describe("app-shell", () => {
         ".footer-right wa-button"
       )!;
 
-    nextButton().click(); // Skip -> the last step, where Next is Close
+    // Real, nonzero detail: a pointer click, which the hold can apply to
+    nextButton().dispatchEvent(new MouseEvent("click", { detail: 1 })); // Skip -> the last step, where Next is Close
     await el.updateComplete;
     expect(wizardState.currentStep?.id).to.equal("done");
 
-    nextButton().click(); // right after: would otherwise close the window
+    nextButton().dispatchEvent(new MouseEvent("click", { detail: 2 })); // right after: would otherwise close the window
     await settle();
     expect(calls).to.deep.equal([]);
 
     await new Promise((resolve) => setTimeout(resolve, STEP_CHANGE_HOLD_MS));
-    nextButton().click();
+    nextButton().dispatchEvent(new MouseEvent("click", { detail: 1 }));
+    await settle();
+    expect(calls).to.deep.equal([
+      { cmd: "plugin:window|close", args: { label: "main" } },
+    ]);
+  });
+
+  // A keyboard activation (Space or Enter on the focused button) has no
+  // screen position to mis-land on the way a pointer click does, so it must
+  // go on every time, however soon it follows a label-changing transition -
+  // unlike a pointer click, which the test above expects to be held
+  it("never holds a keyboard activation of Next", async () => {
+    await enterSbcFlow(el);
+    await goToStep(el, "setup");
+    expect(shellOf(el).nextLabel).to.equal("Skip");
+    const calls: { cmd: string; args: unknown }[] = [];
+    mockTauriIpc((cmd, args) => {
+      calls.push({ cmd, args });
+      return undefined;
+    });
+    mockWindows("main");
+    const nextButton = () =>
+      shellOf(el).shadowRoot!.querySelector<HTMLElement>(
+        ".footer-right wa-button"
+      )!;
+
+    // A native button's keyboard activation fires a click with detail: 0
+    nextButton().dispatchEvent(new MouseEvent("click", { detail: 0 })); // Skip -> done
+    await el.updateComplete;
+    expect(wizardState.currentStep?.id).to.equal("done");
+
+    nextButton().dispatchEvent(new MouseEvent("click", { detail: 0 })); // right after, by keyboard again
     await settle();
     expect(calls).to.deep.equal([
       { cmd: "plugin:window|close", args: { label: "main" } },
@@ -671,12 +703,13 @@ describe("app-shell", () => {
         ".footer-right wa-button"
       )!;
 
-    nextButton().click(); // drive -> Wi-Fi
+    // Real, nonzero detail: a pointer click, which the hold can apply to
+    nextButton().dispatchEvent(new MouseEvent("click", { detail: 1 })); // drive -> Wi-Fi
     await el.updateComplete;
     expect(wizardState.currentStep?.id).to.equal("wifi");
     expect(shellOf(el).nextLabel).to.equal("Next");
 
-    nextButton().click(); // right after: must still go on from Wi-Fi
+    nextButton().dispatchEvent(new MouseEvent("click", { detail: 2 })); // right after: must still go on from Wi-Fi
     await el.updateComplete;
     expect(wizardState.currentStep?.id).to.equal("confirm");
   });
@@ -695,15 +728,16 @@ describe("app-shell", () => {
     const backButton = () =>
       shellOf(el).shadowRoot!.querySelector<HTMLElement>(".header wa-button")!;
 
-    nextButton().click(); // Wi-Fi -> Confirm, a different label: holds Next
+    // Real, nonzero detail: a pointer click, which the hold can apply to
+    nextButton().dispatchEvent(new MouseEvent("click", { detail: 1 })); // Wi-Fi -> Confirm, a different label: holds Next
     await el.updateComplete;
     expect(wizardState.currentStep?.id).to.equal("confirm");
 
-    backButton().click(); // Confirm -> Wi-Fi, right after
+    backButton().dispatchEvent(new MouseEvent("click", { detail: 1 })); // Confirm -> Wi-Fi, right after
     await el.updateComplete;
     expect(wizardState.currentStep?.id).to.equal("wifi");
 
-    nextButton().click(); // a deliberate Next on Wi-Fi, still within the hold
+    nextButton().dispatchEvent(new MouseEvent("click", { detail: 2 })); // a deliberate Next on Wi-Fi, still within the hold
     await el.updateComplete;
     expect(wizardState.currentStep?.id).to.equal("confirm");
   });

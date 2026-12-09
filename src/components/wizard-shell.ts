@@ -42,6 +42,12 @@ function findHeading(root: ParentNode): HTMLElement | null {
  * changed between them, so clicking a single button several times fast -
  * normal when going back several steps at once - was swallowed past the
  * first click even with nothing under it ever changing.
+ *
+ * The bug this guards against is a pointer landing on a screen position
+ * that just changed meaning. A keyboard activation (Space or Enter on the
+ * focused button, `event.detail === 0`) has no such position to mis-land
+ * on: it always lands on whichever control has focus, so it is never held,
+ * however fast it follows the one before it.
  */
 export const STEP_CHANGE_HOLD_MS = 500;
 
@@ -327,15 +333,16 @@ export class WizardShell extends LitElement {
     `;
   }
 
-  private _onBack() {
+  private _onBack(event: MouseEvent) {
     // On the first step, Back leaves the flow for the screen it was picked
     // on. Right after Back turns into that, in the same place, a click so
     // soon after is far more likely the next click of a fast "go back"
     // sequence, aimed at the step it used to leave, than a deliberate click
     // on leaving the flow. This is Back's own transition, so it only holds
-    // Back: it says nothing about what Next means.
+    // Back: it says nothing about what Next means. A keyboard activation
+    // has no "same place" to mis-land on, so it is never held.
     if (this.isFirstStep) {
-      if (performance.now() < this._exitHeldUntil) return;
+      if (event.detail > 0 && performance.now() < this._exitHeldUntil) return;
       fireEvent(this, "wizard-exit");
       return;
     }
@@ -354,8 +361,8 @@ export class WizardShell extends LitElement {
     this._holdUntil = performance.now() + STEP_CHANGE_HOLD_MS;
   }
 
-  private _onNext() {
-    if (performance.now() < this._holdUntil) return;
+  private _onNext(event: MouseEvent) {
+    if (event.detail > 0 && performance.now() < this._holdUntil) return;
 
     fireEvent(this, "wizard-next");
   }

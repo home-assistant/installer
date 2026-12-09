@@ -196,12 +196,13 @@ describe("wizard-shell", () => {
       el.addEventListener(type, () => fired.push(type));
     }
 
-    backButton.click(); // reaches the first step
-    backButton.click(); // right after: would otherwise fire wizard-exit
+    // Real, nonzero detail: a pointer click, which the hold can apply to
+    backButton.dispatchEvent(new MouseEvent("click", { detail: 1 })); // reaches the first step
+    backButton.dispatchEvent(new MouseEvent("click", { detail: 2 })); // right after: would otherwise fire wizard-exit
     expect(fired).to.deep.equal(["wizard-back"]);
 
     await new Promise((resolve) => setTimeout(resolve, STEP_CHANGE_HOLD_MS));
-    backButton.click();
+    backButton.dispatchEvent(new MouseEvent("click", { detail: 1 }));
     expect(fired).to.deep.equal(["wizard-back", "wizard-exit"]);
   });
 
@@ -223,8 +224,9 @@ describe("wizard-shell", () => {
       el.addEventListener(type, () => fired.push(type));
     }
 
-    backButton.click(); // step 2 -> step 1, not the first step
-    nextButton.click();
+    // Real, nonzero detail: a pointer click, which the hold can apply to
+    backButton.dispatchEvent(new MouseEvent("click", { detail: 1 })); // step 2 -> step 1, not the first step
+    nextButton.dispatchEvent(new MouseEvent("click", { detail: 1 }));
 
     expect(fired).to.deep.equal(["wizard-back", "wizard-next"]);
   });
@@ -260,11 +262,12 @@ describe("wizard-shell", () => {
     });
 
     goOnByItself(el.firstElementChild as HTMLElement);
-    nextButton.click();
+    // Real, nonzero detail: a pointer click, which the hold can apply to
+    nextButton.dispatchEvent(new MouseEvent("click", { detail: 1 }));
     expect(presses).to.equal(0);
 
     await new Promise((resolve) => setTimeout(resolve, STEP_CHANGE_HOLD_MS));
-    nextButton.click();
+    nextButton.dispatchEvent(new MouseEvent("click", { detail: 1 }));
     expect(presses).to.equal(1);
   });
 
