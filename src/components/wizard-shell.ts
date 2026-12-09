@@ -155,8 +155,11 @@ export class WizardShell extends LitElement {
 
   private _resizeObserver = new ResizeObserver(() => this._checkScrolling());
 
-  /** Until when Back and Next take no clicks, after the step last changed */
+  /** Until when Next takes no clicks, after its own meaning last changed */
   private _holdUntil = 0;
+
+  /** Until when Back takes no clicks, right after it reached the first step */
+  private _exitHeldUntil = 0;
 
   @query(".content")
   private _content?: HTMLElement;
@@ -329,14 +332,17 @@ export class WizardShell extends LitElement {
     // on. Right after Back turns into that, in the same place, a click so
     // soon after is far more likely the next click of a fast "go back"
     // sequence, aimed at the step it used to leave, than a deliberate click
-    // on leaving the flow.
+    // on leaving the flow. This is Back's own transition, so it only holds
+    // Back: it says nothing about what Next means.
     if (this.isFirstStep) {
-      if (performance.now() < this._holdUntil) return;
+      if (performance.now() < this._exitHeldUntil) return;
       fireEvent(this, "wizard-exit");
       return;
     }
     wizardState.previousStep();
-    this._holdClicks();
+    if (this.isFirstStep) {
+      this._exitHeldUntil = performance.now() + STEP_CHANGE_HOLD_MS;
+    }
     fireEvent(this, "wizard-back");
   }
 

@@ -48,7 +48,7 @@ import {
   readDriveSelection,
 } from "../utils/drive-selection.js";
 import { logFrontendError } from "../utils/diagnostics.js";
-import type { HAIEvent } from "../utils/fire-event.js";
+import { fireEvent, type HAIEvent } from "../utils/fire-event.js";
 import { homeAssistantUrl } from "../utils/external-url.js";
 
 export type ViewName =
@@ -612,10 +612,21 @@ export class AppShell extends LitElement {
     if (wizardState.isLastStep) {
       this._close();
     } else if (skipIndex >= 0) {
+      // The step Next goes to next may render Next as something else in the
+      // same place (Skip turning into Close, say); a click so soon after is
+      // far more likely the next of a fast click meant for this step's Next
+      this._holdNextClicks();
       wizardState.goToStep(skipIndex);
     } else {
+      this._holdNextClicks();
       wizardState.nextStep();
     }
+  }
+
+  /** Next takes no clicks for a moment, so a fast click can't press whatever
+   *  it turns into in the same place */
+  private _holdNextClicks() {
+    if (this._stepView) fireEvent(this._stepView, "wizard-hold-next");
   }
 
   /**

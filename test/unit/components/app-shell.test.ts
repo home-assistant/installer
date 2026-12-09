@@ -5,6 +5,7 @@ import type WaInput from "@home-assistant/webawesome/dist/components/input/input
 import type { LitElement } from "lit";
 import "../../../src/components/app-shell.js";
 import type { AppShell } from "../../../src/components/app-shell.js";
+import { STEP_CHANGE_HOLD_MS } from "../../../src/components/wizard-shell.js";
 import type { ConfirmDialog } from "../../../src/components/confirm-dialog.js";
 import type { InfoDialog } from "../../../src/components/info-dialog.js";
 import {
@@ -618,6 +619,40 @@ describe("app-shell", () => {
     // The backend may hold the close back and ask first; the step stays
     expect(wizardState.currentStep?.id).to.equal("done");
     expect(shellOf(el)).to.exist;
+  });
+
+  // Skip, on the step before last, turns into Close in the same place once
+  // it goes on; a fast second click right after must not land on Close
+  // instead of the Skip it was aimed at
+  it("holds Close for a moment after Skip goes on to the last step", async () => {
+    await enterSbcFlow(el);
+    await goToStep(el, "setup");
+    expect(shellOf(el).nextLabel).to.equal("Skip");
+    const calls: { cmd: string; args: unknown }[] = [];
+    mockTauriIpc((cmd, args) => {
+      calls.push({ cmd, args });
+      return undefined;
+    });
+    mockWindows("main");
+    const nextButton = () =>
+      shellOf(el).shadowRoot!.querySelector<HTMLElement>(
+        ".footer-right wa-button"
+      )!;
+
+    nextButton().click(); // Skip -> the last step, where Next is Close
+    await el.updateComplete;
+    expect(wizardState.currentStep?.id).to.equal("done");
+
+    nextButton().click(); // right after: would otherwise close the window
+    await settle();
+    expect(calls).to.deep.equal([]);
+
+    await new Promise((resolve) => setTimeout(resolve, STEP_CHANGE_HOLD_MS));
+    nextButton().click();
+    await settle();
+    expect(calls).to.deep.equal([
+      { cmd: "plugin:window|close", args: { label: "main" } },
+    ]);
   });
 
   // Back would write the drive again

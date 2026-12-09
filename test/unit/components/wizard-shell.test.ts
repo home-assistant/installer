@@ -203,6 +203,30 @@ describe("wizard-shell", () => {
     expect(fired).to.deep.equal(["wizard-back", "wizard-exit"]);
   });
 
+  // Back reaching the first step says nothing about what Next means: a fast
+  // Next click right after a Back click that stays past the first step must
+  // still register, not get caught by Back's own exit guard
+  it("does not hold Next after a Back click that stays past the first step", async () => {
+    wizardState.nextStep(); // step 1
+    wizardState.nextStep(); // step 2
+    const el = await fixture<WizardShell>(html`<wizard-shell></wizard-shell>`);
+    const backButton = el.shadowRoot!.querySelector(
+      ".header wa-button"
+    ) as HTMLButtonElement;
+    const nextButton = el.shadowRoot!.querySelector(
+      ".footer-right wa-button"
+    ) as HTMLButtonElement;
+    const fired: string[] = [];
+    for (const type of ["wizard-back", "wizard-next"]) {
+      el.addEventListener(type, () => fired.push(type));
+    }
+
+    backButton.click(); // step 2 -> step 1, not the first step
+    nextButton.click();
+
+    expect(fired).to.deep.equal(["wizard-back", "wizard-next"]);
+  });
+
   // Next never changes its own meaning by being clicked, only by a step
   // going on by itself (covered below), so a fast click must always register
   it("takes every fast click on Next", async () => {
