@@ -30,21 +30,20 @@ function findHeading(root: ParentNode): HTMLElement | null {
 }
 
 /**
- * Whether `event` is the second click of a double-click. The first click
- * already moved to another step, so the second lands on that step's button
- * in the same place: Close where Skip was, or Next on a step the user
- * never saw.
+ * How long Back and Next take no clicks right after a step change. Whichever
+ * button is under the pointer can turn into a different one in the same
+ * place: Close where Skip was, Next on a step the user never saw, or Back
+ * leaving the flow instead of going up one step. A click so soon after is
+ * far more likely a leftover second click of a double-click aimed at the
+ * button that used to be there than a deliberate click on the new one.
+ *
+ * `event.detail` (the browser's own double-click count) can't tell those
+ * apart: it only says the clicks landed close together, not that the step
+ * changed between them, so clicking a single button several times fast -
+ * normal when going back several steps at once - was swallowed past the
+ * first click even with nothing under it ever changing.
  */
-function isDoubleClick(event: MouseEvent): boolean {
-  return event.detail > 1;
-}
-
-/**
- * How long Next takes no clicks after the step went on by itself. Next turns
- * into the next step's button in the same place, so a click meant for what
- * it was would do what it is now: Close where Skip was.
- */
-export const NEXT_HOLD_MS = 500;
+export const STEP_CHANGE_HOLD_MS = 500;
 
 @customElement("wizard-shell")
 export class WizardShell extends LitElement {
@@ -156,8 +155,8 @@ export class WizardShell extends LitElement {
 
   private _resizeObserver = new ResizeObserver(() => this._checkScrolling());
 
-  /** Until when Next takes no clicks, after the step went on by itself */
-  private _nextHeldUntil = 0;
+  /** Until when Back and Next take no clicks, after the step last changed */
+  private _holdUntil = 0;
 
   @query(".content")
   private _content?: HTMLElement;
@@ -289,7 +288,7 @@ export class WizardShell extends LitElement {
         }
         <slot
           @slotchange=${this._observeContent}
-          @wizard-hold-next=${this._holdNext}
+          @wizard-hold-next=${this._holdClicks}
         ></slot>
       </main>
 
@@ -325,25 +324,28 @@ export class WizardShell extends LitElement {
     `;
   }
 
-  private _onBack(event: MouseEvent) {
-    if (isDoubleClick(event)) return;
-
-    // On the first step, Back leaves the flow for the screen it was picked on
+  private _onBack() {
+    // On the first step, Back leaves the flow for the screen it was picked
+    // on. Right after Back turns into that, in the same place, a click so
+    // soon after is far more likely the next click of a fast "go back"
+    // sequence, aimed at the step it used to leave, than a deliberate click
+    // on leaving the flow.
     if (this.isFirstStep) {
+      if (performance.now() < this._holdUntil) return;
       fireEvent(this, "wizard-exit");
       return;
     }
     wizardState.previousStep();
+    this._holdClicks();
     fireEvent(this, "wizard-back");
   }
 
-  private _holdNext() {
-    this._nextHeldUntil = performance.now() + NEXT_HOLD_MS;
+  private _holdClicks() {
+    this._holdUntil = performance.now() + STEP_CHANGE_HOLD_MS;
   }
 
-  private _onNext(event: MouseEvent) {
-    if (isDoubleClick(event)) return;
-    if (performance.now() < this._nextHeldUntil) return;
+  private _onNext() {
+    if (performance.now() < this._holdUntil) return;
 
     fireEvent(this, "wizard-next");
   }
