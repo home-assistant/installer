@@ -618,8 +618,8 @@ export class AppShell extends LitElement {
     // keep this label and a fast click must still advance every time, same
     // as Back. Only a transition that changes it (Skip turning into Close,
     // Next turning into Install, say) puts something else in the same
-    // place, where a click so soon after is far more likely the next of a
-    // fast click meant for what it was.
+    // place, where the rest of the same double-click was meant for what it
+    // was.
     const label = this._getNextLabel(step);
     if (skipIndex >= 0) {
       wizardState.goToStep(skipIndex);
@@ -627,14 +627,14 @@ export class AppShell extends LitElement {
       wizardState.nextStep();
     }
     if (this._getNextLabel(this._step) !== label) {
-      this._holdNextClicks();
+      this._holdNextRepeatClicks();
     }
   }
 
-  /** Next takes no clicks for a moment, so a fast click can't press whatever
-   *  it turns into in the same place */
-  private _holdNextClicks() {
-    if (this._stepView) fireEvent(this._stepView, "wizard-hold-next");
+  /** Next takes no further clicks of the same double-click for a moment, so
+   *  it can't press whatever Next turned into in the same place */
+  private _holdNextRepeatClicks() {
+    if (this._stepView) fireEvent(this._stepView, "wizard-hold-next-repeat");
   }
 
   /**

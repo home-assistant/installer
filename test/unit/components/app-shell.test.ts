@@ -656,6 +656,34 @@ describe("app-shell", () => {
     ]);
   });
 
+  // Only the rest of the same double-click is held: a separate single click
+  // right after, on what Next turned into, is a deliberate one
+  it("takes a separate single click right after Skip turns into Close", async () => {
+    await enterSbcFlow(el);
+    await goToStep(el, "setup");
+    expect(shellOf(el).nextLabel).to.equal("Skip");
+    const calls: { cmd: string; args: unknown }[] = [];
+    mockTauriIpc((cmd, args) => {
+      calls.push({ cmd, args });
+      return undefined;
+    });
+    mockWindows("main");
+    const nextButton = () =>
+      shellOf(el).shadowRoot!.querySelector<HTMLElement>(
+        ".footer-right wa-button"
+      )!;
+
+    nextButton().dispatchEvent(new MouseEvent("click", { detail: 1 })); // Skip -> done
+    await el.updateComplete;
+    expect(wizardState.currentStep?.id).to.equal("done");
+
+    nextButton().dispatchEvent(new MouseEvent("click", { detail: 1 })); // a new click, on Close
+    await settle();
+    expect(calls).to.deep.equal([
+      { cmd: "plugin:window|close", args: { label: "main" } },
+    ]);
+  });
+
   // A keyboard activation (Space or Enter on the focused button) has no
   // screen position to mis-land on the way a pointer click does, so it must
   // go on every time, however soon it follows a label-changing transition -
