@@ -32,6 +32,7 @@
   },
   "bundle": {
     "active": true,
+    "publisher": "Open Home Foundation",
     "targets": ["app", "dmg", "nsis", "deb", "rpm", "appimage"],
     "icon": [
       "icons/32x32.png",

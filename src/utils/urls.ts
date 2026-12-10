@@ -15,10 +15,8 @@ export const RASPBERRY_PI_GUIDE_URL =
   "https://www.home-assistant.io/installation/raspberrypi/";
 export const ODROID_GUIDE_URL =
   "https://www.home-assistant.io/installation/odroid/";
-export const ODROID_N2_GUIDE_URL =
-  "https://www.home-assistant.io/installation/odroid/#flashing-an-odroid-n2";
-export const ODROID_M1S_GUIDE_URL =
-  "https://www.home-assistant.io/installation/odroid/#flashing-an-odroid-m1s";
+export const ODROID_START_UP_GUIDE_URL =
+  "https://www.home-assistant.io/installation/odroid/#starting-up-your-odroid";
 export const GENERIC_X86_GUIDE_URL =
   "https://www.home-assistant.io/installation/generic-x86-64/";
 export const GENERIC_AARCH64_GUIDE_URL =
@@ -47,9 +45,12 @@ export const PROXMOX_DIRECTORY_STORAGE_URL =
   "https://pve.proxmox.com/pve-docs/pve-admin-guide.html#storage_directory";
 
 export const OPEN_HOME_FOUNDATION_URL = "https://www.openhomefoundation.org/";
-/** Sends a phone to the companion app in its own store, or opens the app when installed */
+/**
+ * Sends a phone to the companion app in its own store, or opens the app when installed.
+ * The page redirects only with ?redirect, so visitors from a search engine can read it.
+ */
 export const COMPANION_APP_URL =
-  "https://www.home-assistant.io/get-mobile-app/";
+  "https://www.home-assistant.io/get-mobile-app/?redirect";
 export const APP_STORE_URL =
   "https://apps.apple.com/app/home-assistant/id1099568401";
 export const GOOGLE_PLAY_URL =
