@@ -15,9 +15,7 @@ export const RASPBERRY_PI_GUIDE_URL =
   "https://www.home-assistant.io/installation/raspberrypi/";
 export const ODROID_GUIDE_URL =
   "https://www.home-assistant.io/installation/odroid/";
-export const ODROID_N2_GUIDE_URL =
-  "https://www.home-assistant.io/installation/odroid/#starting-up-your-odroid";
-export const ODROID_M1S_GUIDE_URL =
+export const ODROID_START_UP_GUIDE_URL =
   "https://www.home-assistant.io/installation/odroid/#starting-up-your-odroid";
 export const GENERIC_X86_GUIDE_URL =
   "https://www.home-assistant.io/installation/generic-x86-64/";
