@@ -536,6 +536,7 @@ pub enum ErrorCategory {
     TemporaryImageUnavailable,
     OperationInProgress,
     Internal,
+    InvalidUrl,
     // The live USB stick and ISO, and restarting as administrator for them
     HaiLiveMissing,
     HaiLiveInvalid,
