@@ -122,8 +122,8 @@ fn newer_root_may_pass(error: &sigstore_verify::Error) -> bool {
         error,
         sigstore_verify::Error::IdentityMismatch { .. }
             | sigstore_verify::Error::IssuerMismatch { .. }
-            | sigstore_verify::Error::SignatureInvalid(_)
-            | sigstore_verify::Error::ArtifactMismatch(_)
+            | sigstore_verify::Error::SignatureInvalid { .. }
+            | sigstore_verify::Error::ArtifactMismatch { .. }
     )
 }
 
