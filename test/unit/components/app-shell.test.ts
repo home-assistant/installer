@@ -851,6 +851,30 @@ describe("app-shell", () => {
       expect(dialogOf(el).hasAttribute("open")).to.be.false;
     });
 
+    it("stops trusting the serial when the check finds a twin beside the drive", async () => {
+      expect(wizardState.getState().selections.driveSerialUnique).to.be.true;
+      mockTauriIpc((cmd) => {
+        if (cmd === "list_block_devices") {
+          return Promise.resolve([CONNECTED, { ...CONNECTED, id: "twin" }]);
+        }
+        throw new Error(cmd);
+      });
+
+      fireEvent(shellOf(el), "wizard-next");
+      await waitForDialogOpen(el);
+
+      // The drive is still there, so the install goes on, but the write may
+      // no longer follow it to another path: the twin could be taken for it
+      expect(wizardState.getState().selections.drive).to.equal(CONNECTED.id);
+      expect(wizardState.getState().selections.driveSerialUnique).to.be.false;
+    });
+
+    it("keeps trusting the serial when the check finds no twin", async () => {
+      fireEvent(shellOf(el), "wizard-next");
+      await waitForDialogOpen(el);
+      expect(wizardState.getState().selections.driveSerialUnique).to.be.true;
+    });
+
     it("explains going back when the drive could not be checked", async () => {
       // The check's scan fails, while the drive step's own scan finds the drive
       const scans = [deferred<unknown>(), deferred<unknown>()];

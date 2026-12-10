@@ -27,6 +27,7 @@ import { wizardState } from "../../state/wizard-state.js";
 import { encodeResumeState } from "../../state/resume-state.js";
 import {
   clearDriveSelection,
+  distrustSharedSerial,
   driveIdentity,
   findDrive,
   getDriveFit,
@@ -34,7 +35,6 @@ import {
   isEligibleFlashTarget,
   isSameDrive,
   readDriveSelection,
-  serialIsUnique,
   storeDriveSelection,
 } from "../../utils/drive-selection.js";
 import "@home-assistant/webawesome/dist/components/button/button.js";
@@ -302,11 +302,8 @@ export class DriveSelectionView extends LitElement {
       wizardState.getState().selections.deviceConfig
     );
     if (kept) {
-      // A twin plugged in since it was selected makes the serial shared. It
-      // never becomes unique again, since the twin may be the one still here.
-      if (selection.serialUnique && !serialIsUnique(kept, this._attached)) {
-        wizardState.setSelection("driveSerialUnique", false);
-      }
+      // A twin plugged in since it was selected makes the serial shared
+      distrustSharedSerial(selection, kept, this._attached);
       this._selectedDriveId = selection.id;
       this._selectionLost = false;
       return;

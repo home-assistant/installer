@@ -84,6 +84,21 @@ export function serialIsUnique(
   );
 }
 
+/**
+ * Stop trusting the selected serial once a scan finds a twin beside `kept`,
+ * the selected drive in that scan. It never becomes unique again, since the
+ * twin may be the one still attached later.
+ */
+export function distrustSharedSerial(
+  selection: DriveIdentity,
+  kept: BlockDevice,
+  attached: BlockDevice[]
+) {
+  if (selection.serialUnique && !serialIsUnique(kept, attached)) {
+    wizardState.setSelection("driveSerialUnique", false);
+  }
+}
+
 /** The identity the backend re-checks right before writing. */
 export function expectedDevice(drive: DriveIdentity): ExpectedDevice {
   return {
