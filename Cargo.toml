@@ -123,4 +123,5 @@ tauri-plugin-updater = { version = "=2.14.1", default-features = false }
 objc2 = "=0.6.5"
 objc2-app-kit = { version = "=0.3.2", default-features = false, features = ["std", "NSApplication", "NSResponder"] }
 log = "=0.4.35"
+open = "=5.4.5"
 os_info = "=3.15.0"

@@ -10,7 +10,6 @@ use regex::{Captures, Regex};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tauri::Manager;
-use tauri_plugin_opener::OpenerExt;
 
 const TARGET: &str = "hai_diagnostics";
 const TAIL_LINES: usize = 40;
@@ -640,9 +639,7 @@ pub fn open_logs_folder(app: tauri::AppHandle) -> Result<(), String> {
         .path()
         .app_log_dir()
         .map_err(|_| "Log directory unavailable")?;
-    app.opener()
-        .open_path(path.to_string_lossy(), None::<&str>)
-        .map_err(|_| "Could not open the logs folder".into())
+    crate::external::open(path).map_err(|_| "Could not open the logs folder".into())
 }
 
 #[cfg(test)]

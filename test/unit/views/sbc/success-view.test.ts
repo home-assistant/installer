@@ -174,7 +174,7 @@ describe("success-view next steps", () => {
   it("opens the selected guide using the existing external-link helper", async () => {
     const calls: unknown[] = [];
     mockTauriIpc((command, args) => {
-      expect(command).to.equal("plugin:opener|open_url");
+      expect(command).to.equal("open_url");
       calls.push(args);
     });
     const el = await renderSuccess();
@@ -183,10 +183,7 @@ describe("success-view next steps", () => {
       .click();
     await settle();
     expect(calls).to.deep.equal([
-      {
-        url: "https://www.home-assistant.io/installation/raspberrypi/",
-        with: undefined,
-      },
+      { url: "https://www.home-assistant.io/installation/raspberrypi/" },
     ]);
   });
 });
