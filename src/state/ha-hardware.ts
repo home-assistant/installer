@@ -36,12 +36,12 @@ const GREEN_INSTALLER: HaHardwareInstaller = {
   board: "green-installer",
   // A calendar date, not an instant: local midnight shows this day in every
   // time zone, where a fixed UTC time moves a day in some of them.
-  released: new Date(2026, 9, 15),
+  released: new Date(2026, 11, 10),
 };
 
 const YELLOW_INSTALLER: HaHardwareInstaller = {
   board: "yellow-installer",
-  released: new Date(2023, 9, 25),
+  released: new Date(2026, 11, 10),
 };
 
 /** The installers only have to fit on the drive; see hardware_installer.rs. */

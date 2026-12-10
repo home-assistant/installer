@@ -604,7 +604,7 @@ describe("Home Assistant hardware views", () => {
       });
       const el = await fixture(html`<confirmation-view></confirmation-view>`);
       const content = text(el.shadowRoot!);
-      expect(content).to.contain("Green installer, October 15, 2026");
+      expect(content).to.contain("Green installer, December 10, 2026");
       expect(content).not.to.contain("green-installer");
       expect(el.shadowRoot!.querySelector(".subtitle")!.textContent).to.contain(
         "creates a microSD card that reinstalls the latest version of Home Assistant on your Home Assistant Green"
@@ -635,7 +635,7 @@ describe("Home Assistant hardware views", () => {
       select("yellow-cm4", "Home Assistant Yellow with CM4");
       const el = await fixture(html`<confirmation-view></confirmation-view>`);
       expect(text(el.shadowRoot!)).to.contain(
-        "Yellow installer, October 25, 2023"
+        "Yellow installer, December 10, 2026"
       );
     });
 
