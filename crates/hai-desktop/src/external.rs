@@ -22,7 +22,7 @@ fn web_url(url: &str) -> Result<tauri::Url, CommandError> {
 pub fn open(target: impl AsRef<OsStr>) -> std::io::Result<()> {
     #[cfg(target_os = "linux")]
     if let Some(env) = appimage::SESSION_ENV.get() {
-        return appimage::open(target.as_ref(), env);
+        return appimage::launch(open::commands(target), env);
     }
     open::that_detached(target)
 }
@@ -41,8 +41,9 @@ mod appimage {
     use std::ffi::{OsStr, OsString};
     use std::os::unix::process::CommandExt;
     use std::path::{Path, PathBuf};
-    use std::process::{Command, Stdio};
+    use std::process::{Child, Command, ExitStatus, Stdio};
     use std::sync::OnceLock;
+    use std::time::{Duration, Instant};
 
     pub(super) static SESSION_ENV: OnceLock<Vec<(OsString, OsString)>> = OnceLock::new();
 
@@ -98,9 +99,16 @@ mod appimage {
             .collect()
     }
 
-    pub(super) fn open(target: &OsStr, env: &[(OsString, OsString)]) -> std::io::Result<()> {
+    /// How long a launcher has to fail before it counts as started, as in `open`
+    const LAUNCH_CHECK: Duration = Duration::from_millis(250);
+
+    /// Starts the first launcher that doesn't fail at once, like `open::that_detached`.
+    pub(super) fn launch(
+        launchers: Vec<Command>,
+        env: &[(OsString, OsString)],
+    ) -> std::io::Result<()> {
         let mut error = std::io::Error::from(std::io::ErrorKind::NotFound);
-        for mut launcher in open::commands(target) {
+        for mut launcher in launchers {
             with_session_env(&mut launcher, env);
             launcher
                 .stdin(Stdio::null())
@@ -108,16 +116,38 @@ mod appimage {
                 .stderr(Stdio::null())
                 // Out of the terminal's job, so closing the terminal doesn't close the browser
                 .process_group(0);
-            match launcher.spawn() {
-                Ok(mut child) => {
+            let mut child = match launcher.spawn() {
+                Ok(child) => child,
+                Err(e) => {
+                    error = e;
+                    continue;
+                }
+            };
+            // xdg-open without a helper for the desktop fails at once, where the next one may work
+            match exit_within(&mut child, LAUNCH_CHECK) {
+                Some(status) if status.success() => return Ok(()),
+                Some(status) => error = std::io::Error::other(status.to_string()),
+                None => {
                     // Some launchers only exit when the app they started does
                     let _ = std::thread::Builder::new().spawn(move || child.wait());
                     return Ok(());
                 }
-                Err(e) => error = e,
             }
         }
         Err(error)
+    }
+
+    fn exit_within(child: &mut Child, timeout: Duration) -> Option<ExitStatus> {
+        let start = Instant::now();
+        loop {
+            match child.try_wait() {
+                Ok(None) if start.elapsed() < timeout => {
+                    std::thread::sleep(Duration::from_millis(10));
+                }
+                Ok(status) => return status,
+                Err(_) => return None,
+            }
+        }
     }
 
     /// Keeps what the launcher sets itself, such as `open`'s target on WSL.
@@ -161,7 +191,7 @@ mod tests {
         use std::path::PathBuf;
         use std::process::Command;
 
-        use super::super::appimage::{session_env, with_session_env};
+        use super::super::appimage::{launch, session_env, with_session_env};
 
         fn env(vars: &[(&str, &str)]) -> Vec<(OsString, OsString)> {
             vars.iter()
@@ -207,6 +237,22 @@ mod tests {
                     ("OTHER_MOUNT", "/tmp/.mount_abcd/usr/lib"),
                 ])
             );
+        }
+
+        #[test]
+        fn tries_the_next_launcher_when_one_fails_at_once() {
+            let path = std::env::var("PATH").unwrap();
+            let session = env(&[("PATH", path.as_str())]);
+            let sh = |script: &str| {
+                let mut launcher = Command::new("sh");
+                launcher.args(["-c", script]);
+                launcher
+            };
+
+            assert!(launch(vec![sh("exit 3")], &session).is_err());
+            assert!(launch(vec![sh("exit 3"), sh("exit 0")], &session).is_ok());
+            // Still running when the check ends, like a browser it started
+            assert!(launch(vec![sh("sleep 1")], &session).is_ok());
         }
 
         #[test]
