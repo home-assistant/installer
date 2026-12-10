@@ -12,7 +12,10 @@ import {
   RESTART_TIMEOUT_MS,
 } from "../../../src/state/installer-update.js";
 import type { HaAnnouncement } from "../../../src/api/types.js";
-import { SCAN_INTERVAL_MS } from "../../../src/utils/home-assistant-scan.js";
+import {
+  forgetFoundHomeAssistants,
+  SCAN_INTERVAL_MS,
+} from "../../../src/utils/home-assistant-scan.js";
 import { expectReadsLeftToRight } from "../helpers/bidi.js";
 import { mockTauriIpc, restoreTauriIpc } from "../tauri-ipc.js";
 
@@ -22,6 +25,7 @@ describe("welcome-view", () => {
     document.documentElement.lang = "";
     setTheme("system");
     localStorage.removeItem("hai:theme");
+    forgetFoundHomeAssistants();
   });
   it("renders the logos for the theme shown", async () => {
     const el = await fixture<WelcomeView>(html`<welcome-view></welcome-view>`);

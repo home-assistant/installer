@@ -45,14 +45,24 @@ interface Entry {
 }
 
 /**
+ * What was found, by address: a landing page that starts again announces a
+ * new id there. Kept while the installer runs, so a host shown again starts
+ * with it instead of waiting on a lookup.
+ */
+const entries = new Map<string, Entry>();
+
+/** Forgets what was found, as when the installer starts */
+export function forgetFoundHomeAssistants() {
+  entries.clear();
+}
+
+/**
  * Looks for Home Assistant on the network for as long as its host is on
  * screen, and has the host render again whenever what it found changes.
  *
  * Lookups that fail are asked again at the next one, keeping what was found.
  */
 export class HomeAssistantScan implements ReactiveController {
-  /** By address: a landing page that starts again announces a new id there */
-  private readonly _entries = new Map<string, Entry>();
   private _controller?: AbortController;
 
   constructor(private readonly _host: ReactiveControllerHost) {
@@ -61,7 +71,7 @@ export class HomeAssistantScan implements ReactiveController {
 
   /** What was found, by name, then address, those without a name last */
   get found(): FoundHomeAssistant[] {
-    return [...this._entries.values()]
+    return [...entries.values()]
       .map(({ announcement, onboarded }) => ({
         address: announcement.address,
         url: announcement.url,
@@ -125,13 +135,13 @@ export class HomeAssistantScan implements ReactiveController {
     if (signal.aborted) return;
 
     const seen = new Set(announcements.map(({ address }) => address));
-    for (const [address, entry] of this._entries) {
+    for (const [address, entry] of entries) {
       if (!seen.has(address) && ++entry.missed >= MISSES_TO_FORGET) {
-        this._entries.delete(address);
+        entries.delete(address);
       }
     }
     announcements.forEach((announcement, index) => {
-      const known = this._entries.get(announcement.address);
+      const known = entries.get(announcement.address);
       // An answer that doesn't tell keeps what the last one told about the
       // same Home Assistant: not one that has since replaced its landing
       // page, nor another that now answers at the address
@@ -141,7 +151,7 @@ export class HomeAssistantScan implements ReactiveController {
         known.announcement.landing_page === announcement.landing_page
           ? known.onboarded
           : null;
-      this._entries.set(announcement.address, {
+      entries.set(announcement.address, {
         announcement,
         onboarded: onboarded[index] ?? kept,
         missed: 0,
@@ -163,15 +173,15 @@ export class HomeAssistantScan implements ReactiveController {
    */
   private _forgetReplacedLandingPages() {
     const homeAssistants = new Set(
-      [...this._entries.values()]
+      [...entries.values()]
         .filter(
           ({ announcement, missed }) => !announcement.landing_page && !missed
         )
         .map(({ announcement }) => device(announcement.address))
     );
-    for (const [address, { announcement }] of this._entries) {
+    for (const [address, { announcement }] of entries) {
       if (announcement.landing_page && homeAssistants.has(device(address))) {
-        this._entries.delete(address);
+        entries.delete(address);
       }
     }
   }
