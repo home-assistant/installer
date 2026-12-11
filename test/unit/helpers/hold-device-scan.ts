@@ -1,4 +1,4 @@
-import type { BlockDevice } from "../../../src/api/types.js";
+import type { ListedDrive } from "../../../src/api/types.js";
 
 /**
  * Make device scans hang until the test settles them, by standing in for the
@@ -6,9 +6,9 @@ import type { BlockDevice } from "../../../src/api/types.js";
  * returns the same pending scan.
  */
 export function holdDeviceScan() {
-  let resolve!: (devices: BlockDevice[]) => void;
+  let resolve!: (devices: ListedDrive[]) => void;
   let reject!: (error: Error) => void;
-  const scan = new Promise<BlockDevice[]>((res, rej) => {
+  const scan = new Promise<ListedDrive[]>((res, rej) => {
     resolve = res;
     reject = rej;
   });

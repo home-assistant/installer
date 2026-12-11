@@ -169,6 +169,16 @@ pub async fn list_devices() -> Result<Vec<BlockDevice>> {
 }
 
 pub(super) fn list_devices_sync() -> Result<Vec<BlockDevice>> {
+    Ok(scan()?.0)
+}
+
+/// The listed disks, and the serials of the disks left out, such as the
+/// system disk and fixed disks, from one scan.
+pub async fn scan_drives() -> Result<(Vec<BlockDevice>, Vec<String>)> {
+    scan()
+}
+
+fn scan() -> Result<(Vec<BlockDevice>, Vec<String>)> {
     let system_disks = system_disks()?;
     // Get list of all disks using diskutil
     let output = Command::new("diskutil")
@@ -186,7 +196,7 @@ pub(super) fn list_devices_sync() -> Result<Vec<BlockDevice>> {
     let disk_list: DiskUtilList =
         plist::from_bytes(&output.stdout).map_err(|e| Error::InvalidConfig(e.to_string()))?;
 
-    let mut devices = devices_from_list(disk_list, &system_disks, disk_info);
+    let (mut devices, hidden) = devices_from_list(disk_list, &system_disks, disk_info);
     // Only storage-characteristic serials are used, never the host or a USB
     // hub's serial, nor a UUID that flashing would overwrite. A failure must
     // not look like "no serial": the recheck before writing would then report
@@ -195,7 +205,11 @@ pub(super) fn list_devices_sync() -> Result<Vec<BlockDevice>> {
     for device in &mut devices {
         device.serial = serials.get(device.id.trim_start_matches("/dev/")).cloned();
     }
-    Ok(devices)
+    let hidden = hidden
+        .iter()
+        .filter_map(|disk| serials.get(disk).cloned())
+        .collect();
+    Ok((devices, hidden))
 }
 
 fn storage_serials() -> Result<HashMap<String, String>> {
@@ -265,21 +279,33 @@ fn collect_serials(
     }
 }
 
+/// The disks that can be offered, and the identifiers of the physical whole
+/// disks the gate leaves out, such as the system disk: a twin among those
+/// still makes a serial shared. So does a disk that couldn't be inspected,
+/// since it may be one. APFS containers inherit the serial of the disk they
+/// live on, so they would make every APFS stick look shared with itself.
 fn devices_from_list(
     disk_list: DiskUtilList,
     system_disks: &HashSet<String>,
     mut info: impl FnMut(&str) -> Result<DiskUtilInfo>,
-) -> Vec<BlockDevice> {
+) -> (Vec<BlockDevice>, Vec<String>) {
     let mut devices = Vec::new();
     let mut volumes = volume_names(&disk_list.all_disks_and_partitions);
+    let mut hidden = Vec::new();
 
     // Get detailed info for each whole disk (not partitions)
     for disk in disk_list.all_disks_and_partitions {
         let disk_info = match info(&disk.device_identifier) {
             Ok(info) => info,
-            Err(_) => continue,
+            Err(_) => {
+                hidden.push(disk.device_identifier);
+                continue;
+            }
         };
         if disk_info.validate_target(system_disks).is_err() {
+            if disk_info.is_physical_whole_disk() {
+                hidden.push(disk.device_identifier);
+            }
             continue;
         }
 
@@ -318,7 +344,7 @@ fn devices_from_list(
         });
     }
 
-    devices
+    (devices, hidden)
 }
 
 pub(super) fn determine_device_type(info: &DiskUtilInfo) -> DeviceType {
@@ -563,7 +589,7 @@ mod tests {
         for system_disks in [HashSet::new(), HashSet::from(["disk2".into()])] {
             let list: DiskUtilList =
                 plist::from_bytes(include_bytes!("fixtures/list.plist")).unwrap();
-            let devices = devices_from_list(list, &system_disks, |device| {
+            let (devices, hidden) = devices_from_list(list, &system_disks, |device| {
                 let xml = match device {
                     "disk2" => include_str!("fixtures/usb-disk.plist"),
                     "disk3" => include_str!("fixtures/apfs-container.plist"),
@@ -573,12 +599,16 @@ mod tests {
                 };
                 Ok(plist::from_bytes(xml.as_bytes()).unwrap())
             });
+            // The APFS container and the disk image are not physical disks,
+            // so they aren't hidden. disk5 couldn't be inspected, so it is.
             if system_disks.is_empty() {
                 assert_eq!(devices.len(), 1);
                 assert_eq!(devices[0].id, "/dev/disk2");
                 assert_eq!(devices[0].volumes, ["Macintosh HD"]);
+                assert_eq!(hidden, ["disk5"]);
             } else {
                 assert!(devices.is_empty());
+                assert_eq!(hidden, ["disk2", "disk5"]);
             }
         }
     }

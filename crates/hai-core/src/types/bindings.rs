@@ -6,6 +6,7 @@ fn typescript() -> String {
     let config = Config::new().with_large_int("number");
     let declarations = [
         BlockDevice::decl(&config),
+        ListedDrive::decl(&config),
         DeviceType::decl(&config),
         FlashProgress::decl(&config),
         FlashStage::decl(&config),

@@ -23,7 +23,7 @@ import {
 } from "../../tauri-ipc.js";
 
 function mockFlash(haos = MOCK_MANIFEST.devices[0].haos) {
-  storeDriveSelection(MOCK_BLOCK_DEVICES[0], []);
+  storeDriveSelection(MOCK_BLOCK_DEVICES[0]);
   wizardState.setSelection("deviceConfig", haos);
   const attempts: Array<{
     request: FlashRequest;
@@ -550,7 +550,7 @@ describe("progress-view", () => {
       if (missing === "drive") {
         wizardState.setSelection("deviceConfig", MOCK_MANIFEST.devices[0].haos);
       } else {
-        storeDriveSelection(MOCK_BLOCK_DEVICES[0], []);
+        storeDriveSelection(MOCK_BLOCK_DEVICES[0]);
       }
       let calls = 0;
       mockTauriIpc(() => {

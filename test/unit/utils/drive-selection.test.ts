@@ -1,24 +1,24 @@
 import { expect } from "@open-wc/testing";
-import type { BlockDevice } from "../../../src/api/types.js";
+import type { ListedDrive } from "../../../src/api/types.js";
 import { MOCK_MANIFEST } from "../../../src/api/mock-data.js";
 import { wizardState } from "../../../src/state/wizard-state.js";
 import {
   driveIdentity,
   driveModelLabel,
   clearDriveSelection,
+  distrustSharedSerial,
   findDrive,
   isSameDrive,
   getDriveFit,
   isComputeModuleEmmc,
   readDriveSelection,
   expectedDevice,
-  serialIsUnique,
   storeDriveSelection,
 } from "../../../src/utils/drive-selection.js";
 
 const config = MOCK_MANIFEST.devices[0].haos;
 
-const makeDrive = (overrides: Partial<BlockDevice> = {}): BlockDevice => ({
+const makeDrive = (overrides: Partial<ListedDrive> = {}): ListedDrive => ({
   id: "/dev/sda",
   name: "USB Drive",
   size: 32 * 1000 * 1000 * 1000,
@@ -28,6 +28,7 @@ const makeDrive = (overrides: Partial<BlockDevice> = {}): BlockDevice => ({
   vendor: "SanDisk",
   serial: "STICK-A",
   volumes: [],
+  serial_unique: true,
   ...overrides,
 });
 
@@ -157,7 +158,7 @@ describe("drive-selection", () => {
 
   it("stores the full identity, not just the path", () => {
     const drive = makeDrive();
-    storeDriveSelection(drive, []);
+    storeDriveSelection(drive);
 
     expect(readDriveSelection(wizardState.getState().selections)).to.deep.equal(
       { ...driveIdentity(drive), serialUnique: true }
@@ -168,29 +169,17 @@ describe("drive-selection", () => {
     expect(wizardState.getState().selections.driveType).to.be.undefined;
   });
 
-  it("records whether another attached drive reported the selected serial", () => {
-    const drive = makeDrive();
+  it("records whether the backend found the selected serial unique", () => {
     const selectedUnique = () =>
       expectedDevice(readDriveSelection(wizardState.getState().selections)!)
         .serial_unique;
 
-    storeDriveSelection(drive, [
-      drive,
-      makeDrive({ id: "/dev/sdb", serial: "STICK-B" }),
-    ]);
+    storeDriveSelection(makeDrive());
     expect(selectedUnique()).to.be.true;
+    storeDriveSelection(makeDrive({ serial_unique: false }));
+    expect(selectedUnique()).to.be.false;
 
-    // A twin counts even when it can't be picked: fixed, or too small
-    for (const twin of [
-      makeDrive({ id: "/dev/sdb" }),
-      makeDrive({ id: "/dev/sdb", removable: false, size: 1 }),
-    ]) {
-      storeDriveSelection(drive, [drive, twin]);
-      expect(selectedUnique()).to.be.false;
-    }
-
-    // Without a serial there is nothing to follow it by
-    expect(serialIsUnique(makeDrive({ serial: null }), [])).to.be.false;
+    const drive = makeDrive();
     // A selection stored without the flag never lets the backend follow it
     expect(expectedDevice(driveIdentity(drive)).serial_unique).to.be.false;
     clearDriveSelection();
@@ -199,7 +188,7 @@ describe("drive-selection", () => {
 
   it("keeps the volume names to show, apart from the identity", () => {
     const drive = makeDrive({ volumes: ["T7 Shield"] });
-    storeDriveSelection(drive, []);
+    storeDriveSelection(drive);
 
     expect(wizardState.getState().selections.driveVolumes).to.deep.equal([
       "T7 Shield",
@@ -215,12 +204,28 @@ describe("drive-selection", () => {
     expect(wizardState.getState().selections.driveVolumes).to.be.undefined;
   });
 
+  it("stops trusting a selected serial once a scan finds it shared", () => {
+    const drive = makeDrive();
+    const selected = () =>
+      readDriveSelection(wizardState.getState().selections)!;
+    storeDriveSelection(drive);
+
+    distrustSharedSerial(selected(), drive);
+    expect(selected().serialUnique).to.be.true;
+
+    distrustSharedSerial(selected(), makeDrive({ serial_unique: false }));
+    expect(selected().serialUnique).to.be.false;
+    // Never unique again: the twin may be the drive still attached
+    distrustSharedSerial(selected(), drive);
+    expect(selected().serialUnique).to.be.false;
+  });
+
   it("clears the serial when clearing or replacing the selection", () => {
-    storeDriveSelection(makeDrive(), []);
+    storeDriveSelection(makeDrive());
     clearDriveSelection();
     expect(wizardState.getState().selections.driveSerial).to.be.undefined;
-    storeDriveSelection(makeDrive(), []);
-    storeDriveSelection(makeDrive({ serial: null }), []);
+    storeDriveSelection(makeDrive());
+    storeDriveSelection(makeDrive({ serial: null }));
     expect(readDriveSelection(wizardState.getState().selections)?.serial).to.be
       .undefined;
   });

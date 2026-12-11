@@ -110,11 +110,12 @@ pub trait DeviceBackend {
     /// List block devices, subject to platform-specific filtering.
     async fn list_devices(&self) -> Result<Vec<BlockDevice>>;
 
-    /// Serials of attached drives that `list_devices` leaves out, such as
-    /// read-only ones. A drive that moved can't be told from one of these.
-    /// Defaults to none for backends that list every drive.
-    async fn hidden_serials(&self) -> Result<Vec<String>> {
-        Ok(Vec::new())
+    /// `list_devices`, with the serials of the attached drives it leaves
+    /// out, such as read-only ones: a drive that moved can't be told from one
+    /// of these. Both come from one scan, so a drive can't change state in
+    /// between. Defaults to none left out, for backends that list every drive.
+    async fn scan_drives(&self) -> Result<(Vec<BlockDevice>, Vec<String>)> {
+        Ok((self.list_devices().await?, Vec::new()))
     }
 
     /// Write an image to the device with this id, reporting progress, and

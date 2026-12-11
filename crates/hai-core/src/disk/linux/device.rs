@@ -286,9 +286,12 @@ fn is_hidden(dev: &LsblkDevice) -> bool {
     dev.ro == Some(true) || backs_running_system(dev)
 }
 
-/// Serials of the attached disks `list_devices` leaves out.
-pub async fn hidden_serials() -> Result<Vec<String>> {
-    Ok(hidden_serials_in(&read_devices()?))
+/// The listed disks, and the serials of the attached disks left out, from
+/// one `lsblk` run.
+pub async fn scan_drives() -> Result<(Vec<BlockDevice>, Vec<String>)> {
+    let lsblk = read_devices()?;
+    let hidden = hidden_serials_in(&lsblk);
+    Ok((devices_in(lsblk), hidden))
 }
 
 fn hidden_serials_in(lsblk: &LsblkOutput) -> Vec<String> {
@@ -301,8 +304,10 @@ fn hidden_serials_in(lsblk: &LsblkOutput) -> Vec<String> {
 }
 
 pub async fn list_devices() -> Result<Vec<BlockDevice>> {
-    let lsblk = read_devices()?;
+    Ok(devices_in(read_devices()?))
+}
 
+fn devices_in(lsblk: LsblkOutput) -> Vec<BlockDevice> {
     let mut devices = Vec::new();
 
     for dev in lsblk.blockdevices {
@@ -348,7 +353,7 @@ pub async fn list_devices() -> Result<Vec<BlockDevice>> {
         });
     }
 
-    Ok(devices)
+    devices
 }
 
 /// The labels of the disk's mounted filesystems, on the disk itself or

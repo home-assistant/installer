@@ -5,11 +5,11 @@ import { mockDelay } from "./mock-delay.js";
 import { failMockOperation } from "./mock-failures.js";
 import { getPlatform } from "../utils/platform.js";
 import type {
-  BlockDevice,
   DeviceManifest,
   FlashProgress,
   FlashRequest,
   FlashResult,
+  ListedDrive,
   HaAnnouncement,
   HaSetupStatus,
   HaosRelease,
@@ -180,12 +180,12 @@ import {
 /**
  * List available block devices (SD cards, USB drives, etc.)
  */
-export async function listBlockDevices(): Promise<BlockDevice[]> {
+export async function listBlockDevices(): Promise<ListedDrive[]> {
   if (MOCK_ALLOWED && isBrowserOnly()) {
     failMockOperation("drives");
     return MOCK_BLOCK_DEVICES;
   }
-  return invoke<BlockDevice[]>("list_block_devices");
+  return invoke<ListedDrive[]>("list_block_devices");
 }
 
 /** Where the browser mock's restart hands the flow to the reloaded page */

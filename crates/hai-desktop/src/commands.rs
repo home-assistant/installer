@@ -14,7 +14,7 @@ use hai_core::keep_awake::KeepAwake;
 use hai_core::{
     BlockDevice, DeviceBackend, DeviceManifest, ExpectedDevice, FlashProgress, FlashRequest,
     FlashResult, FlashStage, HaAnnouncement, HaSetupStatus, HaosRelease, HostBackend, ImageFormat,
-    ProgressCallback, ProxmoxBackend, ProxmoxBridge, ProxmoxCredentials, ProxmoxNode,
+    ListedDrive, ProgressCallback, ProxmoxBackend, ProxmoxBridge, ProxmoxCredentials, ProxmoxNode,
     ProxmoxSession, ProxmoxStorage, ProxmoxVmConfig, ProxmoxVmResult, ReleaseSource, SystemInfo,
     UtmBackend, VmStatusInfo,
 };
@@ -122,18 +122,20 @@ pub async fn check_connection() -> Result<(), CommandError> {
 
 /// List all block devices
 #[tauri::command]
-pub async fn list_block_devices() -> Result<Vec<BlockDevice>, CommandError> {
+pub async fn list_block_devices() -> Result<Vec<ListedDrive>, CommandError> {
     list_drives(&Backend).await
 }
 
 /// Refuses without write privileges, so the drive step says how to get them
 /// before anyone picks a drive. Not retryable: they last until a restart.
-async fn list_drives(backend: &impl DeviceBackend) -> Result<Vec<BlockDevice>, CommandError> {
+/// Whether each serial is unique counts the drives the list leaves out.
+async fn list_drives(backend: &impl DeviceBackend) -> Result<Vec<ListedDrive>, CommandError> {
     backend.check_write_privileges()?;
-    backend
-        .list_devices()
+    let (devices, hidden_serials) = backend
+        .scan_drives()
         .await
-        .map_err(CommandError::from_query)
+        .map_err(CommandError::from_query)?;
+    Ok(ListedDrive::list(devices, &hidden_serials))
 }
 
 /// Restarts the app as administrator, which the drive step offers when
@@ -331,8 +333,7 @@ where
         .map_err(CommandError::from)?
         .len();
 
-    let device_list = backend.list_devices().await.map_err(CommandError::from)?;
-    let hidden_serials = backend.hidden_serials().await.map_err(CommandError::from)?;
+    let (device_list, hidden_serials) = backend.scan_drives().await.map_err(CommandError::from)?;
 
     let device = find_flash_target(
         &device_list,
@@ -2494,11 +2495,68 @@ mod mock_tests {
 
     #[tokio::test]
     async fn list_block_devices_reports_the_device_backends_drives() {
-        let ids = |devices: Vec<BlockDevice>| devices.into_iter().map(|d| d.id).collect::<Vec<_>>();
-        assert_eq!(
-            ids(list_block_devices().await.unwrap()),
-            ids(BackendMock.list_devices().await.unwrap())
-        );
+        let listed = list_block_devices().await.unwrap();
+        let ids = listed
+            .iter()
+            .map(|d| d.device.id.clone())
+            .collect::<Vec<_>>();
+        let mock = BackendMock.list_devices().await.unwrap();
+        assert_eq!(ids, mock.into_iter().map(|d| d.id).collect::<Vec<_>>());
+    }
+
+    /// Lists `devices`, with `hidden` as the serials of drives it leaves out
+    struct HiddenTwinBackend {
+        devices: Vec<BlockDevice>,
+        hidden: Vec<String>,
+    }
+
+    impl DeviceBackend for HiddenTwinBackend {
+        fn check_write_privileges(&self) -> hai_core::Result<()> {
+            Ok(())
+        }
+
+        async fn list_devices(&self) -> hai_core::Result<Vec<BlockDevice>> {
+            Ok(self.devices.clone())
+        }
+
+        async fn scan_drives(&self) -> hai_core::Result<(Vec<BlockDevice>, Vec<String>)> {
+            Ok((self.devices.clone(), self.hidden.clone()))
+        }
+
+        async fn write_image<P: ProgressCallback>(
+            &self,
+            _: &Image,
+            _: &str,
+            _: &ExpectedDevice,
+            _: bool,
+            _: &P,
+        ) -> hai_core::Result<bool> {
+            unreachable!("listing never writes")
+        }
+    }
+
+    #[tokio::test]
+    async fn listed_serials_count_the_drives_the_list_leaves_out() {
+        let devices = BackendMock.list_devices().await.unwrap();
+        let first = devices.iter().find(|d| d.serial.is_some()).unwrap().clone();
+        let backend = HiddenTwinBackend {
+            hidden: vec![first.serial.clone().unwrap()],
+            devices,
+        };
+        let listed = list_drives(&backend).await.unwrap();
+        let flag = |id: &str| {
+            listed
+                .iter()
+                .find(|d| d.device.id == id)
+                .unwrap()
+                .serial_unique
+        };
+        assert!(!flag(&first.id));
+        // Every other drive with a serial of its own stays unique
+        assert!(listed
+            .iter()
+            .filter(|d| d.device.id != first.id && d.device.serial.is_some())
+            .all(|d| d.serial_unique));
     }
 
     /// A request for `device_id` whose `expected_device` matches what the mock

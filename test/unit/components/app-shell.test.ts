@@ -83,7 +83,7 @@ function selectTargets({ withBoard = true } = {}) {
   if (withBoard) {
     wizardState.setSelection("deviceConfig", MOCK_MANIFEST.devices[0].haos);
   }
-  storeDriveSelection(CONNECTED, []);
+  storeDriveSelection(CONNECTED);
 }
 
 /** Have the flash fail with `code` before it reaches the drive. */
@@ -696,7 +696,7 @@ describe("app-shell", () => {
       minimum_storage_bytes: 1_000_000_000,
       recommended_storage_bytes: 1_000_000_000,
     });
-    storeDriveSelection(CONNECTED, []);
+    storeDriveSelection(CONNECTED);
     await goToStep(el, "confirm");
     expect(shellOf(el).querySelector("confirmation-view")).to.exist;
 
@@ -851,11 +851,13 @@ describe("app-shell", () => {
       expect(dialogOf(el).hasAttribute("open")).to.be.false;
     });
 
-    it("stops trusting the serial when the check finds a twin beside the drive", async () => {
+    it("stops trusting the serial when the check lists it as shared", async () => {
       expect(wizardState.getState().selections.driveSerialUnique).to.be.true;
       mockTauriIpc((cmd) => {
         if (cmd === "list_block_devices") {
-          return Promise.resolve([CONNECTED, { ...CONNECTED, id: "twin" }]);
+          // The backend lists both as shared
+          const shared = { ...CONNECTED, serial_unique: false };
+          return Promise.resolve([shared, { ...shared, id: "twin" }]);
         }
         throw new Error(cmd);
       });

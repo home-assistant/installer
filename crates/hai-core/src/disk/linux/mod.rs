@@ -1,5 +1,5 @@
 mod device;
 mod writer;
 
-pub use device::{hidden_serials, list_devices};
+pub use device::{list_devices, scan_drives};
 pub use writer::write_image;

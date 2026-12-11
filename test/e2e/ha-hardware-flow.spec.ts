@@ -59,6 +59,7 @@ async function addRpibootEmmc(page: Page) {
       model: null,
       serial: null,
       volumes: [],
+      serial_unique: false,
     });
   });
 }

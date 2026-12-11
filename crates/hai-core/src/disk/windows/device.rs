@@ -27,6 +27,17 @@ struct PowerShellDisk {
     is_system: Option<bool>,
     #[serde(rename = "IsBoot")]
     is_boot: Option<bool>,
+    #[serde(rename = "IsOffline")]
+    is_offline: Option<bool>,
+}
+
+impl PowerShellDisk {
+    /// Offline disks are left out of the list: Windows won't mount them, and
+    /// they include disks it took offline for a signature clash. So is a disk
+    /// that doesn't say, as Get-Disk's `IsOffline -eq $false` filter did.
+    fn listed(&self) -> bool {
+        self.is_offline == Some(false)
+    }
 }
 
 pub async fn list_devices() -> Result<Vec<BlockDevice>> {
@@ -49,10 +60,42 @@ fn powershell() -> Result<PathBuf> {
     Ok(system.join(r"WindowsPowerShell\v1.0\powershell.exe"))
 }
 
-pub(super) fn list_devices_sync() -> Result<Vec<BlockDevice>> {
+/// The listed disks, and the serials of the attached disks left out, from
+/// one Get-Disk run.
+pub async fn scan_drives() -> Result<(Vec<BlockDevice>, Vec<String>)> {
+    let (listed, hidden): (Vec<_>, Vec<_>) =
+        read_disks()?.into_iter().partition(PowerShellDisk::listed);
+    let hidden = hidden
+        .iter()
+        .filter_map(|disk| disk_serial(&disk_path(disk.number)))
+        .collect();
+    Ok((devices_in(listed), hidden))
+}
+
+fn disk_path(number: u32) -> String {
+    format!("\\\\.\\PhysicalDrive{number}")
+}
+
+/// The serial from the same descriptor as the opened-handle check. Get-Disk
+/// can format its serial differently. No read/write access is requested.
+fn disk_serial(path: &str) -> Option<String> {
+    use std::os::windows::fs::OpenOptionsExt;
+    std::fs::OpenOptions::new()
+        .access_mode(0)
+        .open(path)
+        .ok()
+        .and_then(|device| {
+            crate::disk::windows_serial::read_serial(&device)
+                .ok()
+                .flatten()
+        })
+}
+
+/// Every disk Get-Disk reports, offline ones included.
+fn read_disks() -> Result<Vec<PowerShellDisk>> {
     // Use PowerShell to get disk information in JSON format
     let script = r#"
-        Get-Disk | Where-Object { $_.IsOffline -eq $false } | Select-Object Number, FriendlyName, Size, MediaType, BusType, IsSystem, IsBoot | ConvertTo-Json -Compress
+        Get-Disk | Select-Object Number, FriendlyName, Size, MediaType, BusType, IsSystem, IsBoot, IsOffline | ConvertTo-Json -Compress
     "#;
 
     let output = Command::new(powershell()?)
@@ -77,13 +120,23 @@ pub(super) fn list_devices_sync() -> Result<Vec<BlockDevice>> {
     }
 
     // PowerShell returns a single object (not array) if there's only one disk
-    let disks: Vec<PowerShellDisk> = if stdout.starts_with('[') {
-        serde_json::from_str(stdout)?
+    if stdout.starts_with('[') {
+        Ok(serde_json::from_str(stdout)?)
     } else {
-        let single: PowerShellDisk = serde_json::from_str(stdout)?;
-        vec![single]
-    };
+        Ok(vec![serde_json::from_str(stdout)?])
+    }
+}
 
+pub(super) fn list_devices_sync() -> Result<Vec<BlockDevice>> {
+    Ok(devices_in(
+        read_disks()?
+            .into_iter()
+            .filter(PowerShellDisk::listed)
+            .collect(),
+    ))
+}
+
+fn devices_in(disks: Vec<PowerShellDisk>) -> Vec<BlockDevice> {
     let mut volumes = super::volumes::volume_names();
     let mut devices = Vec::new();
 
@@ -111,19 +164,8 @@ pub(super) fn list_devices_sync() -> Result<Vec<BlockDevice>> {
             .unwrap_or_else(|| format!("Disk {}", disk.number));
         let (vendor, model) = parse_friendly_name(&friendly_name);
 
-        let id = format!("\\\\.\\PhysicalDrive{}", disk.number);
-        // Use the same descriptor as the opened-handle check. Get-Disk can
-        // format its serial differently. No read/write access is requested.
-        use std::os::windows::fs::OpenOptionsExt;
-        let serial = std::fs::OpenOptions::new()
-            .access_mode(0)
-            .open(&id)
-            .ok()
-            .and_then(|device| {
-                crate::disk::windows_serial::read_serial(&device)
-                    .ok()
-                    .flatten()
-            });
+        let id = disk_path(disk.number);
+        let serial = disk_serial(&id);
         devices.push(BlockDevice {
             id,
             name: friendly_name,
@@ -137,7 +179,7 @@ pub(super) fn list_devices_sync() -> Result<Vec<BlockDevice>> {
         });
     }
 
-    Ok(devices)
+    devices
 }
 
 fn determine_device_type(disk: &PowerShellDisk) -> DeviceType {
@@ -215,7 +257,22 @@ pub(crate) fn parse_friendly_name(name: &str) -> (Option<String>, Option<String>
 
 #[cfg(test)]
 mod tests {
-    use super::{parse_friendly_name, powershell};
+    use super::{parse_friendly_name, powershell, PowerShellDisk};
+
+    #[test]
+    fn offline_disks_are_left_out_of_the_list() {
+        let disks: Vec<PowerShellDisk> = serde_json::from_str(
+            r#"[{"Number":1,"IsOffline":false},{"Number":2,"IsOffline":true},{"Number":3}]"#,
+        )
+        .unwrap();
+        let listed: Vec<u32> = disks
+            .iter()
+            .filter(|disk| disk.listed())
+            .map(|disk| disk.number)
+            .collect();
+        // A disk that doesn't say is left out, as before
+        assert_eq!(listed, [1]);
+    }
 
     #[test]
     fn powershell_comes_from_the_system_directory() {

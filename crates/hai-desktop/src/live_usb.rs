@@ -205,8 +205,7 @@ async fn write_to_usb<P: ProgressCallback>(
 ) -> Result<bool, CommandError> {
     Backend.check_write_privileges()?;
     let image_size = std::fs::metadata(image)?.len();
-    let devices = Backend.list_devices().await?;
-    let hidden_serials = Backend.hidden_serials().await?;
+    let (devices, hidden_serials) = Backend.scan_drives().await?;
     let device = find_live_usb_target(&devices, &hidden_serials, device_id, expected, image_size)?;
     Backend
         .write_image(

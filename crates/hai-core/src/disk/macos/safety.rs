@@ -47,7 +47,7 @@ pub(super) struct PhysicalStore {
 }
 
 impl DiskInfo {
-    fn is_physical_whole_disk(&self) -> bool {
+    pub(super) fn is_physical_whole_disk(&self) -> bool {
         self.whole_disk
             && matches!(
                 self.virtual_or_physical.as_deref(),

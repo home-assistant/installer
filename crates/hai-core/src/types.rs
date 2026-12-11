@@ -35,6 +35,53 @@ pub struct BlockDevice {
     pub volumes: Vec<String>,
 }
 
+/// A drive as the drive step lists it.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct ListedDrive {
+    #[serde(flatten)]
+    pub device: BlockDevice,
+    /// No other attached drive reports this drive's serial, counting those
+    /// the list leaves out, such as read-only, offline or system disks, and
+    /// none could be its twin with a serial not read yet. Only then may a
+    /// write follow the drive to another path.
+    pub serial_unique: bool,
+}
+
+impl ListedDrive {
+    /// `devices` with whether each one's serial is unique among them and
+    /// `hidden_serials`, the serials of attached drives `devices` leaves out.
+    /// A drive of the same size, model and vendor without a serial counts as
+    /// a twin: its serial may only be unreadable for now, as with a drive
+    /// just plugged in, and read by the time of the write.
+    pub fn list(devices: Vec<BlockDevice>, hidden_serials: &[String]) -> Vec<Self> {
+        let unique: Vec<bool> = devices
+            .iter()
+            .map(|device| {
+                device.serial.as_ref().is_some_and(|serial| {
+                    !hidden_serials.contains(serial)
+                        && !devices.iter().any(|other| {
+                            other.id != device.id
+                                && (other.serial.as_ref() == Some(serial)
+                                    || (other.serial.is_none()
+                                        && other.size == device.size
+                                        && other.model == device.model
+                                        && other.vendor == device.vendor))
+                        })
+                })
+            })
+            .collect();
+        devices
+            .into_iter()
+            .zip(unique)
+            .map(|(device, serial_unique)| Self {
+                device,
+                serial_unique,
+            })
+            .collect()
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "snake_case")]
 #[cfg_attr(test, derive(ts_rs::TS))]
@@ -707,6 +754,73 @@ mod tests {
             serial: serial.map(Into::into),
             volumes: Vec::new(),
         }
+    }
+
+    #[test]
+    fn a_listed_serial_is_unique_only_when_no_other_drive_reports_it() {
+        let flags = |devices: &[BlockDevice], hidden: &[&str]| {
+            let hidden: Vec<String> = hidden.iter().map(|s| s.to_string()).collect();
+            ListedDrive::list(devices.to_vec(), &hidden)
+                .into_iter()
+                .map(|d| (d.device.id, d.serial_unique))
+                .collect::<Vec<_>>()
+        };
+        let a = stick("a", Some("SER-1"));
+        let b = stick("b", Some("SER-2"));
+        // Another kind of drive, which reports no serial
+        let none = BlockDevice {
+            model: Some("Other".into()),
+            ..stick("c", None)
+        };
+        assert_eq!(
+            flags(&[a.clone(), b.clone(), none.clone()], &[]),
+            [("a".into(), true), ("b".into(), true), ("c".into(), false)]
+        );
+        // A twin with the same serial, whatever its size, model or vendor
+        let twin = BlockDevice {
+            id: "twin".into(),
+            size: 1,
+            model: None,
+            vendor: None,
+            ..a.clone()
+        };
+        assert_eq!(
+            flags(&[a.clone(), b.clone(), twin], &[]),
+            [
+                ("a".into(), false),
+                ("b".into(), true),
+                ("twin".into(), false)
+            ]
+        );
+        // A twin the list leaves out, such as a read-only or offline disk
+        assert_eq!(
+            flags(&[a.clone(), b.clone()], &["SER-1"]),
+            [("a".into(), false), ("b".into(), true)]
+        );
+        // A look-alike whose serial isn't read yet may be a twin. One that
+        // differs in size, model or vendor can't be.
+        let unread = stick("unread", None);
+        assert_eq!(
+            flags(&[a.clone(), unread], &[]),
+            [("a".into(), false), ("unread".into(), false)]
+        );
+        let other_size = BlockDevice {
+            size: 1,
+            ..stick("other", None)
+        };
+        assert_eq!(
+            flags(&[a, other_size], &[]),
+            [("a".into(), true), ("other".into(), false)]
+        );
+    }
+
+    #[test]
+    fn a_listed_drive_serializes_flat() {
+        let listed = &ListedDrive::list(vec![stick("a", Some("SER-1"))], &[])[0];
+        let json = serde_json::to_value(listed).unwrap();
+        assert_eq!(json["id"], "a");
+        assert_eq!(json["serial"], "SER-1");
+        assert_eq!(json["serial_unique"], true);
     }
 
     /// Selected while no other attached drive reported its serial
