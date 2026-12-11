@@ -29,7 +29,7 @@ describe("utils/external-url", () => {
     return opened;
   }
 
-  it("falls back to window.open when Tauri openUrl is unavailable", async () => {
+  it("uses window.open when not running in the desktop app", async () => {
     expect(
       await openedWithFallback([
         "https://www.home-assistant.io/",

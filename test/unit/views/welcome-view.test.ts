@@ -179,7 +179,7 @@ describe("welcome-view", () => {
             return found;
           case "check_ha_onboarded":
             return onboarded[(args as { ipAddress: string }).ipAddress] ?? null;
-          case "plugin:opener|open_url":
+          case "open_url":
             opened.push((args as { url: string }).url);
             return undefined;
           default:
