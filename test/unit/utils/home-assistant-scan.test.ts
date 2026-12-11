@@ -2,6 +2,7 @@ import { expect, waitUntil } from "@open-wc/testing";
 import type { ReactiveController, ReactiveControllerHost } from "lit";
 import type { HaAnnouncement } from "../../../src/api/types.js";
 import {
+  forgetFoundHomeAssistants,
   HomeAssistantScan,
   SCAN_INTERVAL_MS,
 } from "../../../src/utils/home-assistant-scan.js";
@@ -107,6 +108,7 @@ describe("home-assistant-scan", () => {
 
   afterEach(() => {
     scan.hostDisconnected();
+    forgetFoundHomeAssistants();
     window.setTimeout = setTimeout;
     restoreTauriIpc();
   });
@@ -397,6 +399,35 @@ describe("home-assistant-scan", () => {
       "192.0.2.50",
       "192.0.2.20:8124",
     ]);
+  });
+
+  it("starts with what it found while shown before, and looks again", async () => {
+    const lookup = deferred<HaAnnouncement[]>();
+    network([[homeAssistant("192.0.2.20:8123")], lookup.promise], {
+      "192.0.2.20:8123": [true],
+    });
+    scan.hostConnected();
+    await looked();
+    scan.hostDisconnected();
+
+    const shownAgain = new HomeAssistantScan(new Host());
+    shownAgain.hostConnected();
+    await settle();
+    expect(shownAgain.found).to.deep.equal([
+      {
+        address: "192.0.2.20:8123",
+        url: "http://192.0.2.20:8123/",
+        name: "Home",
+        state: "onboarded",
+      },
+    ]);
+
+    lookup.resolve([
+      homeAssistant("192.0.2.20:8123"),
+      homeAssistant("192.0.2.30:8123", "Cabin"),
+    ]);
+    await waitUntil(() => shownAgain.found.length === 2);
+    shownAgain.hostDisconnected();
   });
 
   it("stops looking once its host is gone", async () => {
