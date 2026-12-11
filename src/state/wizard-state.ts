@@ -8,6 +8,7 @@ import type {
   WifiConfig,
 } from "../api/types.js";
 import {
+  usesRpiboot,
   writesInstaller,
   type HaHardwareId,
   type YellowModuleId,
@@ -44,6 +45,11 @@ export interface WizardSelections {
   haHardware?: HaHardwareId;
   /** The Yellow's compute modules the catalog offers, each with its storage config. */
   yellowModules?: { id: YellowModuleId; config: HaosConfig }[];
+  /**
+   * The Yellow's compute module was used before, so it is reinstalled over
+   * USB-C; a new one can start the installer from a USB flash drive.
+   */
+  yellowReinstall?: boolean;
   /** Device id of the selected drive; also the path sent to the backend. */
   drive?: string;
   /** Rest of the selected drive's identity, kept so it can be re-verified. */
@@ -219,11 +225,12 @@ const FLOW_STEPS: Record<WizardFlow, WizardStep[]> = {
       () => localize("state.wizard_state.select_module"),
       (selections) => !!selections.yellowModules?.length
     ),
-    // Only for the CM5, which takes setting up before its eMMC shows up
+    // Only for a module written with rpiboot, which takes setting up before
+    // its eMMC shows up
     localizedStep(
       "connect",
       () => localize("state.wizard_state.connect_device"),
-      (selections) => selections.haHardware === "yellow-cm5"
+      (selections) => usesRpiboot(selections.haHardware)
     ),
     localizedStep("drive", () => localize("state.wizard_state.select_drive")),
     wifiStep,

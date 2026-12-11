@@ -22,11 +22,18 @@ const cancel = (page: Page) =>
 const reinstallDialog = (page: Page) =>
   page.locator("ha-hardware-device-selection-view info-dialog");
 
-/** Picks `device`, going on past the reinstall dialog it opens. */
-async function pickDevice(page: Page, device: string) {
+/**
+ * Picks `device`, going on past the reinstall dialog it opens. The Yellow's
+ * offers Install for a new compute module next to Reinstall.
+ */
+async function pickDevice(
+  page: Page,
+  device: string,
+  action = device === "ha-yellow" ? "Install" : "Reinstall"
+) {
   await page.locator(`device-card[value="${device}"]`).click();
   await reinstallDialog(page)
-    .getByRole("button", { name: /^(Reinstall|Install)$/ })
+    .getByRole("button", { name: action, exact: true })
     .click();
 }
 
@@ -151,6 +158,51 @@ test.describe("Home Assistant hardware flow", () => {
     await expect(next(page)).toHaveCount(0);
     await pickModule(page, "yellow-cm4");
     await expect(page.locator("drive-selection-view")).toBeVisible();
+  });
+
+  test("a Yellow with a CM4 that was used before is connected over USB-C", async ({
+    page,
+  }) => {
+    await openHaHardware(page);
+    const shot = (step: string) =>
+      flowScreenshot(page, "ha-yellow-cm4-reinstall", step);
+    await page.locator('device-card[value="ha-yellow"]').click();
+    // Two ways to go on, so the close button is the way back
+    await expect(
+      reinstallDialog(page).getByRole("button", {
+        name: "Install",
+        exact: true,
+      })
+    ).toBeVisible();
+    await expect(
+      reinstallDialog(page).getByRole("button", { name: "Go back" })
+    ).toHaveCount(0);
+    await shot("dialog");
+    await reinstallDialog(page)
+      .getByRole("button", { name: "Reinstall", exact: true })
+      .click();
+
+    const modules = page.locator("ha-hardware-module-selection-view");
+    await expect(modules.locator("option-card")).toHaveCount(2);
+    await expect(
+      modules.locator('option-card[value="yellow-cm4-rpiboot"]')
+    ).toContainText("over USB-C");
+    await shot("module");
+    await pickModule(page, "yellow-cm4-rpiboot");
+    await expect(
+      page.locator("ha-hardware-connect-instructions")
+    ).toContainText("Set jumper JP1 to USB");
+
+    // A new module starts the installer from a USB flash drive instead
+    await back(page).click();
+    await back(page).click();
+    await pickDevice(page, "ha-yellow", "Install");
+    await expect(
+      modules.locator('option-card[value="yellow-cm4"]')
+    ).toContainText("USB flash drive");
+    await expect(
+      modules.locator('option-card[value="yellow-cm4-rpiboot"]')
+    ).toHaveCount(0);
   });
 
   test("the Yellow with a CM5 lists the module's eMMC first, without picking it", async ({
