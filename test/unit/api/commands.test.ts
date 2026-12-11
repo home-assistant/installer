@@ -76,7 +76,7 @@ describe("api/commands", () => {
             device_id: "/dev/mock",
             board: "rpi5-64",
             verify: true,
-            expected_device: {},
+            expected_device: { serial_unique: false },
           },
           onProgress,
           "flash-test"

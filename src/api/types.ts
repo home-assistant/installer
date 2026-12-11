@@ -133,7 +133,14 @@ wifi?: WifiConfig | null, };
 
 export type WifiConfig = { ssid: string, password: string, };
 
-export type ExpectedDevice = { size?: number | null, model?: string | null, vendor?: string | null, serial?: string | null, };
+export type ExpectedDevice = { size?: number | null, model?: string | null, vendor?: string | null, serial?: string | null,
+/**
+ * No other attached drive reported `serial` when the user selected this
+ * one. A drive is followed to another path only then: a twin attached
+ * at the time could otherwise be taken for it once the selected drive
+ * is gone. Omitted means it wasn't, so the drive is never followed.
+ */
+serial_unique: boolean, };
 
 export type HaosRelease = {
 /**

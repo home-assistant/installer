@@ -83,7 +83,7 @@ function selectTargets({ withBoard = true } = {}) {
   if (withBoard) {
     wizardState.setSelection("deviceConfig", MOCK_MANIFEST.devices[0].haos);
   }
-  storeDriveSelection(CONNECTED);
+  storeDriveSelection(CONNECTED, []);
 }
 
 /** Have the flash fail with `code` before it reaches the drive. */
@@ -696,7 +696,7 @@ describe("app-shell", () => {
       minimum_storage_bytes: 1_000_000_000,
       recommended_storage_bytes: 1_000_000_000,
     });
-    storeDriveSelection(CONNECTED);
+    storeDriveSelection(CONNECTED, []);
     await goToStep(el, "confirm");
     expect(shellOf(el).querySelector("confirmation-view")).to.exist;
 
@@ -849,6 +849,30 @@ describe("app-shell", () => {
       );
       expect(wizardState.currentStep!.id).to.equal("drive");
       expect(dialogOf(el).hasAttribute("open")).to.be.false;
+    });
+
+    it("stops trusting the serial when the check finds a twin beside the drive", async () => {
+      expect(wizardState.getState().selections.driveSerialUnique).to.be.true;
+      mockTauriIpc((cmd) => {
+        if (cmd === "list_block_devices") {
+          return Promise.resolve([CONNECTED, { ...CONNECTED, id: "twin" }]);
+        }
+        throw new Error(cmd);
+      });
+
+      fireEvent(shellOf(el), "wizard-next");
+      await waitForDialogOpen(el);
+
+      // The drive is still there, so the install goes on, but the write may
+      // no longer follow it to another path: the twin could be taken for it
+      expect(wizardState.getState().selections.drive).to.equal(CONNECTED.id);
+      expect(wizardState.getState().selections.driveSerialUnique).to.be.false;
+    });
+
+    it("keeps trusting the serial when the check finds no twin", async () => {
+      fireEvent(shellOf(el), "wizard-next");
+      await waitForDialogOpen(el);
+      expect(wizardState.getState().selections.driveSerialUnique).to.be.true;
     });
 
     it("explains going back when the drive could not be checked", async () => {

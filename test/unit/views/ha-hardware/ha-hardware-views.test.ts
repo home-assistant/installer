@@ -218,7 +218,7 @@ describe("Home Assistant hardware views", () => {
 
     it("keeps the compute module when the Yellow is picked again", async () => {
       select("yellow-cm5", "Home Assistant Yellow with CM5");
-      storeDriveSelection(MOCK_BLOCK_DEVICES[2]);
+      storeDriveSelection(MOCK_BLOCK_DEVICES[2], []);
       const el = await fixture(
         html`<ha-hardware-device-selection-view></ha-hardware-device-selection-view>`
       );
@@ -286,7 +286,7 @@ describe("Home Assistant hardware views", () => {
 
     it("forgets the drive when switching to another device", async () => {
       select("yellow-cm4", "Home Assistant Yellow with CM4");
-      storeDriveSelection(MOCK_BLOCK_DEVICES[2]);
+      storeDriveSelection(MOCK_BLOCK_DEVICES[2], []);
       const el = await fixture(
         html`<ha-hardware-device-selection-view></ha-hardware-device-selection-view>`
       );
@@ -303,7 +303,7 @@ describe("Home Assistant hardware views", () => {
     it("forgets the drive when the previous device was cleared", async () => {
       // A catalog refresh can drop the selected device but leave its drive
       select("blue", "Home Assistant Blue");
-      storeDriveSelection(MOCK_BLOCK_DEVICES[2]);
+      storeDriveSelection(MOCK_BLOCK_DEVICES[2], []);
       wizardState.setSelection("haHardware", undefined);
       const el = await fixture(
         html`<ha-hardware-device-selection-view></ha-hardware-device-selection-view>`
@@ -371,7 +371,7 @@ describe("Home Assistant hardware views", () => {
         html`<ha-hardware-module-selection-view></ha-hardware-module-selection-view>`
       );
       pick(el, "yellow-cm4");
-      storeDriveSelection(MOCK_BLOCK_DEVICES[2]);
+      storeDriveSelection(MOCK_BLOCK_DEVICES[2], []);
 
       pick(el, "yellow-cm4");
       expect(wizardState.getState().selections.drive).to.equal(
@@ -692,7 +692,7 @@ describe("Home Assistant hardware views", () => {
 
   it("flashes the installer board and says so", async () => {
     select("yellow-cm4", "Home Assistant Yellow with CM4");
-    storeDriveSelection(MOCK_BLOCK_DEVICES[2]);
+    storeDriveSelection(MOCK_BLOCK_DEVICES[2], []);
     const requests: FlashRequest[] = [];
     mockTauriIpc((command, args) => {
       expect(command).to.equal("flash_image");

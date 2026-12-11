@@ -52,6 +52,8 @@ export interface WizardSelections {
   driveModel?: string;
   driveVendor?: string;
   driveSerial?: string;
+  /** No other attached drive reported `driveSerial` when it was selected. */
+  driveSerialUnique?: boolean;
   /** Shown as the drive's icon on the confirmation screen. */
   driveType?: DeviceType;
   /** The current drive picker has scanned, so a drive it kept is connected. */

@@ -206,11 +206,13 @@ async fn write_to_usb<P: ProgressCallback>(
     Backend.check_write_privileges()?;
     let image_size = std::fs::metadata(image)?.len();
     let devices = Backend.list_devices().await?;
-    find_live_usb_target(&devices, device_id, expected, image_size)?;
+    let hidden_serials = Backend.hidden_serials().await?;
+    let device = find_live_usb_target(&devices, &hidden_serials, device_id, expected, image_size)?;
     Backend
         .write_image(
             &hai_core::disk::Image::new(image),
-            device_id,
+            // Where the stick is now, if it got another path since it was selected
+            &device.id,
             expected,
             true,
             progress,
@@ -223,24 +225,25 @@ async fn write_to_usb<P: ProgressCallback>(
 ///
 /// The safety gate before writing, like `find_flash_target` for the regular flash: the
 /// device must be removable, still the drive the user selected, and big enough for `image_size`.
+/// A stick that got another path is found there by its serial.
 #[cfg_attr(feature = "mock", allow(dead_code))]
 fn find_live_usb_target<'a>(
     devices: &'a [BlockDevice],
+    hidden_serials: &[String],
     device_id: &str,
     expected: &ExpectedDevice,
     image_size: u64,
 ) -> Result<&'a BlockDevice, CommandError> {
-    let device = devices
-        .iter()
-        .find(|d| d.id == device_id)
-        .ok_or_else(|| hai_core::Error::DeviceNotFound(device_id.into()))?;
-    if !expected.matches(device) {
+    let Some(device) = expected.find(devices, device_id, hidden_serials) else {
+        if !devices.iter().any(|d| d.id == device_id) {
+            return Err(hai_core::Error::DeviceNotFound(device_id.into()).into());
+        }
         return Err(CommandError::new(
             "device_not_found",
             "The USB stick is no longer the one you selected. Select it again.",
             false,
         ));
-    }
+    };
     if !device.removable {
         return Err(CommandError::drive_in_system_use());
     }
@@ -721,7 +724,8 @@ mod tests {
     fn live_usb_target_accepts_the_same_removable_drive_with_room() {
         let devices = [drive("usb", 2_000_000_000, true)];
         let found =
-            find_live_usb_target(&devices, "usb", &expected(&devices[0]), 1_000_000_000).unwrap();
+            find_live_usb_target(&devices, &[], "usb", &expected(&devices[0]), 1_000_000_000)
+                .unwrap();
         assert_eq!(found.id, "usb");
     }
 
@@ -731,7 +735,7 @@ mod tests {
         let stick = drive(r"\\.\PhysicalDrive7", 2_000_000_000, true);
         let devices = [fixed.clone(), stick.clone()];
         let refused = |id: &str, expected: &ExpectedDevice, image_size: u64| {
-            let error = find_live_usb_target(&devices, id, expected, image_size).unwrap_err();
+            let error = find_live_usb_target(&devices, &[], id, expected, image_size).unwrap_err();
             assert!(!error.message.contains("sdq"), "{error}");
             assert!(!error.message.contains("PhysicalDrive7"), "{error}");
             error.code
@@ -757,7 +761,34 @@ mod tests {
             refused(&stick.id, &expected(&stick), 3_000_000_000),
             "image_too_large"
         );
-        assert_eq!(refused("gone", &expected(&stick), 1), "device_not_found");
+        let mut unplugged = expected(&stick);
+        unplugged.serial = Some("SN-9".into());
+        assert_eq!(refused("gone", &unplugged, 1), "device_not_found");
+    }
+
+    #[test]
+    fn live_usb_target_follows_the_stick_to_its_new_path() {
+        let stick = drive(r"\\.\PhysicalDrive7", 2_000_000_000, true);
+        let moved = BlockDevice {
+            id: r"\\.\PhysicalDrive8".into(),
+            ..stick.clone()
+        };
+        let devices = [moved.clone()];
+        let found = find_live_usb_target(&devices, &[], &stick.id, &expected(&stick), 1).unwrap();
+        assert_eq!(found.id, moved.id);
+
+        // Still only ever a removable drive with room for the image
+        let fixed = BlockDevice {
+            removable: false,
+            ..moved.clone()
+        };
+        let refused = |devices: &[BlockDevice], image_size| {
+            find_live_usb_target(devices, &[], &stick.id, &expected(&stick), image_size)
+                .unwrap_err()
+                .code
+        };
+        assert_eq!(refused(&[fixed], 1), "drive_in_system_use");
+        assert_eq!(refused(&[moved], 3_000_000_000), "image_too_large");
     }
 
     fn drive(id: &str, size: u64, removable: bool) -> BlockDevice {
@@ -779,6 +810,7 @@ mod tests {
             model: device.model.clone(),
             vendor: device.vendor.clone(),
             serial: device.serial.clone(),
+            serial_unique: true,
         }
     }
 

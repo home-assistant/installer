@@ -404,6 +404,14 @@ impl DeviceBackend for Backend {
         list_devices().await
     }
 
+    async fn hidden_serials(&self) -> Result<Vec<String>> {
+        #[cfg(target_os = "linux")]
+        return imp::hidden_serials().await;
+
+        #[cfg(not(target_os = "linux"))]
+        Ok(Vec::new())
+    }
+
     async fn write_image<P: ProgressCallback>(
         &self,
         image: &Image,
@@ -439,6 +447,7 @@ mod tests {
             model: device.model.clone(),
             vendor: device.vendor.clone(),
             serial: device.serial.clone(),
+            serial_unique: true,
         }
     }
 

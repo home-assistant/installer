@@ -110,6 +110,13 @@ pub trait DeviceBackend {
     /// List block devices, subject to platform-specific filtering.
     async fn list_devices(&self) -> Result<Vec<BlockDevice>>;
 
+    /// Serials of attached drives that `list_devices` leaves out, such as
+    /// read-only ones. A drive that moved can't be told from one of these.
+    /// Defaults to none for backends that list every drive.
+    async fn hidden_serials(&self) -> Result<Vec<String>> {
+        Ok(Vec::new())
+    }
+
     /// Write an image to the device with this id, reporting progress, and
     /// eject it. Whether it was ejected; if not, the user has to.
     ///

@@ -11,6 +11,8 @@ import {
   getDriveFit,
   isComputeModuleEmmc,
   readDriveSelection,
+  expectedDevice,
+  serialIsUnique,
   storeDriveSelection,
 } from "../../../src/utils/drive-selection.js";
 
@@ -154,10 +156,10 @@ describe("drive-selection", () => {
 
   it("stores the full identity, not just the path", () => {
     const drive = makeDrive();
-    storeDriveSelection(drive);
+    storeDriveSelection(drive, []);
 
     expect(readDriveSelection(wizardState.getState().selections)).to.deep.equal(
-      driveIdentity(drive)
+      { ...driveIdentity(drive), serialUnique: true }
     );
     // Shown as the drive's icon on the confirmation screen
     expect(wizardState.getState().selections.driveType).to.equal("usb_drive");
@@ -165,12 +167,41 @@ describe("drive-selection", () => {
     expect(wizardState.getState().selections.driveType).to.be.undefined;
   });
 
+  it("records whether another attached drive reported the selected serial", () => {
+    const drive = makeDrive();
+    const selectedUnique = () =>
+      expectedDevice(readDriveSelection(wizardState.getState().selections)!)
+        .serial_unique;
+
+    storeDriveSelection(drive, [
+      drive,
+      makeDrive({ id: "/dev/sdb", serial: "STICK-B" }),
+    ]);
+    expect(selectedUnique()).to.be.true;
+
+    // A twin counts even when it can't be picked: fixed, or too small
+    for (const twin of [
+      makeDrive({ id: "/dev/sdb" }),
+      makeDrive({ id: "/dev/sdb", removable: false, size: 1 }),
+    ]) {
+      storeDriveSelection(drive, [drive, twin]);
+      expect(selectedUnique()).to.be.false;
+    }
+
+    // Without a serial there is nothing to follow it by
+    expect(serialIsUnique(makeDrive({ serial: null }), [])).to.be.false;
+    // A selection stored without the flag never lets the backend follow it
+    expect(expectedDevice(driveIdentity(drive)).serial_unique).to.be.false;
+    clearDriveSelection();
+    expect(wizardState.getState().selections.driveSerialUnique).to.be.undefined;
+  });
+
   it("clears the serial when clearing or replacing the selection", () => {
-    storeDriveSelection(makeDrive());
+    storeDriveSelection(makeDrive(), []);
     clearDriveSelection();
     expect(wizardState.getState().selections.driveSerial).to.be.undefined;
-    storeDriveSelection(makeDrive());
-    storeDriveSelection(makeDrive({ serial: null }));
+    storeDriveSelection(makeDrive(), []);
+    storeDriveSelection(makeDrive({ serial: null }), []);
     expect(readDriveSelection(wizardState.getState().selections)?.serial).to.be
       .undefined;
   });

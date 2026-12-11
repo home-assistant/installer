@@ -8,7 +8,10 @@ import {
   type FlashProgress,
   type FlashStage,
 } from "../../api/index.js";
-import { readDriveSelection } from "../../utils/drive-selection.js";
+import {
+  expectedDevice,
+  readDriveSelection,
+} from "../../utils/drive-selection.js";
 import {
   installerError,
   isDriveFailure,
@@ -62,17 +65,7 @@ export class LiveUsbProgressView extends FlashProgressView {
         );
       }
       const ejected = await this._runStoppable((attempt) =>
-        createLiveUsb(
-          drive.id,
-          {
-            size: drive.size,
-            model: drive.model,
-            vendor: drive.vendor,
-            serial: drive.serial,
-          },
-          onProgress,
-          attempt
-        )
+        createLiveUsb(drive.id, expectedDevice(drive), onProgress, attempt)
       );
       throwIfCancelled(signal);
       wizardState.setSelection("driveEjected", ejected);
