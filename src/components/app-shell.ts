@@ -48,7 +48,7 @@ import {
   readDriveSelection,
 } from "../utils/drive-selection.js";
 import { logFrontendError } from "../utils/diagnostics.js";
-import type { HAIEvent } from "../utils/fire-event.js";
+import { fireEvent, type HAIEvent } from "../utils/fire-event.js";
 import { homeAssistantUrl } from "../utils/external-url.js";
 
 export type ViewName =
@@ -563,9 +563,16 @@ export class AppShell extends LitElement {
     if (step?.install && this._installError) {
       const detour = this._installDetour(step.install);
       if (detour) {
-        // Log in again and carry on, or change the choice that failed
+        // Log in again and carry on, or change the choice that failed. Next
+        // turns into the Next of that step in the same place, which must not
+        // take the rest of this double-click: it would go on with the choice
+        // the user came back to change.
+        const label = this._getNextLabel(step);
         this._resetErrorState();
         this._goToStep(detour.step);
+        if (this._getNextLabel(this._step) !== label) {
+          this._holdNextRepeatClicks();
+        }
       } else if (this._installRetryable) {
         this._installError = false;
         this._stepView?.retry?.();
@@ -611,11 +618,30 @@ export class AppShell extends LitElement {
 
     if (wizardState.isLastStep) {
       this._close();
-    } else if (skipIndex >= 0) {
+      return;
+    }
+
+    // What Next does now, before it goes on: ordinary Next-to-Next steps
+    // keep this label and a fast click must still advance every time, same
+    // as Back. Only a transition that changes it (Skip turning into Close,
+    // Next turning into Install, say) puts something else in the same
+    // place, where the rest of the same double-click was meant for what it
+    // was.
+    const label = this._getNextLabel(step);
+    if (skipIndex >= 0) {
       wizardState.goToStep(skipIndex);
     } else {
       wizardState.nextStep();
     }
+    if (this._getNextLabel(this._step) !== label) {
+      this._holdNextRepeatClicks();
+    }
+  }
+
+  /** Next takes no further clicks of the same double-click for a moment, so
+   *  it can't press whatever Next turned into in the same place */
+  private _holdNextRepeatClicks() {
+    if (this._stepView) fireEvent(this._stepView, "wizard-hold-next-repeat");
   }
 
   /**
