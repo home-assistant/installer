@@ -10,7 +10,7 @@ import { wizardState } from "../../state/wizard-state.js";
 import { clearDriveSelection } from "../../utils/drive-selection.js";
 import {
   haHardwareName,
-  offersYellowModule,
+  isYellowCm4,
   type YellowModuleId,
 } from "../../state/ha-hardware.js";
 import { goToNextStep } from "../../components/wizard-next.js";
@@ -20,8 +20,8 @@ import { renderStepHeading, stepStyles } from "../../utils/step-styles.js";
 
 /**
  * Picks the compute module in a Yellow, after the device step. Each module is
- * prepared differently, and a CM4 that was used before differently from a new
- * one, so this decides the hardware, its board and its drive.
+ * prepared differently, so this decides the hardware, its board and its
+ * drive; for a CM4, the next step asks whether it was used before.
  */
 @customElement("ha-hardware-module-selection-view")
 export class HaHardwareModuleSelectionView extends LitElement {
@@ -63,13 +63,25 @@ export class HaHardwareModuleSelectionView extends LitElement {
           "views.ha_hardware.module_selection_view.compute_module"
         )}
       >
-        ${this._modules().map(
-          ({ id }) => html`
+        ${this._cards().map(
+          (card) => html`
             <option-card
-              heading=${moduleName(id)}
-              description=${moduleDescription(id)}
+              heading=${
+                card === "cm4"
+                  ? localize("views.ha_hardware.module_selection_view.cm4")
+                  : localize("views.ha_hardware.module_selection_view.cm5")
+              }
+              description=${
+                card === "cm4"
+                  ? localize(
+                      "views.ha_hardware.module_selection_view.cm4_description"
+                    )
+                  : localize(
+                      "views.ha_hardware.module_selection_view.cm5_description"
+                    )
+              }
               icon="chip"
-              .value=${id}
+              .value=${card}
               @click=${this._onPickModule}
             ></option-card>
           `
@@ -78,53 +90,59 @@ export class HaHardwareModuleSelectionView extends LitElement {
     `;
   }
 
-  /** The modules the catalog has, with the CM4 as the dialog's answer has it. */
+  /** The modules the catalog has, in either of their ways to be written. */
   private _modules() {
-    const { yellowModules, yellowReinstall } =
-      wizardState.getState().selections;
-    return (yellowModules ?? []).filter(({ id }) =>
-      offersYellowModule(id, yellowReinstall)
-    );
+    return wizardState.getState().selections.yellowModules ?? [];
+  }
+
+  /** One card per module: whether a CM4 was used is asked on the next step. */
+  private _cards(): ("cm4" | "cm5")[] {
+    const ids = this._modules().map(({ id }) => id);
+    return [
+      ...(ids.some((id) => isYellowCm4(id)) ? (["cm4"] as const) : []),
+      ...(ids.includes("yellow-cm5") ? (["cm5"] as const) : []),
+    ];
   }
 
   private _onPickModule(e: Event) {
-    const id = (e.currentTarget as OptionCard).value;
-    const module = this._modules().find((module) => module.id === id);
-    if (!module) return;
-    const previous = wizardState.getState().selections.haHardware;
-    wizardState.setSelections({
-      haHardware: module.id,
-      deviceName: haHardwareName(module.id),
-      deviceConfig: module.config,
-    });
-    // A new CM4 is installed from a USB flash drive, the others on their eMMC
-    if (previous !== module.id) clearDriveSelection();
-    goToNextStep(this);
+    const card = (e.currentTarget as OptionCard).value;
+    const ids = this._modules().map(({ id }) => id);
+    const { haHardware } = wizardState.getState().selections;
+    let id: YellowModuleId | undefined;
+    if (card === "cm5") {
+      id = "yellow-cm5";
+    } else if (
+      isYellowCm4(haHardware) &&
+      ids.includes(haHardware as YellowModuleId)
+    ) {
+      // Back from the next step, keep its answer
+      id = haHardware as YellowModuleId;
+    } else {
+      // Until the next step says it is new, take the way that works for any
+      id = ids.includes("yellow-cm4-rpiboot")
+        ? "yellow-cm4-rpiboot"
+        : "yellow-cm4";
+    }
+    if (selectYellowModule(id)) goToNextStep(this);
   }
 }
 
-function moduleName(id: YellowModuleId): string {
-  switch (id) {
-    case "yellow-cm4":
-    case "yellow-cm4-rpiboot":
-      return localize("views.ha_hardware.module_selection_view.cm4");
-    case "yellow-cm5":
-      return localize("views.ha_hardware.module_selection_view.cm5");
-  }
-}
-
-function moduleDescription(id: YellowModuleId): string {
-  switch (id) {
-    case "yellow-cm4":
-      return localize(
-        "views.ha_hardware.module_selection_view.cm4_description"
-      );
-    case "yellow-cm4-rpiboot":
-    case "yellow-cm5":
-      return localize(
-        "views.ha_hardware.module_selection_view.cm5_description"
-      );
-  }
+/**
+ * Makes `id` the Yellow's module, with its name and storage config from the
+ * catalog. A new CM4 is installed from a USB drive and the others on their
+ * eMMC, so a change of way clears the drive. False if the catalog lacks it.
+ */
+export function selectYellowModule(id: YellowModuleId): boolean {
+  const { yellowModules, haHardware } = wizardState.getState().selections;
+  const module = yellowModules?.find((module) => module.id === id);
+  if (!module) return false;
+  wizardState.setSelections({
+    haHardware: module.id,
+    deviceName: haHardwareName(module.id),
+    deviceConfig: module.config,
+  });
+  if (haHardware !== module.id) clearDriveSelection();
+  return true;
 }
 
 declare global {

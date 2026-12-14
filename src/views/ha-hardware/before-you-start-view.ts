@@ -23,7 +23,7 @@ interface BeforeYouStart {
   requirements: string[];
   howItWorks: string;
   /** Back up first, with a link to how; localized content for Lit */
-  backUp: unknown;
+  backUp?: unknown;
 }
 
 /**
@@ -175,9 +175,8 @@ export class HaHardwareBeforeYouStartView extends LitElement {
           ),
         };
       case "yellow-cm4":
-        // The Yellow's dialog just said that one which came with its module
-        // is ready to use, and asked whether this one is new, so only what
-        // the install takes is left to say
+        // The step before just asked whether this one was used before, so
+        // only what the install takes is left to say
         return {
           requirements: [
             localize(
@@ -218,6 +217,7 @@ export class HaHardwareBeforeYouStartView extends LitElement {
           ),
         };
       default:
+        // A module written with rpiboot says this on its Connect step
         return undefined;
     }
   }

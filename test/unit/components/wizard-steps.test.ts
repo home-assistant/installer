@@ -26,12 +26,15 @@ const WIFI_BOARD = {
 /** Every step `flow` can show */
 function stepsOf(flow: WizardFlow): string[] {
   const steps = new Set<string>();
-  // The Yellow's compute modules add their step to the hardware flow, the
-  // CM5 one to connect it, and a new CM4 the one before it starts
-  for (const haHardware of ["yellow-cm5", "yellow-cm4"] as const) {
+  // The Yellow's compute modules add their step to the hardware flow, a CM4
+  // the one asking whether it was used, and a used one the one to connect it
+  for (const haHardware of ["yellow-cm4-rpiboot", "yellow-cm4"] as const) {
     wizardState.startFlow(flow);
     wizardState.setSelections({
-      yellowModules: [{ id: haHardware, config: WIFI_BOARD }],
+      yellowModules: [
+        { id: "yellow-cm4", config: WIFI_BOARD },
+        { id: "yellow-cm4-rpiboot", config: WIFI_BOARD },
+      ],
       haHardware,
       deviceConfig: WIFI_BOARD,
     });
@@ -143,17 +146,15 @@ describe("wizard-steps", () => {
     }
   });
 
-  it("only holds Next for the VM settings, Proxmox and the official hardware", () => {
+  it("only holds Next for the VM settings and Proxmox", () => {
     expect(wizardStep("proxmox", "connection")?.beforeNext?.until).to.equal(
       "flow"
     );
     expect(wizardStep("proxmox", "configure")?.beforeNext?.until).to.equal(
       "selections"
     );
-    // Asks whether the Yellow's compute module is new or was used before
-    expect(wizardStep("ha-hardware", "device")?.beforeNext?.until).to.equal(
-      "flow"
-    );
+    // The module step decides the Yellow's way, so picking a device asks nothing
+    expect(wizardStep("ha-hardware", "device")?.beforeNext).to.equal(undefined);
     // Asks UTM whether the name is taken, which UTM only says after the download
     expect(wizardStep("vm", "configure")?.beforeNext?.until).to.equal(
       "selections"
@@ -189,6 +190,7 @@ describe("wizard-steps", () => {
       "sbc/device",
       "ha-hardware/device",
       "ha-hardware/module",
+      "ha-hardware/used",
       "minipc/method",
       "minipc/architecture",
     ]);
@@ -276,21 +278,6 @@ describe("wizard-steps", () => {
     expect(
       wizardStep("vm", "install")!.install!.stopMessage(enabled)
     ).to.contain("nothing is left behind");
-  });
-
-  it("leaves the hardware device step only when the reinstall is confirmed", async () => {
-    const run = wizardStep("ha-hardware", "device")!.beforeNext!.run;
-    for (const answer of [true, false]) {
-      let asked = 0;
-      const view = Object.assign(document.createElement("div"), {
-        confirmReinstall: () => {
-          asked++;
-          return Promise.resolve(answer);
-        },
-      }) as unknown as WizardStepView;
-      expect(await run(view)).to.equal(answer);
-      expect(asked).to.equal(1);
-    }
   });
 
   describe("booting the mini PC from USB", () => {
