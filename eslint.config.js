@@ -48,6 +48,9 @@ export default [
       ...litConfigs["flat/all"].rules,
       "lit/attribute-value-entities": "off",
       "lit/no-template-map": "off",
+      // The accessor keyword is for standard decorators, and tsconfig.json
+      // uses experimentalDecorators
+      "lit/missing-accessor-keyword": "off",
       // WebKit drops a list's semantics once it has list-style: none, so the
       // styled lists say role="list" on purpose
       "lit-a11y/no-redundant-role": "off",
