@@ -297,7 +297,7 @@ export class DriveSelectionView extends LitElement {
     if (found) {
       this._selectedDriveId = selection.id;
       this._selectionLost = false;
-      // Volumes come and go without the drive changing, as Finder mounts them
+      // Volumes come and go without the drive changing, as the system mounts them
       const volumes = wizardState.getState().selections.driveVolumes ?? [];
       if (volumes.join("\n") !== found.volumes.join("\n")) {
         wizardState.setSelection("driveVolumes", found.volumes);
