@@ -51,7 +51,7 @@ interface Entry {
  */
 const entries = new Map<string, Entry>();
 
-/** Forgets what was found, as when the installer starts */
+/** Forgets what was found, for tests */
 export function forgetFoundHomeAssistants() {
   entries.clear();
 }
