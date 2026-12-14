@@ -388,7 +388,9 @@ describe("Home Assistant hardware views", () => {
         // A new one only needs plugging in, where it ships ready to use
         const host = root.querySelector<HTMLAnchorElement>(".note a");
         if (id === "yellow-cm4") {
-          expect(note).to.match(/^You should only use this installer if/);
+          expect(note).to.match(
+            /^This sets up a Compute Module 4 that has never been used\. .* choose Reinstall\.$/
+          );
           expect(host).to.equal(null);
         } else {
           // The likelier case first, then when to reinstall anyway

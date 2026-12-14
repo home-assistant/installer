@@ -540,7 +540,7 @@
   "views.ha_hardware.before_you_start_view.green_how_it_works": "This installer will help you turn a microSD card into a recovery tool. All data on the microSD card will be deleted in the process, and the Home Assistant Green will be fully wiped and set up with a fresh installation of Home Assistant OS.",
   "views.ha_hardware.before_you_start_view.green_back_up": "Ensure you back up your Home Assistant Green before you get started. {link}.",
   "views.ha_hardware.before_you_start_view.yellow_cm4_subtitle": "If your Home Assistant Yellow came with a Compute Module 4 already inside, it will already have Home Assistant OS installed",
-  "views.ha_hardware.before_you_start_view.yellow_cm4_note": "You should only use this installer if you are having issues with the included installation or would like to set up a new device.",
+  "views.ha_hardware.before_you_start_view.yellow_cm4_note": "This sets up a Compute Module 4 that has never been used. If yours already has Home Assistant or anything else on it, go back and choose Reinstall.",
   "views.ha_hardware.before_you_start_view.yellow_cm4_drive": "One USB drive to turn into a temporary recovery tool",
   "views.ha_hardware.before_you_start_view.yellow_cm4_port": "A free USB port on this system",
   "views.ha_hardware.before_you_start_view.yellow_cm4_how_it_works": "This installer will help you turn a USB drive into a recovery tool. All data on the USB drive will be deleted in the process, and the Home Assistant Yellow will be fully wiped and set up with a fresh installation of Home Assistant OS.",
