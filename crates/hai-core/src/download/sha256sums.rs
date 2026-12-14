@@ -124,6 +124,9 @@ fn newer_root_may_pass(error: &sigstore_verify::Error) -> bool {
             | sigstore_verify::Error::IssuerMismatch { .. }
             | sigstore_verify::Error::SignatureInvalid { .. }
             | sigstore_verify::Error::ArtifactMismatch { .. }
+            | sigstore_verify::Error::TransparencyLog(
+                sigstore_verify::TransparencyLogError::EntryMismatch(_)
+            )
     )
 }
 
@@ -298,6 +301,14 @@ mod tests {
         let mut recreated = claims.clone();
         recreated.source_repository_identifier = Some("1".into());
         assert!(!from_release_build(&recreated));
+    }
+
+    #[test]
+    fn a_log_entry_for_another_artifact_is_not_retried() {
+        let error: sigstore_verify::Error =
+            sigstore_verify::TransparencyLogError::EntryMismatch(String::new()).into();
+
+        assert!(!newer_root_may_pass(&error));
     }
 
     #[test]
