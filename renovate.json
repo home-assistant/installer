@@ -51,6 +51,13 @@
       "matchPackageNames": ["pnpm"]
     },
     {
+      "description": "A new Rust toolchain in mise.toml gets a PR of its own, so a new clippy lint holds back no other update",
+      "matchManagers": ["mise"],
+      "matchPackageNames": ["rust"],
+      "groupName": "rust toolchain",
+      "groupSlug": "rust-toolchain"
+    },
+    {
       "matchCategories": ["rust"],
       "enabled": true
     },
