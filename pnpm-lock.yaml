@@ -190,8 +190,8 @@ importers:
   .:
     dependencies:
       '@home-assistant/webawesome':
-        specifier: 3.14.0-ha.2
-        version: 3.14.0-ha.2(@floating-ui/utils@0.2.10)(@types/node@24.10.1)
+        specifier: 3.15.0-ha.1
+        version: 3.15.0-ha.1(@floating-ui/utils@0.2.10)(@types/node@24.10.1)
       '@tauri-apps/api':
         specifier: 2.13.0
         version: 2.13.0
@@ -612,8 +612,8 @@ packages:
   '@hapi/bourne@3.0.0':
     resolution: {integrity: sha512-Waj1cwPXJDucOib4a3bAISsKJVb15MKi9IvmTI/7ssVEm6sywXGjVJDhl6/umt1pK1ZS7PacXU3A1PmFKHEZ2w==}
 
-  '@home-assistant/webawesome@3.14.0-ha.2':
-    resolution: {integrity: sha512-EX1qiX5h3LAoTjuE3rgfuRlNq3Rds5tGrgDGlHoFbxhXaCSTTtuYU6tdR8vgOXKGUDi5gBDrcoNdLYKFXSrknA==}
+  '@home-assistant/webawesome@3.15.0-ha.1':
+    resolution: {integrity: sha512-XmsWXoxxwJ+3GZE1mf81OXVrJEAiRHNFH4q6S4qqmCbabsYNcqufyfKBUbaqKQF/j6b6F3gW6D855qmqK71HgA==}
     engines: {node: '>=14.17.0'}
 
   '@humanfs/core@0.19.2':
@@ -2470,6 +2470,10 @@ packages:
     resolution: {integrity: sha512-8q7VEgMJW4J8tcfVPy8g09NcQwZdbwFEqhe/WZkoIzjn/3TGDwtOCYtXGxA3O8tPzpczCCDgv+P2P5y00ZJOOg==}
     engines: {node: '>= 8'}
 
+  microlighter@2.2.0:
+    resolution: {integrity: sha512-XFUHmKclX4taKWVpYkqJ/GlfUS27FzQTCph1u3v9OwkmQJGXry3Pk1e7SivLz6xGOCxRVyi3DSrztF3e460jrg==}
+    engines: {node: '>=18'}
+
   micromatch@4.0.8:
     resolution: {integrity: sha512-PXwfBhYu0hBCPw8Dn0E+WDYb7af3dSLVWKi3HGv84IdF4TyFoC0ysxFd0Goxw7nSv4T/PzEJQxsYsEiFCKo2BA==}
     engines: {node: '>=8.6'}
@@ -3517,7 +3521,7 @@ snapshots:
 
   '@hapi/bourne@3.0.0': {}
 
-  '@home-assistant/webawesome@3.14.0-ha.2(@floating-ui/utils@0.2.10)(@types/node@24.10.1)':
+  '@home-assistant/webawesome@3.15.0-ha.1(@floating-ui/utils@0.2.10)(@types/node@24.10.1)':
     dependencies:
       '@ctrl/tinycolor': 4.1.0
       '@floating-ui/dom': 1.7.4
@@ -3531,6 +3535,7 @@ snapshots:
       composed-offset-position: 0.0.6(@floating-ui/utils@0.2.10)
       lit: 3.3.3
       marked: 11.2.0
+      microlighter: 2.2.0
       nanoid: 5.1.16
     transitivePeerDependencies:
       - '@floating-ui/utils'
@@ -5449,6 +5454,8 @@ snapshots:
   merge-stream@2.0.0: {}
 
   merge2@1.4.1: {}
+
+  microlighter@2.2.0: {}
 
   micromatch@4.0.8:
     dependencies:
