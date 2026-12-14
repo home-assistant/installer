@@ -9,6 +9,7 @@ mod command_error;
 mod commands;
 mod diagnostics;
 mod elevation;
+mod external;
 mod flash_state;
 mod install_jobs;
 mod live_usb;
@@ -31,6 +32,8 @@ use commands::{
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     elevation::wait_for_previous_instance();
+    #[cfg(target_os = "linux")]
+    external::remember_session_env();
     #[cfg(target_os = "linux")]
     ignore_host_gio_modules();
     let context = tauri::generate_context!();
@@ -91,6 +94,7 @@ pub fn run() {
             diagnostics::get_diagnostics,
             diagnostics::log_frontend_event,
             diagnostics::open_logs_folder,
+            external::open_url,
             updates::check_for_update,
             updates::download_update,
             updates::install_update,

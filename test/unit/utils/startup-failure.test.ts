@@ -29,8 +29,7 @@ describe("utils/startup-failure", () => {
     mockTauriIpc(
       (cmd, args) => {
         if (cmd === "log_frontend_event") logged.push(args);
-        else if (cmd === "plugin:opener|open_url")
-          opened.push((args as { url: string }).url);
+        else if (cmd === "open_url") opened.push((args as { url: string }).url);
         else throw new Error(`Unexpected IPC command: ${cmd}`);
       },
       { includeLogs: true }

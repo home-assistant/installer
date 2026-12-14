@@ -28,7 +28,6 @@
     "@home-assistant/webawesome": "3.14.0-ha.2",
     "@tauri-apps/api": "2.13.0",
     "@tauri-apps/plugin-dialog": "2.9.0",
-    "@tauri-apps/plugin-opener": "2.7.3",
     "@tauri-apps/plugin-os": "2.4.0",
     "intl-messageformat": "12.2.1",
     "lit": "3.3.3"

@@ -59,7 +59,7 @@ async function mockDesktop(page: Page, failingCommand = "") {
                 .map((event) => JSON.stringify(event))
                 .join("\n"),
             };
-          case "plugin:opener|open_url":
+          case "open_url":
             state.openedReport = args.url as string;
             return;
           case "open_logs_folder":

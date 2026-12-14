@@ -1,4 +1,4 @@
-import { openUrl } from "@tauri-apps/plugin-opener";
+import { invoke } from "@tauri-apps/api/core";
 import { localize } from "../localization/localize.js";
 
 /** The name Home Assistant announces itself by on the local network */
@@ -27,7 +27,7 @@ export const EXTERNAL_LINK_HINT_STYLE =
 
 export async function openExternalUrl(url: string) {
   try {
-    await openUrl(url);
+    await invoke("open_url", { url });
   } catch {
     // Fallback for development/web. Web links only, and not only HTTPS:
     // Home Assistant itself is plain HTTP on the local network. The new page

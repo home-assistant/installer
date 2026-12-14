@@ -2091,6 +2091,7 @@ dependencies = [
  "mockito",
  "objc2",
  "objc2-app-kit",
+ "open",
  "os_info",
  "plist",
  "regex",
