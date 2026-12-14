@@ -50,11 +50,11 @@ subject if the environment allowed it. Keep it limited to `main`.
 ## How a build signs
 
 The Windows leg of the `build` job only compiles on `main` and in release
-runs. It hands `hai-desktop.exe`, `hai-live`, `Cargo.toml` and `Cargo.lock`
-to the `sign-windows` job as a short-lived artifact, the manifests so a
-release run bundles with its release version. `sign-windows` is the only job
-that binds to the `release` environment and has `id-token: write`, and it
-compiles nothing.
+runs. It hands `home-assistant-installer.exe`, `hai-live`, `Cargo.toml` and
+`Cargo.lock` to the `sign-windows` job as a short-lived artifact, the
+manifests so a release run bundles with its release version. `sign-windows`
+is the only job that binds to the `release` environment and has
+`id-token: write`, and it compiles nothing.
 
 [`windows-signing.ps1`](../.github/scripts/windows-signing.ps1) does the work
 there:
@@ -89,10 +89,10 @@ packaged, rather than afterwards.
 No cargo build script, proc macro or frontend build runs where the OIDC
 token can be requested, so none of them can sign whatever they like. The
 `build` job still produces the app that gets signed: a compromised build
-could tamper with the `hai-desktop.exe` it hands over and get that signed.
-In `sign-windows` itself, the code that runs is the checked-out repository,
-the Tauri CLI and the pinned signing tools; pnpm runs no dependency build
-scripts, and the job uses no pnpm or cargo cache.
+could tamper with the `home-assistant-installer.exe` it hands over and get
+that signed. In `sign-windows` itself, the code that runs is the checked-out
+repository, the Tauri CLI and the pinned signing tools; pnpm runs no
+dependency build scripts, and the job uses no pnpm or cargo cache.
 
 ## Tests
 
