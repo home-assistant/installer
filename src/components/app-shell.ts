@@ -43,10 +43,10 @@ import {
 } from "../api/index.js";
 import {
   clearDriveSelection,
-  driveModelLabel,
   findDrive,
   readDriveSelection,
 } from "../utils/drive-selection.js";
+import { driveDescription } from "../utils/drive-volumes.js";
 import { logFrontendError } from "../utils/diagnostics.js";
 import type { HAIEvent } from "../utils/fire-event.js";
 import { homeAssistantUrl } from "../utils/external-url.js";
@@ -197,9 +197,11 @@ export class AppShell extends LitElement {
         ?open=${this._showConfirmDialog}
         .driveName=${selections.driveName || ""}
         .drivePath=${selections.drive || ""}
-        .driveModel=${driveModelLabel(
+        .driveModel=${driveDescription(
+          selections.driveName,
           selections.driveVendor,
-          selections.driveModel
+          selections.driveModel,
+          selections.driveVolumes
         )}
         .driveVolumes=${selections.driveVolumes ?? []}
         .driveSize=${selections.driveSize}

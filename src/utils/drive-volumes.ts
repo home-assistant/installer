@@ -1,14 +1,10 @@
 import { html } from "lit";
-import {
-  formatListParts,
-  localize,
-  localizeContent,
-} from "../localization/localize.js";
+import { formatList, formatListParts } from "../localization/localize.js";
+import { driveModelLabel } from "./drive-selection.js";
 
 /**
  * The drive's mounted volumes by the names the file manager shows, like
- * "T7 Shield and Backup". The device name and path are often not what people
- * know their drive by, so this helps them tell which one they are erasing.
+ * "T7 Shield and Backup".
  */
 export function renderVolumeNames(volumes: readonly string[]) {
   return formatListParts([...volumes]).map((part) =>
@@ -16,17 +12,36 @@ export function renderVolumeNames(volumes: readonly string[]) {
   );
 }
 
-/** "Volumes: T7 Shield and Backup", or an empty string without volumes. */
-export function renderDriveVolumes(volumes: readonly string[] | undefined) {
-  return volumes?.length
-    ? localizeContent("common.drive_volumes", {
-        count: volumes.length,
-        volumes: renderVolumeNames(volumes),
-      })
-    : "";
+/**
+ * What the drive is called where it is shown: its volumes' names, which are
+ * what people know it by, or without mounted volumes the device's own name.
+ */
+export function renderDriveTitle(
+  name: string,
+  volumes: readonly string[] | undefined
+) {
+  return volumes?.length ? renderVolumeNames(volumes) : name;
 }
 
-/** "Volume" or "Volumes", to label a list of them. */
-export function volumesLabel(count: number): string {
-  return localize("common.drive_volumes_label", { count });
+/** The same title as plain text, for a message that takes a string. */
+export function driveTitleText(
+  name: string,
+  volumes: readonly string[] | undefined
+): string {
+  return volumes?.length ? formatList([...volumes]) : name;
+}
+
+/**
+ * What the drive is, below its title. Under its volumes' names that is the
+ * device's name, which would otherwise not show; under the device's name it
+ * is its vendor and model, which are often what it is named from.
+ */
+export function driveDescription(
+  name: string | undefined,
+  vendor: string | null | undefined,
+  model: string | null | undefined,
+  volumes: readonly string[] | undefined
+): string {
+  const label = driveModelLabel(vendor, model);
+  return volumes?.length ? name || label : label;
 }

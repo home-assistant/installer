@@ -4,7 +4,7 @@ import { customElement, property } from "lit/decorators.js";
 import "@home-assistant/webawesome/dist/components/button/button.js";
 import { formatBytes } from "../utils/format.js";
 import { getPlatform } from "../utils/platform.js";
-import { renderVolumeNames, volumesLabel } from "../utils/drive-volumes.js";
+import { renderDriveTitle } from "../utils/drive-volumes.js";
 import { DialogBase } from "./dialog-base.js";
 
 /**
@@ -79,7 +79,10 @@ export class ConfirmDialog extends DialogBase {
   @property({ type: String, attribute: "drive-model" })
   driveModel = "";
 
-  /** Names of the drive's mounted volumes, as the file manager shows them */
+  /**
+   * Names of the drive's mounted volumes, as the file manager shows them.
+   * The warning names the drive by them, as its card does.
+   */
   @property({ attribute: false })
   driveVolumes: readonly string[] = [];
 
@@ -102,9 +105,11 @@ export class ConfirmDialog extends DialogBase {
 
       <p class="dialog-message">
         ${
-          this.driveName
+          this.driveName || this.driveVolumes.length
             ? localizeContent("components.confirm_dialog.erase_warning", {
-                drive: html`<span class="drive-name">${this.driveName}</span>`,
+                drive: html`<span class="drive-name"
+                  >${renderDriveTitle(this.driveName, this.driveVolumes)}</span
+                >`,
               })
             : localize("components.confirm_dialog.erase_warning_unknown")
         }
@@ -144,12 +149,7 @@ export class ConfirmDialog extends DialogBase {
   }
 
   private _renderDriveDetails() {
-    if (
-      !this.drivePath &&
-      !this.driveModel &&
-      !this.driveVolumes.length &&
-      this.driveSize === undefined
-    ) {
+    if (!this.drivePath && !this.driveModel && this.driveSize === undefined) {
       return nothing;
     }
 
@@ -170,18 +170,6 @@ export class ConfirmDialog extends DialogBase {
                   ${localize("components.confirm_dialog.model")}
                 </dt>
                 <dd class="detail-value">${this.driveModel}</dd>
-              `
-            : nothing
-        }
-        ${
-          this.driveVolumes.length
-            ? html`
-                <dt class="detail-label">
-                  ${volumesLabel(this.driveVolumes.length)}
-                </dt>
-                <dd class="detail-value">
-                  ${renderVolumeNames(this.driveVolumes)}
-                </dd>
               `
             : nothing
         }

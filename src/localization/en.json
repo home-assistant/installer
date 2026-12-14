@@ -6,8 +6,6 @@
   "common.go_back": "Go back",
   "common.unknown_device": "Unknown device",
   "common.unknown_drive": "Unknown drive",
-  "common.drive_volumes": "{count, plural, one {Volume: {volumes}} other {Volumes: {volumes}}}",
-  "common.drive_volumes_label": "{count, plural, one {Volume} other {Volumes}}",
   "common.version_unknown": "Version unknown",
   "views.proxmox.proxmox_connect_view.url_must_use_https": "URL must use HTTPS (for example, https://192.168.1.100:8006)",
   "views.proxmox.proxmox_connect_view.enter_a_valid_url": "Enter a valid URL (for example, https://192.168.1.100:8006)",

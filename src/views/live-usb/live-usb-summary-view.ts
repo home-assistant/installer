@@ -8,7 +8,7 @@ import type { WizardState } from "../../state/wizard-state.js";
 import { WizardStateController } from "../../state/wizard-state-controller.js";
 import { renderStepHeading } from "../../utils/step-styles.js";
 import { isoTargetPath } from "./live-usb-paths.js";
-import { renderDriveVolumes } from "../../utils/drive-volumes.js";
+import { driveDescription, driveTitleText } from "../../utils/drive-volumes.js";
 import { liveUsbStyles } from "./live-usb-styles.js";
 import "../../components/inline-notice.js";
 
@@ -74,16 +74,25 @@ export class LiveUsbSummaryView extends LitElement {
       (this._versionUnknown
         ? localize("common.version_unknown")
         : localize("common.loading"));
-    const driveName = selections.driveName || localize("common.unknown_drive");
+    // Named like its card: by its volumes' names when it has any
+    const driveName = driveTitleText(
+      selections.driveName || localize("common.unknown_drive"),
+      selections.driveVolumes
+    );
     const stick = selections.driveSize
       ? localize("views.live_usb.live_usb_summary_view.drive_name_and_size", {
           name: driveName,
           size: formatBytes(selections.driveSize),
         })
       : driveName;
-    // The stick's volumes, on a line of their own under it
-    const volumes = selections.driveVolumes?.length
-      ? html`<br />${renderDriveVolumes(selections.driveVolumes)}`
+    // Under its volumes' names, what the stick is, on a line of its own
+    const description = selections.driveVolumes?.length
+      ? html`<br />${driveDescription(
+            selections.driveName,
+            selections.driveVendor,
+            selections.driveModel,
+            selections.driveVolumes
+          )}`
       : "";
 
     return html`
@@ -106,7 +115,7 @@ export class LiveUsbSummaryView extends LitElement {
               ? html`<dt>
                     ${localize("views.live_usb.live_usb_summary_view.usb_stick")}
                   </dt>
-                  <dd>${stick}${volumes}</dd>`
+                  <dd>${stick}${description}</dd>`
               : html`<dt>
                     ${localize("views.live_usb.live_usb_summary_view.save_as")}
                   </dt>

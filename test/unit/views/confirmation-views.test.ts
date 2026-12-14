@@ -182,25 +182,28 @@ describe("installation confirmation views", () => {
     }
   });
 
-  it("names the drive's volumes above its path, and only when it has some", async () => {
-    for (const volumes of [["T7 Shield", "Backup"], []]) {
+  it("titles the drive by its volumes' names, like its card", async () => {
+    for (const [volumes, title, detail] of [
+      [["Robi", "Backup"], "Robi and Backup", "32 GB · Flash Disk"],
+      [[], "Flash Disk", "32 GB · SanDisk Ultra"],
+    ] as const) {
       wizardState.startFlow("sbc");
-      storeDriveSelection({ ...MOCK_BLOCK_DEVICES[0], volumes });
+      storeDriveSelection({
+        ...MOCK_BLOCK_DEVICES[0],
+        name: "Flash Disk",
+        volumes: [...volumes],
+      });
       wizardState.setSelection("deviceConfig", MOCK_MANIFEST.devices[0].haos);
       mockTauriIpc(() => MOCK_HAOS_RELEASE);
       const el = fixtureSync(html`<confirmation-view></confirmation-view>`);
       await settle();
 
-      const line = el.shadowRoot!.querySelector(".drive-volumes");
-      if (volumes.length) {
-        expect(line!.textContent!.replace(/\s+/g, " ").trim()).to.equal(
-          "Volumes: T7 Shield and Backup"
-        );
-        expect(line!.nextElementSibling!.classList.contains("drive-path")).to.be
-          .true;
-      } else {
-        expect(line).to.be.null;
-      }
+      // The drive is the second summary row, after the device
+      const row = el.shadowRoot!.querySelectorAll(".summary-row")[1];
+      const text = (selector: string) =>
+        row.querySelector(selector)!.textContent!.replace(/\s+/g, " ").trim();
+      expect(text(".summary-value"), title).to.equal(title);
+      expect(text(".summary-detail"), title).to.equal(detail);
       el.remove();
       wizardState.reset();
     }

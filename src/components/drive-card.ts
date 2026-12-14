@@ -5,8 +5,7 @@ import type { DeviceType } from "../api/types.js";
 import { formatBytes } from "../utils/format.js";
 import { localize } from "../localization/localize.js";
 import { renderDriveIcon } from "./drive-icon.js";
-import { driveModelLabel } from "../utils/drive-selection.js";
-import { renderDriveVolumes } from "../utils/drive-volumes.js";
+import { driveDescription, renderDriveTitle } from "../utils/drive-volumes.js";
 import { reducedMotionStyles } from "../utils/view-accessibility.js";
 import { veryNarrowWindow } from "../utils/breakpoints.js";
 import { selectableCardStyles, badgeStyles } from "../utils/card-styles.js";
@@ -21,8 +20,10 @@ import { selectableCardStyles, badgeStyles } from "../utils/card-styles.js";
  * and the card shows it: it is the one thing that tells two identical sticks
  * apart, and what the confirm step shows. It is on every card, not only on
  * look-alikes, so a card and its accessible name don't change as other drives
- * come and go. So are the names of its mounted volumes, which are often what
- * people know the drive by.
+ * come and go.
+ *
+ * A drive with mounted volumes is titled with their names, which are what
+ * people know it by, and the device's name moves to the details below.
  */
 @customElement("drive-card")
 export class DriveCard extends WaRadio {
@@ -126,12 +127,6 @@ export class DriveCard extends WaRadio {
         margin: 0;
       }
 
-      .volumes {
-        font-size: 0.8125rem;
-        color: var(--ha-secondary-text-color);
-        margin: 0.125rem 0 0 0;
-      }
-
       .path {
         font-family: var(--ha-font-family-code);
         font-size: 0.8125rem;
@@ -166,7 +161,7 @@ export class DriveCard extends WaRadio {
           opacity: 1;
         }
 
-        :host(:state(disabled)) :is(.name, .details, .volumes, .size) {
+        :host(:state(disabled)) :is(.name, .details, .size) {
           color: GrayText;
         }
 
@@ -242,7 +237,7 @@ export class DriveCard extends WaRadio {
             : nothing
         }
         <div class="info">
-          <p class="name">${this.name}</p>
+          <p class="name">${renderDriveTitle(this.name, this.volumes)}</p>
           <p class="details">
             ${
               this.disabled && this.disabledReason
@@ -250,11 +245,6 @@ export class DriveCard extends WaRadio {
                 : this._getDetails()
             }
           </p>
-          ${
-            this.volumes.length
-              ? html`<p class="volumes">${renderDriveVolumes(this.volumes)}</p>`
-              : nothing
-          }
           ${
             this.value
               ? html`<p class="path"><bdi>${this.value}</bdi></p>`
@@ -277,7 +267,10 @@ export class DriveCard extends WaRadio {
   }
 
   private _getDetails(): string {
-    return driveModelLabel(this.vendor, this.model) || this._getTypeLabel();
+    return (
+      driveDescription(this.name, this.vendor, this.model, this.volumes) ||
+      this._getTypeLabel()
+    );
   }
 
   private _getTypeLabel(): string {

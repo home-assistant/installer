@@ -7,8 +7,10 @@ import { WizardStateController } from "../../state/wizard-state-controller.js";
 import { getHaosRelease } from "../../api/commands.js";
 import { formatBytes } from "../../utils/format.js";
 import { selectedWifi } from "../../utils/wifi.js";
-import { driveModelLabel } from "../../utils/drive-selection.js";
-import { renderDriveVolumes } from "../../utils/drive-volumes.js";
+import {
+  driveDescription,
+  renderDriveTitle,
+} from "../../utils/drive-volumes.js";
 import { renderDriveIcon } from "../../components/drive-icon.js";
 import {
   HaosVersion,
@@ -83,15 +85,20 @@ export class ConfirmationView extends LitElement {
     const deviceName =
       selections.deviceName || localize("common.unknown_device");
     const deviceImage = selections.deviceImage;
-    const driveName = selections.driveName || localize("common.unknown_drive");
+    // Titled like its card: by its volumes' names when it has any
+    const driveName = renderDriveTitle(
+      selections.driveName || localize("common.unknown_drive"),
+      selections.driveVolumes
+    );
     const driveSize = selections.driveSize;
     // The path is what actually gets written to, so show it alongside the
     // friendly name: two identical cards are otherwise indistinguishable.
     const drivePath = selections.drive || "";
-    const driveVolumes = selections.driveVolumes ?? [];
-    const driveModel = driveModelLabel(
+    const driveModel = driveDescription(
+      selections.driveName,
       selections.driveVendor,
-      selections.driveModel
+      selections.driveModel,
+      selections.driveVolumes
     );
     const deviceConfig = selections.deviceConfig;
     const installer = findInstaller(deviceConfig?.board);
@@ -160,13 +167,6 @@ export class ConfirmationView extends LitElement {
                   : this._formatSize(driveSize)
               }
             </p>
-            ${
-              driveVolumes.length
-                ? html`<p class="summary-detail drive-volumes">
-                    ${renderDriveVolumes(driveVolumes)}
-                  </p>`
-                : nothing
-            }
             ${
               drivePath
                 ? html`<p class="summary-detail drive-path">
