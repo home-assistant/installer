@@ -32,9 +32,31 @@
       ],
       "depNameTemplate": "github/gh-actions-lock",
       "datasourceTemplate": "github-releases"
+    },
+    {
+      "description": "The mise that CI installs the tools in mise.toml with",
+      "customType": "regex",
+      "managerFilePatterns": ["/^\\.github/actions/setup/action\\.yml$/"],
+      "matchStrings": ["\\s+version: (?<currentValue>\\d+\\.\\d+\\.\\d+)"],
+      "depNameTemplate": "jdx/mise",
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^v(?<version>.*)$"
     }
   ],
   "packageRules": [
+    {
+      "description": "pnpm is pinned in mise.toml and in packageManager in package.json, which must match",
+      "groupName": "pnpm",
+      "groupSlug": "pnpm",
+      "matchPackageNames": ["pnpm"]
+    },
+    {
+      "description": "A new Rust toolchain in mise.toml gets a PR of its own, so a new clippy lint holds back no other update",
+      "matchManagers": ["mise"],
+      "matchPackageNames": ["rust"],
+      "groupName": "rust toolchain",
+      "groupSlug": "rust-toolchain"
+    },
     {
       "matchCategories": ["rust"],
       "enabled": true

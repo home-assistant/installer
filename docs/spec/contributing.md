@@ -571,10 +571,15 @@ and instructions for contributing.
 
 ### Prerequisites
 
-- Rust (via rustup)
-- Node.js, the version in `.nvmrc`
-- pnpm, the version in `packageManager` in `package.json`
-- Platform-specific Tauri dependencies
+- [mise](https://mise.jdx.dev/getting-started.html). `mise install` sets up
+  Rust, Node.js and pnpm at the versions in `mise.toml`, the ones CI uses.
+- Platform-specific [Tauri dependencies](https://tauri.app/start/prerequisites/):
+  - macOS: the Xcode Command Line Tools (`xcode-select --install`)
+  - Linux: `libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf`
+    on Debian and Ubuntu
+  - Windows: the Microsoft C++ Build Tools and WebView2
+
+To install the tools another way, use the versions in `mise.toml`.
 
 ### Setup
 
