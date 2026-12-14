@@ -85,6 +85,7 @@ function network(
 
 describe("home-assistant-scan", () => {
   const setTimeout = window.setTimeout;
+  const now = Date.now;
   /** The wait before the next lookup, held until a test ends it */
   let pause: (() => void) | undefined;
   let host: Host;
@@ -110,6 +111,7 @@ describe("home-assistant-scan", () => {
     scan.hostDisconnected();
     forgetFoundHomeAssistants();
     window.setTimeout = setTimeout;
+    Date.now = now;
     restoreTauriIpc();
   });
 
@@ -427,6 +429,25 @@ describe("home-assistant-scan", () => {
       homeAssistant("192.0.2.30:8123", "Cabin"),
     ]);
     await waitUntil(() => scan.found.length === 2);
+  });
+
+  it("forgets what it found while shown long before", async () => {
+    network(
+      [
+        [homeAssistant("192.0.2.20:8123")],
+        deferred<HaAnnouncement[]>().promise,
+      ],
+      { "192.0.2.20:8123": [true] }
+    );
+    scan.hostConnected();
+    await looked();
+    scan.hostDisconnected();
+
+    Date.now = () => now.call(Date) + 3 * SCAN_INTERVAL_MS;
+    scan = new HomeAssistantScan(new Host());
+    scan.hostConnected();
+    await settle();
+    expect(scan.found).to.deep.equal([]);
   });
 
   it("stops looking once its host is gone", async () => {

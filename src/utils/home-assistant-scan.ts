@@ -42,6 +42,8 @@ interface Entry {
   onboarded: boolean | null;
   /** Lookups in a row that missed it */
   missed: number;
+  /** When a lookup last found it, as `Date.now()` */
+  seen: number;
 }
 
 /**
@@ -93,6 +95,12 @@ export class HomeAssistantScan implements ReactiveController {
   }
 
   hostConnected() {
+    // Misses are only counted while a host is on screen, and lookups that
+    // fail count none: one not found for longer may be long gone
+    const stale = Date.now() - MISSES_TO_FORGET * SCAN_INTERVAL_MS;
+    for (const [address, { seen }] of entries) {
+      if (seen < stale) entries.delete(address);
+    }
     const controller = new AbortController();
     this._controller = controller;
     void this._scan(controller.signal);
@@ -155,6 +163,7 @@ export class HomeAssistantScan implements ReactiveController {
         announcement,
         onboarded: onboarded[index] ?? kept,
         missed: 0,
+        seen: Date.now(),
       });
     });
     this._forgetReplacedLandingPages();
