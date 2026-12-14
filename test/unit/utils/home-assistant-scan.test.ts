@@ -2,6 +2,7 @@ import { expect, waitUntil } from "@open-wc/testing";
 import type { ReactiveController, ReactiveControllerHost } from "lit";
 import type { HaAnnouncement } from "../../../src/api/types.js";
 import {
+  forgetFoundHomeAssistants,
   HomeAssistantScan,
   SCAN_INTERVAL_MS,
 } from "../../../src/utils/home-assistant-scan.js";
@@ -84,6 +85,7 @@ function network(
 
 describe("home-assistant-scan", () => {
   const setTimeout = window.setTimeout;
+  const now = Date.now;
   /** The wait before the next lookup, held until a test ends it */
   let pause: (() => void) | undefined;
   let host: Host;
@@ -107,7 +109,9 @@ describe("home-assistant-scan", () => {
 
   afterEach(() => {
     scan.hostDisconnected();
+    forgetFoundHomeAssistants();
     window.setTimeout = setTimeout;
+    Date.now = now;
     restoreTauriIpc();
   });
 
@@ -397,6 +401,53 @@ describe("home-assistant-scan", () => {
       "192.0.2.50",
       "192.0.2.20:8124",
     ]);
+  });
+
+  it("starts with what it found while shown before, and looks again", async () => {
+    const lookup = deferred<HaAnnouncement[]>();
+    network([[homeAssistant("192.0.2.20:8123")], lookup.promise], {
+      "192.0.2.20:8123": [true],
+    });
+    scan.hostConnected();
+    await looked();
+    scan.hostDisconnected();
+
+    scan = new HomeAssistantScan(new Host());
+    scan.hostConnected();
+    await settle();
+    expect(scan.found).to.deep.equal([
+      {
+        address: "192.0.2.20:8123",
+        url: "http://192.0.2.20:8123/",
+        name: "Home",
+        state: "onboarded",
+      },
+    ]);
+
+    lookup.resolve([
+      homeAssistant("192.0.2.20:8123"),
+      homeAssistant("192.0.2.30:8123", "Cabin"),
+    ]);
+    await waitUntil(() => scan.found.length === 2);
+  });
+
+  it("forgets what it found while shown long before", async () => {
+    network(
+      [
+        [homeAssistant("192.0.2.20:8123")],
+        deferred<HaAnnouncement[]>().promise,
+      ],
+      { "192.0.2.20:8123": [true] }
+    );
+    scan.hostConnected();
+    await looked();
+    scan.hostDisconnected();
+
+    Date.now = () => now.call(Date) + 3 * SCAN_INTERVAL_MS;
+    scan = new HomeAssistantScan(new Host());
+    scan.hostConnected();
+    await settle();
+    expect(scan.found).to.deep.equal([]);
   });
 
   it("stops looking once its host is gone", async () => {

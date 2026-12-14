@@ -12,11 +12,16 @@ import {
   RESTART_TIMEOUT_MS,
 } from "../../../src/state/installer-update.js";
 import type { HaAnnouncement } from "../../../src/api/types.js";
-import { SCAN_INTERVAL_MS } from "../../../src/utils/home-assistant-scan.js";
+import {
+  forgetFoundHomeAssistants,
+  SCAN_INTERVAL_MS,
+} from "../../../src/utils/home-assistant-scan.js";
 import { expectReadsLeftToRight } from "../helpers/bidi.js";
 import { mockTauriIpc, restoreTauriIpc } from "../tauri-ipc.js";
 
 describe("welcome-view", () => {
+  // Once the last view's lookups are stopped, by the fixture cleanup
+  beforeEach(() => forgetFoundHomeAssistants());
   afterEach(() => {
     setLanguage("en");
     document.documentElement.lang = "";
