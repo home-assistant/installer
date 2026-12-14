@@ -17,7 +17,7 @@ fn mock_block_devices() -> Vec<BlockDevice> {
             model: Some("SanDisk Ultra".to_string()),
             vendor: Some("SanDisk".to_string()),
             serial: Some("MOCK-SD-32".into()),
-            volumes: vec!["PHOTOS".into()],
+            volumes: Vec::new(),
         },
         BlockDevice {
             id: "mock-sd-card-64gb".to_string(),

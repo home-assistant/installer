@@ -13,7 +13,7 @@ export const MOCK_BLOCK_DEVICES: BlockDevice[] = [
     model: "SanDisk Ultra",
     vendor: "SanDisk",
     serial: "MOCK-SD-32",
-    volumes: ["PHOTOS"],
+    volumes: [],
   },
   {
     id: "mock-sd-card-64gb",

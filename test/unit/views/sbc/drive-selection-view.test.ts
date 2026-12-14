@@ -322,12 +322,15 @@ describe("drive-selection-view", () => {
   });
 
   it("shows the volumes a selected drive has now, as they mount or unmount", async () => {
-    storeDriveSelection({ ...CONNECTED, volumes: ["Old name"] });
+    const withVolumes = MOCK_BLOCK_DEVICES.find(
+      (drive) => drive.volumes.length > 0
+    )!;
+    storeDriveSelection({ ...withVolumes, volumes: ["Old name"] });
 
     await mountLoaded();
 
     expect(wizardState.getState().selections.driveVolumes).to.deep.equal(
-      CONNECTED.volumes
+      withVolumes.volumes
     );
   });
 
