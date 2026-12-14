@@ -25,7 +25,7 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
-    "@home-assistant/webawesome": "3.14.0-ha.2",
+    "@home-assistant/webawesome": "3.15.0-ha.1",
     "@tauri-apps/api": "2.13.0",
     "@tauri-apps/plugin-dialog": "2.9.0",
     "@tauri-apps/plugin-os": "2.4.0",
