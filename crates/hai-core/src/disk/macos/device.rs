@@ -73,17 +73,20 @@ fn mounted_name<'a>(
 
 /// The mounted volume names on each whole disk, by its identifier ("disk4").
 /// APFS volumes are listed on a synthesized container disk, so they are
-/// credited to the disk holding the container's physical store.
+/// credited to the disk holding the container's physical store: a partition
+/// ("disk4s2"), or the whole disk when it has no partition map ("disk4").
 fn volume_names(disks: &[DiskEntry]) -> HashMap<String, Vec<String>> {
     let whole_disk_of: HashMap<&str, &str> = disks
         .iter()
         .flat_map(|disk| {
-            disk.partitions.iter().map(|partition| {
-                (
-                    partition.device_identifier.as_str(),
-                    disk.device_identifier.as_str(),
+            let whole = disk.device_identifier.as_str();
+            std::iter::once(whole)
+                .chain(
+                    disk.partitions
+                        .iter()
+                        .map(|partition| partition.device_identifier.as_str()),
                 )
-            })
+                .map(move |store| (store, whole))
         })
         .collect();
     let mut names: HashMap<String, Vec<String>> = HashMap::new();
@@ -501,6 +504,16 @@ mod tests {
                     <key>MountPoint</key><string>/Volumes/Untitled</string>
                     <key>VolumeName</key><string>  </string></dict>
                 </array></dict>
+              <dict><key>DeviceIdentifier</key><string>disk9</string>
+                <key>Content</key><string>Apple_APFS</string></dict>
+              <dict><key>DeviceIdentifier</key><string>disk10</string>
+                <key>APFSPhysicalStores</key><array><dict>
+                  <key>DeviceIdentifier</key><string>disk9</string></dict></array>
+                <key>APFSVolumes</key><array>
+                  <dict><key>DeviceIdentifier</key><string>disk10s1</string>
+                    <key>MountPoint</key><string>/Volumes/Archive</string>
+                    <key>VolumeName</key><string>Archive</string></dict>
+                </array></dict>
               <dict><key>DeviceIdentifier</key><string>disk8</string>
                 <key>APFSPhysicalStores</key><array><dict>
                   <key>DeviceIdentifier</key><string>disk99s2</string></dict></array>
@@ -515,8 +528,10 @@ mod tests {
         let names = volume_names(&list.all_disks_and_partitions);
         assert_eq!(names["disk4"], ["T7 Shield", "Backup"]);
         assert_eq!(names["disk6"], ["NO NAME"]);
+        // APFS can take a whole disk, without a partition map
+        assert_eq!(names["disk9"], ["Archive"]);
         // Neither a blank name nor a container whose store isn't listed
-        assert_eq!(names.len(), 2, "{names:?}");
+        assert_eq!(names.len(), 3, "{names:?}");
     }
 
     #[test]
