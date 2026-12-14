@@ -405,6 +405,20 @@ describe("Home Assistant hardware views", () => {
           expect(note).to.contain(`then open ${address}. Only reinstall if`);
           expect(host!.textContent).to.equal(address);
           expect(host!.href).to.equal(`http://${address}/`);
+          // A Green can often be reset with its button instead; Nabu Casa
+          // has no such article for the Blue
+          const reset = root.querySelectorAll<HTMLAnchorElement>(".note a")[1];
+          if (id === "green") {
+            expect(note).to.match(
+              /Only reinstall if .* fresh start\. On Home Assistant OS 13\.1 or later, try a reset first: /
+            );
+            expect(reset.textContent).to.contain("How to reset your Green");
+            expect(reset.href).to.equal(
+              "https://support.nabucasa.com/hc/en-us/articles/25161225495837"
+            );
+          } else {
+            expect(reset).to.equal(undefined);
+          }
         }
         const link = root.querySelector<HTMLAnchorElement>("section a")!;
         expect(link.textContent).to.contain("Learn more here");

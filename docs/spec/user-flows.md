@@ -317,10 +317,12 @@ subtitle says the device comes with Home Assistant installed. A blue info box,
 in the theme's primary color with the info icon rather than the orange of a
 warning, says when to go on: for the Green and Blue, that a new one only needs
 Ethernet, then power, then homeassistant.local, and to reinstall only for
-issues or a fresh start. The Blue's link, and the one in the Yellow's dialog,
-add port 8123, since those may still run a Home Assistant OS too old to answer
-without it; for a new CM4, that this sets up a module that has
-never been used, and that one with anything on it is reinstalled instead.
+issues or a fresh start. The Green's adds that on Home Assistant OS 13.1 or
+later, a reset with its button is worth trying first, linking Nabu Casa's
+article; there is none for the Blue. The Blue's link, and the one in the
+Yellow's dialog, add port 8123, since those may still run a Home Assistant OS
+too old to answer without it; for a new CM4, that this sets up a module that
+has never been used, and that one with anything on it is reinstalled instead.
 
 Under it, Requirements lists what to have at hand (a microSD card and a reader
 if the computer has no slot for the Green, a USB drive and a free USB port for

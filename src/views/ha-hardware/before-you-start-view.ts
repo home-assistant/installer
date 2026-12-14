@@ -6,7 +6,7 @@ import { WizardStateController } from "../../state/wizard-state-controller.js";
 import { renderExternalLink } from "../../utils/external-link.js";
 import { linkStyles } from "../../utils/link-styles.js";
 import { sectionLabelStyles } from "../../utils/section-label-styles.js";
-import { BACKUP_GUIDE_URL } from "../../utils/urls.js";
+import { BACKUP_GUIDE_URL, GREEN_RESET_GUIDE_URL } from "../../utils/urls.js";
 import { mdiInformation } from "../../utils/icons.js";
 import { renderIcon } from "../../utils/render-icon.js";
 import { renderAnnouncedName } from "../../utils/device-access.js";
@@ -139,10 +139,20 @@ export class HaHardwareBeforeYouStartView extends LitElement {
           subtitle: localize(
             "views.ha_hardware.before_you_start_view.green_subtitle"
           ),
-          // A new one only needs plugging in, the likelier case
+          // A new one only needs plugging in, the likelier case. A used one
+          // can often be reset with its button, which needs no microSD card:
+          // Nabu Casa's article covers Home Assistant OS 13.1 or later.
           note: localizeContent(
             "views.ha_hardware.before_you_start_view.green_note",
-            { host: renderAnnouncedName() }
+            {
+              host: renderAnnouncedName(),
+              link: renderExternalLink(
+                GREEN_RESET_GUIDE_URL,
+                localize(
+                  "views.ha_hardware.before_you_start_view.green_reset_guide"
+                )
+              ),
+            }
           ),
           requirements: [
             localize("views.ha_hardware.before_you_start_view.green_card"),

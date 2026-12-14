@@ -35,6 +35,9 @@ export const QNAP_GUIDE_URL =
 // Home Assistant hardware support articles
 export const GREEN_GUIDE_URL =
   "https://support.nabucasa.com/hc/en-us/articles/25162566451485";
+/** The Green's button reset, for Home Assistant OS 13.1 or later */
+export const GREEN_RESET_GUIDE_URL =
+  "https://support.nabucasa.com/hc/en-us/articles/25161225495837";
 export const YELLOW_CM4_GUIDE_URL =
   "https://support.nabucasa.com/hc/en-us/articles/25484982657309";
 export const YELLOW_CM5_GUIDE_URL =
