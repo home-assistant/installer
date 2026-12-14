@@ -15,7 +15,7 @@ workflows:
         - 'codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5'
         - 'jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca'
         - 'swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0'
-        - 'taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83'
+        - 'taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457'
         - 'zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1'
 dependencies:
     'actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6':
@@ -75,9 +75,9 @@ dependencies:
         commit: 'sha1-d1527c8f67ef9af357290475d4af4b0fab8f12e0'
         owner_id: 580492
         repo_id: 298565987
-    'taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83':
-        ref: 'v2.90.11'
-        commit: 'sha1-073e1fd0bc889c9aee68dbaaa927cde1b5653a83'
+    'taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457':
+        ref: 'v2.90.19'
+        commit: 'sha1-b1bff72f9b577aab3eca17ec2d85fb5926c2c457'
         owner_id: 43724913
         repo_id: 442947557
     'zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1':
