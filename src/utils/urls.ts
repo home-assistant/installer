@@ -42,6 +42,9 @@ export const YELLOW_CM4_GUIDE_URL =
   "https://support.nabucasa.com/hc/en-us/articles/25484982657309";
 export const YELLOW_CM5_GUIDE_URL =
   "https://support.nabucasa.com/hc/en-us/articles/25485061432093";
+// Seating the CM4 in a Yellow kit, before the installer writes to it
+export const YELLOW_CM4_KIT_GUIDE_URL =
+  "https://support.nabucasa.com/hc/en-us/articles/25298668266269";
 // Getting a Yellow kit and its CM5 ready, before the installer writes to it
 export const YELLOW_CM5_KIT_GUIDE_URL =
   "https://support.nabucasa.com/hc/en-us/articles/25606333033501";

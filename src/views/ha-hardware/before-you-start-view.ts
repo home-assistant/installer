@@ -6,7 +6,11 @@ import { WizardStateController } from "../../state/wizard-state-controller.js";
 import { renderExternalLink } from "../../utils/external-link.js";
 import { linkStyles } from "../../utils/link-styles.js";
 import { sectionLabelStyles } from "../../utils/section-label-styles.js";
-import { BACKUP_GUIDE_URL, GREEN_RESET_GUIDE_URL } from "../../utils/urls.js";
+import {
+  BACKUP_GUIDE_URL,
+  GREEN_RESET_GUIDE_URL,
+  YELLOW_CM4_KIT_GUIDE_URL,
+} from "../../utils/urls.js";
 import { mdiInformation } from "../../utils/icons.js";
 import { renderIcon } from "../../utils/render-icon.js";
 import { renderAnnouncedName } from "../../utils/device-access.js";
@@ -21,6 +25,8 @@ interface BeforeYouStart {
   /** So say when reinstalling is worth it; localized content for Lit */
   note?: unknown;
   requirements: string[];
+  /** For a new kit, where its guide shows seating the module first */
+  newKit?: unknown;
   howItWorks: string;
   /** Back up first, with a link to how; localized content for Lit */
   backUp?: unknown;
@@ -127,6 +133,8 @@ export class HaHardwareBeforeYouStartView extends LitElement {
           </ul>
         </section>
 
+        ${content.newKit ? html`<p>${content.newKit}</p>` : nothing}
+
         <section>
           <h3 class="section-label">
             ${localize("views.ha_hardware.before_you_start_view.how_it_works")}
@@ -184,6 +192,15 @@ export class HaHardwareBeforeYouStartView extends LitElement {
             ),
             localize("views.ha_hardware.before_you_start_view.yellow_cm4_port"),
           ],
+          newKit: localizeContent(
+            "views.ha_hardware.before_you_start_view.yellow_cm4_new_kit",
+            {
+              guide: renderExternalLink(
+                YELLOW_CM4_KIT_GUIDE_URL,
+                localize("views.ha_hardware.before_you_start_view.kit_guide")
+              ),
+            }
+          ),
           howItWorks: localize(
             "views.ha_hardware.before_you_start_view.yellow_cm4_how_it_works"
           ),

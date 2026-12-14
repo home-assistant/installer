@@ -333,10 +333,11 @@ place, since both take opening the case. An orange warning says the installer
 writes the module over USB-C, which is an advanced installation (for the CM5,
 that a CM4 is far easier), then come what it
 needs (a USB-C cable that carries data and a free USB port), a reminder to back
-up first, and the installer's own rpiboot steps. For the CM5, a link to Nabu
-Casa's Yellow Kit with CM5 guide is there for a new kit, whose module and heat
-sink are seated first; the steps that follow in the guide are the ones on this
-step.
+up first, and the installer's own rpiboot steps. For a new kit, whose module
+and heat sink are seated first, a link opens Nabu Casa's Yellow Kit guide for
+that module (CM4 or CM5); the steps that follow in it are the ones on this
+step. A new CM4's Before you start links its kit guide the same way, up to
+reassembling the Yellow, since the installer does the rest.
 
 The Green's next steps call its microSD card the recovery tool, as this step
 does, and ask for a backup if none was made yet.

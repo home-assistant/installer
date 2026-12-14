@@ -313,6 +313,18 @@ describe("Home Assistant hardware views", () => {
           // The step before just asked whether this one was used before
           expect(root.querySelector(".subtitle")).to.equal(null);
           expect(root.querySelector(".note")).to.equal(null);
+          // A new kit seats its CM4 as Nabu Casa's guide shows, up to the
+          // install, which this installer does
+          expect(text(root)).to.contain(
+            'up to "Reassembling your Home Assistant Yellow"'
+          );
+          expect(
+            [...root.querySelectorAll<HTMLAnchorElement>(".content > p a")].map(
+              (a) => a.href
+            )
+          ).to.deep.equal([
+            "https://support.nabucasa.com/hc/en-us/articles/25298668266269",
+          ]);
         } else {
           // It ships with Home Assistant, which the subtitle says first
           expect(root.querySelector(".subtitle")!.textContent).to.match(
@@ -760,18 +772,19 @@ describe("Home Assistant hardware views", () => {
       .to.not.exist;
   });
 
-  for (const [id, name, warning, newKit] of [
+  // A new kit's guide shows seating its module first
+  for (const [id, name, warning, kitGuide] of [
     [
       "yellow-cm4-rpiboot",
       "Home Assistant Yellow with CM4",
       "This installer writes a Compute Module 4 that was used before over USB-C",
-      false,
+      "https://support.nabucasa.com/hc/en-us/articles/25298668266269",
     ],
     [
       "yellow-cm5",
       "Home Assistant Yellow with CM5",
       "far easier to use a Compute Module 4",
-      true,
+      "https://support.nabucasa.com/hc/en-us/articles/25606333033501",
     ],
   ] as const) {
     it(`warns, says what ${id} needs, then how to connect it, on one step`, async () => {
@@ -794,14 +807,11 @@ describe("Home Assistant hardware views", () => {
       expect(text(root)).to.contain(
         "Ensure you back up your Home Assistant Yellow"
       );
+      expect(text(root)).to.contain("Setting up a new kit?");
       const links = [...root.querySelectorAll<HTMLAnchorElement>("a")].map(
         (a) => a.href
       );
-      expect(
-        links.includes(
-          "https://support.nabucasa.com/hc/en-us/articles/25606333033501"
-        )
-      ).to.equal(newKit);
+      expect(links).to.include(kitGuide);
       expect(
         root.querySelector("ha-hardware-connect-instructions")!.hardware
       ).to.equal(id);

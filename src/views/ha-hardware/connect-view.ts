@@ -1,5 +1,5 @@
 import { localize, localizeContent } from "../../localization/localize.js";
-import { LitElement, html, css, nothing } from "lit";
+import { LitElement, html, css } from "lit";
 import { customElement } from "lit/decorators.js";
 import { ViewAccessibility } from "../../utils/view-accessibility.js";
 import { WizardStateController } from "../../state/wizard-state-controller.js";
@@ -8,6 +8,7 @@ import { linkStyles } from "../../utils/link-styles.js";
 import { sectionLabelStyles } from "../../utils/section-label-styles.js";
 import {
   BACKUP_GUIDE_URL,
+  YELLOW_CM4_KIT_GUIDE_URL,
   YELLOW_CM5_KIT_GUIDE_URL,
 } from "../../utils/urls.js";
 import { renderStepHeading, stepStyles } from "../../utils/step-styles.js";
@@ -98,23 +99,25 @@ export class HaHardwareConnectView extends LitElement {
           })}
         </p>
 
-        ${
-          // A new kit has its module and heat sink to seat first, which
-          // Nabu Casa's guide shows; its later steps are the ones below
-          cm5
-            ? html`<p>
-                ${localizeContent(
-                  "views.ha_hardware.connect_view.cm5_new_kit",
-                  {
-                    guide: renderExternalLink(
-                      YELLOW_CM5_KIT_GUIDE_URL,
-                      localize("views.ha_hardware.connect_view.cm5_guide")
-                    ),
-                  }
-                )}
-              </p>`
-            : nothing
-        }
+        <p>
+          ${
+            // A new kit has its module and heat sink to seat first, which
+            // Nabu Casa's guide for it shows; its later steps are these
+            cm5
+              ? localizeContent("views.ha_hardware.connect_view.cm5_new_kit", {
+                  guide: renderExternalLink(
+                    YELLOW_CM5_KIT_GUIDE_URL,
+                    localize("views.ha_hardware.connect_view.kit_guide")
+                  ),
+                })
+              : localizeContent("views.ha_hardware.connect_view.cm4_new_kit", {
+                  guide: renderExternalLink(
+                    YELLOW_CM4_KIT_GUIDE_URL,
+                    localize("views.ha_hardware.connect_view.kit_guide")
+                  ),
+                })
+          }
+        </p>
 
         <ha-hardware-connect-instructions
           .hardware=${hardware}
