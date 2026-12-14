@@ -9,6 +9,7 @@ import {
 import "../../../../src/views/ha-hardware/device-selection-view.js";
 import "../../../../src/views/ha-hardware/module-selection-view.js";
 import "../../../../src/views/ha-hardware/cm4-used-view.js";
+import { selectYellowModule } from "../../../../src/views/ha-hardware/module-selection-view.js";
 import "../../../../src/views/ha-hardware/connect-instructions.js";
 import "../../../../src/views/ha-hardware/before-you-start-view.js";
 import "../../../../src/views/ha-hardware/connect-view.js";
@@ -442,6 +443,36 @@ describe("Home Assistant hardware views", () => {
         expect(ids.includes("connect")).to.equal(connects);
       });
     }
+
+    it("offers only the modules the catalog has", async () => {
+      pickYellow();
+      wizardState.setSelection("yellowModules", [
+        { id: "yellow-cm4", config: configFor("yellow-cm4") },
+      ]);
+      const cm4Only = await fixture(
+        html`<ha-hardware-module-selection-view></ha-hardware-module-selection-view>`
+      );
+      expect(cardsOf(cm4Only).map((card) => card.value)).to.deep.equal(["cm4"]);
+      fixtureCleanup();
+
+      wizardState.setSelection("yellowModules", undefined);
+      const none = await fixture(
+        html`<ha-hardware-module-selection-view></ha-hardware-module-selection-view>`
+      );
+      expect(cardsOf(none)).to.deep.equal([]);
+    });
+
+    it("keeps the module when the catalog lacks the one asked for", () => {
+      pickYellow();
+      wizardState.setSelection("yellowModules", [
+        { id: "yellow-cm4", config: configFor("yellow-cm4") },
+      ]);
+      selectModule("yellow-cm4");
+      expect(selectYellowModule("yellow-cm5")).to.equal(false);
+      expect(wizardState.getState().selections.haHardware).to.equal(
+        "yellow-cm4"
+      );
+    });
 
     it("keeps a CM4's answer when picked again from the next step", async () => {
       pickYellow();

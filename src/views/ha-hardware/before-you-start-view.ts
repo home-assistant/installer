@@ -29,7 +29,7 @@ interface BeforeYouStart {
   newKit?: unknown;
   howItWorks: string;
   /** Back up first, with a link to how; localized content for Lit */
-  backUp?: unknown;
+  backUp: unknown;
 }
 
 /**
