@@ -75,6 +75,22 @@ describe("confirm-dialog", () => {
       expect(details.textContent).to.contain("32 GB");
     });
 
+    it("names the volumes of the drive to be erased", async () => {
+      const el = await fixture<ConfirmDialog>(html`
+        <confirm-dialog
+          open
+          drive-path="/dev/disk4"
+          .driveVolumes=${["T7 Shield", "Backup"]}
+        ></confirm-dialog>
+      `);
+
+      expect(labels(el)).to.deep.equal(["Device", "Volumes"]);
+      const details = el.shadowRoot!.querySelector(".drive-details")!;
+      expect(details.textContent!.replace(/\s+/g, " ")).to.contain(
+        "T7 Shield and Backup"
+      );
+    });
+
     it("leaves out an unknown size", async () => {
       const el = await fixture<ConfirmDialog>(html`
         <confirm-dialog open drive-path="/dev/sdb"></confirm-dialog>

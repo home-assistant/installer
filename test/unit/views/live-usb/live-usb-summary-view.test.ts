@@ -49,6 +49,24 @@ describe("live-usb-summary-view", () => {
     }
   });
 
+  it("names the stick's volumes under it", async () => {
+    wizardState.startFlow("minipc");
+    wizardState.setSelection("liveMedia", "usb");
+    wizardState.setSelection("driveName", "Stick");
+    wizardState.setSelection("driveVolumes", ["Backup"]);
+    const view = fixtureSync<LiveUsbSummaryView>(
+      html`<live-usb-summary-view></live-usb-summary-view>`
+    );
+    await view.updateComplete;
+
+    const stick = [...view.shadowRoot!.querySelectorAll("dd")].find((dd) =>
+      dd.textContent!.includes("Stick")
+    )!;
+    expect(stick.textContent!.replace(/\s+/g, " ")).to.contain(
+      "Volume: Backup"
+    );
+  });
+
   it("follows the selections while it shows", async () => {
     wizardState.startFlow("minipc");
     wizardState.setSelection("liveMedia", "iso");

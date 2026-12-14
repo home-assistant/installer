@@ -6,6 +6,7 @@ import { formatBytes } from "../utils/format.js";
 import { localize } from "../localization/localize.js";
 import { renderDriveIcon } from "./drive-icon.js";
 import { driveModelLabel } from "../utils/drive-selection.js";
+import { renderDriveVolumes } from "../utils/drive-volumes.js";
 import { reducedMotionStyles } from "../utils/view-accessibility.js";
 import { veryNarrowWindow } from "../utils/breakpoints.js";
 import { selectableCardStyles, badgeStyles } from "../utils/card-styles.js";
@@ -20,7 +21,8 @@ import { selectableCardStyles, badgeStyles } from "../utils/card-styles.js";
  * and the card shows it: it is the one thing that tells two identical sticks
  * apart, and what the confirm step shows. It is on every card, not only on
  * look-alikes, so a card and its accessible name don't change as other drives
- * come and go.
+ * come and go. So are the names of its mounted volumes, which are often what
+ * people know the drive by.
  */
 @customElement("drive-card")
 export class DriveCard extends WaRadio {
@@ -124,6 +126,12 @@ export class DriveCard extends WaRadio {
         margin: 0;
       }
 
+      .volumes {
+        font-size: 0.8125rem;
+        color: var(--ha-secondary-text-color);
+        margin: 0.125rem 0 0 0;
+      }
+
       .path {
         font-family: var(--ha-font-family-code);
         font-size: 0.8125rem;
@@ -158,7 +166,7 @@ export class DriveCard extends WaRadio {
           opacity: 1;
         }
 
-        :host(:state(disabled)) :is(.name, .details, .size) {
+        :host(:state(disabled)) :is(.name, .details, .volumes, .size) {
           color: GrayText;
         }
 
@@ -207,6 +215,10 @@ export class DriveCard extends WaRadio {
   @property({ type: String })
   vendor = "";
 
+  /** Names of the drive's mounted volumes, as the file manager shows them */
+  @property({ attribute: false })
+  volumes: readonly string[] = [];
+
   /** A short label on the top border that singles this drive out */
   @property({ type: String })
   highlight = "";
@@ -238,6 +250,11 @@ export class DriveCard extends WaRadio {
                 : this._getDetails()
             }
           </p>
+          ${
+            this.volumes.length
+              ? html`<p class="volumes">${renderDriveVolumes(this.volumes)}</p>`
+              : nothing
+          }
           ${
             this.value
               ? html`<p class="path"><bdi>${this.value}</bdi></p>`

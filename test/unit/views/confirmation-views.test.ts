@@ -182,6 +182,30 @@ describe("installation confirmation views", () => {
     }
   });
 
+  it("names the drive's volumes above its path, and only when it has some", async () => {
+    for (const volumes of [["T7 Shield", "Backup"], []]) {
+      wizardState.startFlow("sbc");
+      storeDriveSelection({ ...MOCK_BLOCK_DEVICES[0], volumes });
+      wizardState.setSelection("deviceConfig", MOCK_MANIFEST.devices[0].haos);
+      mockTauriIpc(() => MOCK_HAOS_RELEASE);
+      const el = fixtureSync(html`<confirmation-view></confirmation-view>`);
+      await settle();
+
+      const line = el.shadowRoot!.querySelector(".drive-volumes");
+      if (volumes.length) {
+        expect(line!.textContent!.replace(/\s+/g, " ").trim()).to.equal(
+          "Volumes: T7 Shield and Backup"
+        );
+        expect(line!.nextElementSibling!.classList.contains("drive-path")).to.be
+          .true;
+      } else {
+        expect(line).to.be.null;
+      }
+      el.remove();
+      wizardState.reset();
+    }
+  });
+
   it("reads the drive path left to right in a right-to-left language", async () => {
     wizardState.startFlow("sbc");
     storeDriveSelection({ ...MOCK_BLOCK_DEVICES[0], id: "/dev/sdb" });

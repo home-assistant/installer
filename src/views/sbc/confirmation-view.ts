@@ -8,6 +8,7 @@ import { getHaosRelease } from "../../api/commands.js";
 import { formatBytes } from "../../utils/format.js";
 import { selectedWifi } from "../../utils/wifi.js";
 import { driveModelLabel } from "../../utils/drive-selection.js";
+import { renderDriveVolumes } from "../../utils/drive-volumes.js";
 import { renderDriveIcon } from "../../components/drive-icon.js";
 import {
   HaosVersion,
@@ -87,6 +88,7 @@ export class ConfirmationView extends LitElement {
     // The path is what actually gets written to, so show it alongside the
     // friendly name: two identical cards are otherwise indistinguishable.
     const drivePath = selections.drive || "";
+    const driveVolumes = selections.driveVolumes ?? [];
     const driveModel = driveModelLabel(
       selections.driveVendor,
       selections.driveModel
@@ -158,6 +160,13 @@ export class ConfirmationView extends LitElement {
                   : this._formatSize(driveSize)
               }
             </p>
+            ${
+              driveVolumes.length
+                ? html`<p class="summary-detail drive-volumes">
+                    ${renderDriveVolumes(driveVolumes)}
+                  </p>`
+                : nothing
+            }
             ${
               drivePath
                 ? html`<p class="summary-detail drive-path">

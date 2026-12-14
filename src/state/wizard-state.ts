@@ -52,6 +52,11 @@ export interface WizardSelections {
   driveModel?: string;
   driveVendor?: string;
   driveSerial?: string;
+  /**
+   * Names of the drive's mounted volumes, shown to help recognize it. Not
+   * part of its identity: they change when the drive is reformatted.
+   */
+  driveVolumes?: string[];
   /** Shown as the drive's icon on the confirmation screen. */
   driveType?: DeviceType;
   /** The current drive picker has scanned, so a drive it kept is connected. */

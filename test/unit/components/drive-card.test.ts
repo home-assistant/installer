@@ -351,6 +351,43 @@ describe("drive-card", () => {
     }
   });
 
+  it("names the drive's volumes, as the file manager does, above the path", async () => {
+    const el = await fixture<DriveCard>(html`
+      <drive-card
+        name="T7 Shield"
+        value="/dev/disk4"
+        .volumes=${["T7 Shield", "Backup"]}
+      ></drive-card>
+    `);
+
+    const volumes = el.shadowRoot!.querySelector(".volumes")!;
+    expect(volumes.textContent!.replace(/\s+/g, " ").trim()).to.equal(
+      "Volumes: T7 Shield and Backup"
+    );
+    expect(volumes.nextElementSibling).to.equal(
+      el.shadowRoot!.querySelector(".path")
+    );
+    expect(volumes.querySelectorAll("bdi")).to.have.length(2);
+  });
+
+  it("names a single volume in the singular", async () => {
+    const el = await fixture<DriveCard>(html`
+      <drive-card name="Test" .volumes=${["NO NAME"]}></drive-card>
+    `);
+
+    expect(
+      el.shadowRoot!.querySelector(".volumes")!.textContent!.trim()
+    ).to.equal("Volume: NO NAME");
+  });
+
+  it("leaves out the volumes line without mounted volumes", async () => {
+    const el = await fixture<DriveCard>(html`
+      <drive-card name="Test" value="/dev/sdb"></drive-card>
+    `);
+
+    expect(el.shadowRoot!.querySelector(".volumes")).to.be.null;
+  });
+
   it("leaves out the path line without a path", async () => {
     const el = await fixture<DriveCard>(html`
       <drive-card name="Test"></drive-card>

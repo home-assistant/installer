@@ -321,6 +321,7 @@ pub async fn list_devices() -> Result<Vec<BlockDevice>> {
             model,
             vendor,
             serial: normalize_serial(dev.serial.as_deref()),
+            volumes: Vec::new(),
         });
     }
 

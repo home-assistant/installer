@@ -8,6 +8,7 @@ import type { WizardState } from "../../state/wizard-state.js";
 import { WizardStateController } from "../../state/wizard-state-controller.js";
 import { renderStepHeading } from "../../utils/step-styles.js";
 import { isoTargetPath } from "./live-usb-paths.js";
+import { renderDriveVolumes } from "../../utils/drive-volumes.js";
 import { liveUsbStyles } from "./live-usb-styles.js";
 import "../../components/inline-notice.js";
 
@@ -80,6 +81,10 @@ export class LiveUsbSummaryView extends LitElement {
           size: formatBytes(selections.driveSize),
         })
       : driveName;
+    // The stick's volumes, on a line of their own under it
+    const volumes = selections.driveVolumes?.length
+      ? html`<br />${renderDriveVolumes(selections.driveVolumes)}`
+      : "";
 
     return html`
       ${renderStepHeading(
@@ -101,7 +106,7 @@ export class LiveUsbSummaryView extends LitElement {
               ? html`<dt>
                     ${localize("views.live_usb.live_usb_summary_view.usb_stick")}
                   </dt>
-                  <dd>${stick}</dd>`
+                  <dd>${stick}${volumes}</dd>`
               : html`<dt>
                     ${localize("views.live_usb.live_usb_summary_view.save_as")}
                   </dt>

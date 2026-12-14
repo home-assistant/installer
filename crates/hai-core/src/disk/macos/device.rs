@@ -23,16 +23,101 @@ struct DiskEntry {
     _size: u64,
     #[serde(rename = "Content", default)]
     _content: Option<String>,
+    /// A disk without a partition map is itself a volume.
+    #[serde(rename = "VolumeName", default)]
+    volume_name: Option<String>,
+    #[serde(rename = "MountPoint", default)]
+    mount_point: Option<String>,
     #[serde(rename = "Partitions", default)]
-    _partitions: Vec<PartitionEntry>,
+    partitions: Vec<PartitionEntry>,
+    /// On an APFS container, the partitions it lives on.
+    #[serde(rename = "APFSPhysicalStores", default)]
+    apfs_physical_stores: Vec<PhysicalStore>,
+    #[serde(rename = "APFSVolumes", default)]
+    apfs_volumes: Vec<PartitionEntry>,
 }
 
+/// A partition, or an APFS volume in a container.
 #[derive(Debug, Deserialize)]
 struct PartitionEntry {
     #[serde(rename = "DeviceIdentifier")]
-    _device_identifier: String,
+    device_identifier: String,
     #[serde(rename = "Size", default)]
     _size: u64,
+    #[serde(rename = "VolumeName", default)]
+    volume_name: Option<String>,
+    #[serde(rename = "MountPoint", default)]
+    mount_point: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+struct PhysicalStore {
+    #[serde(rename = "DeviceIdentifier")]
+    device_identifier: String,
+}
+
+/// The name Finder shows, for a volume it shows: one that is mounted, but
+/// not one of the system's own volumes it keeps out of sight.
+fn mounted_name<'a>(
+    volume_name: &'a Option<String>,
+    mount_point: &Option<String>,
+) -> Option<&'a str> {
+    mount_point
+        .as_deref()
+        .filter(|mount| !mount.is_empty() && !mount.starts_with("/System/Volumes/"))?;
+    volume_name
+        .as_deref()
+        .map(str::trim)
+        .filter(|name| !name.is_empty())
+}
+
+/// The mounted volume names on each whole disk, by its identifier ("disk4").
+/// APFS volumes are listed on a synthesized container disk, so they are
+/// credited to the disk holding the container's physical store.
+fn volume_names(disks: &[DiskEntry]) -> HashMap<String, Vec<String>> {
+    let whole_disk_of: HashMap<&str, &str> = disks
+        .iter()
+        .flat_map(|disk| {
+            disk.partitions.iter().map(|partition| {
+                (
+                    partition.device_identifier.as_str(),
+                    disk.device_identifier.as_str(),
+                )
+            })
+        })
+        .collect();
+    let mut names: HashMap<String, Vec<String>> = HashMap::new();
+    let mut add = |disk: &str, volume_name: &Option<String>, mount_point: &Option<String>| {
+        if let Some(name) = mounted_name(volume_name, mount_point) {
+            let list = names.entry(disk.to_string()).or_default();
+            if !list.iter().any(|known| known == name) {
+                list.push(name.to_string());
+            }
+        }
+    };
+    for disk in disks {
+        add(
+            &disk.device_identifier,
+            &disk.volume_name,
+            &disk.mount_point,
+        );
+        for partition in &disk.partitions {
+            add(
+                &disk.device_identifier,
+                &partition.volume_name,
+                &partition.mount_point,
+            );
+        }
+        for store in &disk.apfs_physical_stores {
+            let Some(owner) = whole_disk_of.get(store.device_identifier.as_str()) else {
+                continue;
+            };
+            for volume in &disk.apfs_volumes {
+                add(owner, &volume.volume_name, &volume.mount_point);
+            }
+        }
+    }
+    names
 }
 
 fn disk_info(device: &str) -> Result<DiskUtilInfo> {
@@ -183,6 +268,7 @@ fn devices_from_list(
     mut info: impl FnMut(&str) -> Result<DiskUtilInfo>,
 ) -> Vec<BlockDevice> {
     let mut devices = Vec::new();
+    let mut volumes = volume_names(&disk_list.all_disks_and_partitions);
 
     // Get detailed info for each whole disk (not partitions)
     for disk in disk_list.all_disks_and_partitions {
@@ -225,6 +311,7 @@ fn devices_from_list(
             model,
             vendor,
             serial: None,
+            volumes: volumes.remove(&disk.device_identifier).unwrap_or_default(),
         });
     }
 
@@ -371,8 +458,88 @@ mod tests {
 
     use super::{
         determine_device_type, devices_from_list, parse_media_name, validate_flash_target,
-        DiskUtilInfo, DiskUtilList,
+        volume_names, DiskUtilInfo, DiskUtilList,
     };
+
+    #[test]
+    fn volume_names_are_the_mounted_ones_finder_shows() {
+        let list: DiskUtilList = plist::from_bytes(
+            br#"<plist version="1.0"><dict><key>AllDisksAndPartitions</key><array>
+              <dict><key>DeviceIdentifier</key><string>disk4</string>
+                <key>Partitions</key><array>
+                  <dict><key>DeviceIdentifier</key><string>disk4s1</string>
+                    <key>VolumeName</key><string>EFI</string></dict>
+                  <dict><key>DeviceIdentifier</key><string>disk4s2</string>
+                    <key>MountPoint</key><string>/Volumes/T7 Shield</string>
+                    <key>VolumeName</key><string>T7 Shield</string></dict>
+                  <dict><key>DeviceIdentifier</key><string>disk4s3</string>
+                    <key>Content</key><string>Apple_APFS</string></dict>
+                </array></dict>
+              <dict><key>DeviceIdentifier</key><string>disk5</string>
+                <key>APFSPhysicalStores</key><array><dict>
+                  <key>DeviceIdentifier</key><string>disk4s3</string></dict></array>
+                <key>APFSVolumes</key><array>
+                  <dict><key>DeviceIdentifier</key><string>disk5s1</string>
+                    <key>MountPoint</key><string>/Volumes/Backup</string>
+                    <key>VolumeName</key><string>Backup</string></dict>
+                  <dict><key>DeviceIdentifier</key><string>disk5s2</string>
+                    <key>VolumeName</key><string>Not mounted</string></dict>
+                  <dict><key>DeviceIdentifier</key><string>disk5s4</string>
+                    <key>MountPoint</key><string>/System/Volumes/Preboot</string>
+                    <key>VolumeName</key><string>Preboot</string></dict>
+                  <dict><key>DeviceIdentifier</key><string>disk5s3</string>
+                    <key>MountPoint</key><string>/Volumes/T7 Shield 1</string>
+                    <key>VolumeName</key><string>T7 Shield</string></dict>
+                </array></dict>
+              <dict><key>DeviceIdentifier</key><string>disk6</string>
+                <key>Content</key><string>DOS_FAT_32</string>
+                <key>MountPoint</key><string>/Volumes/NO NAME</string>
+                <key>VolumeName</key><string>NO NAME</string></dict>
+              <dict><key>DeviceIdentifier</key><string>disk7</string>
+                <key>Partitions</key><array>
+                  <dict><key>DeviceIdentifier</key><string>disk7s1</string>
+                    <key>MountPoint</key><string>/Volumes/Untitled</string>
+                    <key>VolumeName</key><string>  </string></dict>
+                </array></dict>
+              <dict><key>DeviceIdentifier</key><string>disk8</string>
+                <key>APFSPhysicalStores</key><array><dict>
+                  <key>DeviceIdentifier</key><string>disk99s2</string></dict></array>
+                <key>APFSVolumes</key><array>
+                  <dict><key>DeviceIdentifier</key><string>disk8s1</string>
+                    <key>MountPoint</key><string>/Volumes/Orphan</string>
+                    <key>VolumeName</key><string>Orphan</string></dict>
+                </array></dict>
+            </array></dict></plist>"#,
+        )
+        .unwrap();
+        let names = volume_names(&list.all_disks_and_partitions);
+        assert_eq!(names["disk4"], ["T7 Shield", "Backup"]);
+        assert_eq!(names["disk6"], ["NO NAME"]);
+        // Neither a blank name nor a container whose store isn't listed
+        assert_eq!(names.len(), 2, "{names:?}");
+    }
+
+    #[test]
+    #[ignore = "reads the disks of this Mac"]
+    fn parses_the_volumes_of_live_diskutil_output() {
+        let output = std::process::Command::new("diskutil")
+            .args(["list", "-plist"])
+            .output()
+            .unwrap();
+        assert!(output.status.success());
+        let list: DiskUtilList = plist::from_bytes(&output.stdout).unwrap();
+        let names = volume_names(&list.all_disks_and_partitions);
+        println!("{names:#?}");
+        // Credited to whole disks only, never to an APFS container
+        for disk in names.keys() {
+            let entry = list
+                .all_disks_and_partitions
+                .iter()
+                .find(|entry| entry.device_identifier == *disk)
+                .unwrap();
+            assert!(entry.apfs_physical_stores.is_empty(), "{disk}");
+        }
+    }
     use crate::types::DeviceType;
     use std::collections::HashSet;
 
@@ -394,6 +561,7 @@ mod tests {
             if system_disks.is_empty() {
                 assert_eq!(devices.len(), 1);
                 assert_eq!(devices[0].id, "/dev/disk2");
+                assert_eq!(devices[0].volumes, ["Macintosh HD"]);
             } else {
                 assert!(devices.is_empty());
             }

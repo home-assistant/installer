@@ -201,6 +201,7 @@ export class AppShell extends LitElement {
           selections.driveVendor,
           selections.driveModel
         )}
+        .driveVolumes=${selections.driveVolumes ?? []}
         .driveSize=${selections.driveSize}
         .installer=${writesInstaller(selections.deviceConfig?.board)}
         @dialog-primary=${this._onDialogConfirm}

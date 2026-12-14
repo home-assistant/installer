@@ -33,7 +33,13 @@ vendor: string | null,
 /**
  * Hardware serial, when reported by the device (not a filesystem UUID).
  */
-serial: string | null, };
+serial: string | null,
+/**
+ * Names of the drive's mounted volumes, as the file manager shows them
+ * (e.g. "T7 Shield"). Only to help the user recognize the drive: they
+ * change when it is reformatted, so they are not part of its identity.
+ */
+volumes: Array<string>, };
 
 export type DeviceType = "sd_card" | "usb_drive" | "ssd" | "hdd" | "nvme" | "unknown";
 
