@@ -8,6 +8,7 @@ import type {
   WifiConfig,
 } from "../api/types.js";
 import {
+  hasBeforeYouStart,
   usesRpiboot,
   writesInstaller,
   type HaHardwareId,
@@ -229,6 +230,12 @@ const FLOW_STEPS: Record<WizardFlow, WizardStep[]> = {
       "module",
       () => localize("state.wizard_state.select_module"),
       (selections) => !!selections.yellowModules?.length
+    ),
+    // What the install needs and erases, before anything is connected
+    localizedStep(
+      "before",
+      () => localize("state.wizard_state.before_you_start"),
+      (selections) => hasBeforeYouStart(selections.haHardware)
     ),
     // Only for a module written with rpiboot, which takes setting up before
     // its eMMC shows up

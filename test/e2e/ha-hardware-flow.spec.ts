@@ -22,15 +22,14 @@ const cancel = (page: Page) =>
 const reinstallDialog = (page: Page) =>
   page.locator("ha-hardware-device-selection-view info-dialog");
 
+const beforeYouStart = (page: Page) =>
+  page.locator("ha-hardware-before-you-start-view");
+
 /**
- * Picks `device`, going on past the reinstall dialog it opens. The Yellow's
- * offers Install for a new compute module next to Reinstall.
+ * Picks the Yellow, going on past the dialog it opens: Install for a new
+ * compute module, Reinstall for one used before.
  */
-async function pickDevice(
-  page: Page,
-  device: string,
-  action = device === "ha-yellow" ? "Install" : "Reinstall"
-) {
+async function pickDevice(page: Page, device: string, action = "Install") {
   await page.locator(`device-card[value="${device}"]`).click();
   await reinstallDialog(page)
     .getByRole("button", { name: action, exact: true })
@@ -75,20 +74,21 @@ test.describe("Home Assistant hardware flow", () => {
     await expect(page.locator("path-selection-view")).toBeVisible();
   });
 
-  test("picking asks before reinstalling, and Go back stays on the device step", async ({
+  test("picking the Green says what reinstalling takes, and Back returns to the device step", async ({
     page,
   }) => {
     await openHaHardware(page);
     await page.locator('device-card[value="ha-green"]').click();
 
-    const dialog = reinstallDialog(page);
-    await expect(dialog).toBeVisible();
-    const goBack = dialog.locator("wa-button", { hasText: "Go back" });
+    await expect(beforeYouStart(page)).toContainText("Before you start");
+    await expect(beforeYouStart(page)).toContainText("microSD card reader");
+    await expect(reinstallDialog(page)).toHaveCount(0);
 
-    await goBack.click();
-    await expect(dialog).not.toBeVisible();
+    await back(page).click();
+    await expect(
+      page.locator("ha-hardware-device-selection-view")
+    ).toBeVisible();
     await expect(page.locator("drive-selection-view")).toHaveCount(0);
-    await expect(page.locator('device-card[value="ha-green"]')).toBeFocused();
   });
 
   test("the Green installs through to the success screen, and Start over returns to the start", async ({
@@ -100,11 +100,9 @@ test.describe("Home Assistant hardware flow", () => {
     await shot("device");
 
     await page.locator('device-card[value="ha-green"]').click();
-    await expect(reinstallDialog(page)).toBeVisible();
-    await shot("reinstall-dialog");
-    await reinstallDialog(page)
-      .getByRole("button", { name: /^(Reinstall|Install)$/ })
-      .click();
+    await expect(beforeYouStart(page)).toBeVisible();
+    await shot("before-you-start");
+    await next(page).click();
 
     const drive = page.locator("drive-selection-view");
     await drive.locator("drive-card").first().click();
@@ -157,6 +155,9 @@ test.describe("Home Assistant hardware flow", () => {
     await expect(modules.locator("option-card")).toHaveCount(2);
     await expect(next(page)).toHaveCount(0);
     await pickModule(page, "yellow-cm4");
+    // A new module starts the installer from a USB flash drive
+    await expect(beforeYouStart(page)).toContainText("free USB port");
+    await next(page).click();
     await expect(page.locator("drive-selection-view")).toBeVisible();
   });
 
@@ -258,10 +259,13 @@ test.describe("Home Assistant hardware flow", () => {
 
     // Another module is prepared differently, so its instructions follow.
     await pickModule(page, "yellow-cm4");
+    await expect(beforeYouStart(page)).toContainText("One USB drive");
+    await next(page).click();
     await expect(
       page.locator("ha-hardware-connect-instructions")
     ).toContainText("USB flash drive");
 
+    await back(page).click();
     await back(page).click();
     await back(page).click();
     await expect(

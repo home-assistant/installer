@@ -19,6 +19,7 @@ import "../views/sbc/progress-view.js";
 import "../views/sbc/success-view.js";
 import "../views/ha-hardware/device-selection-view.js";
 import "../views/ha-hardware/module-selection-view.js";
+import "../views/ha-hardware/before-you-start-view.js";
 import "../views/ha-hardware/connect-view.js";
 import "../views/ha-hardware/success-view.js";
 import "../views/minipc/setup-method-view.js";
@@ -211,7 +212,8 @@ export const WIZARD_STEPS: Record<
         html`<ha-hardware-device-selection-view></ha-hardware-device-selection-view>`,
       ready: deviceChosen,
       pickToContinue: true,
-      // The hardware ships with Home Assistant, so reinstalling is the exception
+      // A Yellow's compute module may be new or used, which the device step
+      // asks; the others go on to the step that says what reinstalling takes
       beforeNext: {
         run: (view) =>
           (view as HaHardwareDeviceSelectionView).confirmReinstall(),
@@ -225,6 +227,10 @@ export const WIZARD_STEPS: Record<
       ready: (selections) =>
         isYellow(selections.haHardware) && !!selections.deviceConfig,
       pickToContinue: true,
+    },
+    before: {
+      render: () =>
+        html`<ha-hardware-before-you-start-view></ha-hardware-before-you-start-view>`,
     },
     connect: {
       render: () => html`<ha-hardware-connect-view></ha-hardware-connect-view>`,

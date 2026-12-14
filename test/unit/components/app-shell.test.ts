@@ -777,9 +777,9 @@ describe("app-shell", () => {
     // out, the question that closed would close the new one too
     for (const [answer, step] of [
       ["dialog-secondary", "device"],
-      ["dialog-primary", "drive"],
+      ["dialog-primary", "module"],
     ] as const) {
-      it(`asks before reinstalling the hardware picked, and ${answer === "dialog-primary" ? "goes on on Reinstall" : "stays on Go back"}`, async () => {
+      it(`asks whether the Yellow's module is new, and ${answer === "dialog-primary" ? "goes on on Install" : "stays when closed"}`, async () => {
         await enterSbcFlow(el);
         wizardState.startFlow("ha-hardware");
         await el.updateComplete;
@@ -788,13 +788,26 @@ describe("app-shell", () => {
         const question = () =>
           view().shadowRoot!.querySelector<InfoDialog>("info-dialog");
 
-        card('device-card[value="ha-green"]').click();
+        card('device-card[value="ha-yellow"]').click();
         await waitUntil(() => question()?.open, "never asked");
         fireEvent(question()!, answer);
         await settle();
         expect(wizardState.currentStep!.id).to.equal(step);
       });
     }
+
+    it("goes on from the Green to what reinstalling it takes, without asking", async () => {
+      await enterSbcFlow(el);
+      wizardState.startFlow("ha-hardware");
+      await el.updateComplete;
+      await waitUntil(() => view().shadowRoot?.querySelector("device-card"));
+
+      card('device-card[value="ha-green"]').click();
+      await waitUntil(
+        () => wizardState.currentStep?.id === "before",
+        "never went on"
+      );
+    });
   });
 
   describe("selected drive check before erasing", () => {
