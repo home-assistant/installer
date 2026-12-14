@@ -1,9 +1,21 @@
-name: Setup Node and install
-description: Set up pnpm and Node from the repository, and install the locked dependencies
+name: Setup tools and install
+description: Set up Node, pnpm and Rust at the versions in mise.toml, and install the locked dependencies
 
 inputs:
+  node:
+    description: Set up Node and pnpm
+    default: "true"
+  rust:
+    description: Set up Rust
+    default: "false"
+  rust-components:
+    description: Rust components to add to those in mise.toml, comma-separated
+    default: ""
+  rust-targets:
+    description: Rust targets to add, comma-separated
+    default: ""
   cache:
-    description: Cache the pnpm store. Release builds install without one.
+    description: Cache the tools and the pnpm store. Release builds install without them.
     default: "true"
   install:
     description: Install the dependencies, which only reading the lockfile doesn't need
@@ -12,18 +24,41 @@ inputs:
 runs:
   using: composite
   steps:
-    # Before Node, so setup-node finds pnpm for its cache. The version is the
-    # packageManager in package.json. Node 25 and later ship without Corepack.
-    - name: Setup pnpm
-      uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-
-    - name: Setup Node.js
-      uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+    # The tools come from mise.toml, the same versions a development machine
+    # gets from `mise install`. mise is pinned too; Renovate updates it.
+    - name: Setup mise
+      uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
       with:
-        node-version-file: .nvmrc
-        cache: ${{ inputs.cache == 'true' && 'pnpm' || '' }}
+        version: 2026.12.5
+        install_args: ${{ inputs.node == 'true' && 'node pnpm' || '' }} ${{ inputs.rust == 'true' && 'rust' || '' }}
+        cache: ${{ inputs.cache }}
+
+    - name: Add Rust components and targets
+      if: inputs.rust == 'true' && (inputs.rust-components != '' || inputs.rust-targets != '')
+      shell: bash
+      env:
+        COMPONENTS: ${{ inputs.rust-components }}
+        TARGETS: ${{ inputs.rust-targets }}
+      # mise sets RUSTUP_TOOLCHAIN, so these go to the toolchain it installed
+      run: |
+        if [ -n "$COMPONENTS" ]; then rustup component add ${COMPONENTS//,/ }; fi
+        if [ -n "$TARGETS" ]; then rustup target add ${TARGETS//,/ }; fi
+
+    - name: Find the pnpm store
+      id: pnpm-store
+      if: inputs.node == 'true' && inputs.cache == 'true' && inputs.install == 'true'
+      shell: bash
+      run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+
+    - name: Cache the pnpm store
+      if: steps.pnpm-store.outputs.path != ''
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ steps.pnpm-store.outputs.path }}
+        key: pnpm-store-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}
+        restore-keys: pnpm-store-${{ runner.os }}-${{ runner.arch }}-
 
     - name: Install dependencies
-      if: inputs.install == 'true'
+      if: inputs.node == 'true' && inputs.install == 'true'
       shell: bash
       run: pnpm install --frozen-lockfile
