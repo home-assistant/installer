@@ -10,6 +10,7 @@ import { BACKUP_GUIDE_URL } from "../../utils/urls.js";
 import { mdiInformation } from "../../utils/icons.js";
 import { renderIcon } from "../../utils/render-icon.js";
 import { renderAnnouncedName } from "../../utils/device-access.js";
+import { HOME_ASSISTANT_PORT } from "../../utils/external-url.js";
 import type { HaHardwareId } from "../../state/ha-hardware.js";
 import { renderStepHeading, stepStyles } from "../../utils/step-styles.js";
 
@@ -186,7 +187,9 @@ export class HaHardwareBeforeYouStartView extends LitElement {
           // A new one only needs plugging in, the likelier case
           note: localizeContent(
             "views.ha_hardware.before_you_start_view.blue_note",
-            { host: renderAnnouncedName() }
+            // A Blue was last sold long ago, so it may still run the Home
+            // Assistant OS it shipped with, which only answers on its port
+            { host: renderAnnouncedName(HOME_ASSISTANT_PORT) }
           ),
           requirements: [
             localize("views.ha_hardware.before_you_start_view.blue_hex_key"),

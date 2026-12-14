@@ -5,6 +5,13 @@ import { localize } from "../localization/localize.js";
 export const HOME_ASSISTANT_HOST = "homeassistant.local";
 
 /**
+ * The port Home Assistant has always answered on. Older Home Assistant OS
+ * releases answer only there, so a device that may not have been updated
+ * since it shipped is better linked with it.
+ */
+export const HOME_ASSISTANT_PORT = 8123;
+
+/**
  * Where Home Assistant answers: at its address, or at the name it announces
  * while the address isn't known.
  */

@@ -112,8 +112,9 @@ describe("Home Assistant hardware views", () => {
       expect(dialog.open).to.equal(true);
       expect(dialog.heading).to.equal("Your Yellow may be ready to use");
       const [host, backup] = dialog.querySelectorAll("a");
-      expect(host.textContent).to.contain("homeassistant.local");
-      expect(host.href).to.equal("http://homeassistant.local/");
+      // It may still run the Home Assistant OS it shipped with, on its port
+      expect(host.textContent).to.equal("homeassistant.local:8123");
+      expect(host.href).to.equal("http://homeassistant.local:8123/");
       // Before anything is decided, so a backup can still be made
       expect(backup.textContent).to.contain("How to back up your data");
       expect(backup.href).to.equal(
@@ -393,12 +394,17 @@ describe("Home Assistant hardware views", () => {
           );
           expect(host).to.equal(null);
         } else {
+          // A Blue may still run the Home Assistant OS it shipped with, which
+          // only answers on its port; a Green is newer
+          const address =
+            id === "blue" ? "homeassistant.local:8123" : "homeassistant.local";
           // The likelier case first, then when to reinstall anyway
           expect(note).to.match(
-            /^Setting up a new (Green|Blue)\? You don't need this installer\. Connect Ethernet, then power, then open homeassistant\.local\. Only reinstall if/
+            /^Setting up a new (Green|Blue)\? You don't need this installer\. Connect Ethernet, then power, then open /
           );
-          expect(host!.textContent).to.contain("homeassistant.local");
-          expect(host!.href).to.equal("http://homeassistant.local/");
+          expect(note).to.contain(`then open ${address}. Only reinstall if`);
+          expect(host!.textContent).to.equal(address);
+          expect(host!.href).to.equal(`http://${address}/`);
         }
         const link = root.querySelector<HTMLAnchorElement>("section a")!;
         expect(link.textContent).to.contain("Learn more here");

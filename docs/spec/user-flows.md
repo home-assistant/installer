@@ -317,7 +317,9 @@ subtitle says the device comes with Home Assistant installed. A blue info box,
 in the theme's primary color with the info icon rather than the orange of a
 warning, says when to go on: for the Green and Blue, that a new one only needs
 Ethernet, then power, then homeassistant.local, and to reinstall only for
-issues or a fresh start; for a new CM4, that this sets up a module that has
+issues or a fresh start. The Blue's link, and the one in the Yellow's dialog,
+add port 8123, since those may still run a Home Assistant OS too old to answer
+without it; for a new CM4, that this sets up a module that has
 never been used, and that one with anything on it is reinstalled instead.
 
 Under it, Requirements lists what to have at hand (a microSD card and a reader

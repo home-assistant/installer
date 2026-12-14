@@ -9,6 +9,7 @@ import { customElement, state } from "lit/decorators.js";
 import type { HaosConfig } from "../../api/index.js";
 import { wizardState } from "../../state/wizard-state.js";
 import { renderAnnouncedName } from "../../utils/device-access.js";
+import { HOME_ASSISTANT_PORT } from "../../utils/external-url.js";
 import { renderExternalLink } from "../../utils/external-link.js";
 import { BACKUP_GUIDE_URL } from "../../utils/urls.js";
 import {
@@ -165,7 +166,9 @@ export class HaHardwareDeviceSelectionView extends LitElement {
     // so nothing is on it yet, and a module that was used before is prepared
     // differently from a new one. Its answer picks the way.
     if (this._catalog.selected !== YELLOW_DEVICE_ID) return nothing;
-    const host = renderAnnouncedName();
+    // A Yellow that came with its module may still run the Home Assistant OS
+    // it shipped with, which only answers on its port
+    const host = renderAnnouncedName(HOME_ASSISTANT_PORT);
     const backup = renderExternalLink(
       BACKUP_GUIDE_URL,
       localize("views.ha_hardware.device_selection_view.backup_guide")
