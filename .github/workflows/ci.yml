@@ -873,7 +873,7 @@ jobs:
 
       - name: Verify universal macOS binary
         if: runner.os == 'macOS'
-        run: lipo "target/$BUILD_TARGET/release/hai-desktop" -verify_arch arm64 x86_64
+        run: lipo "target/$BUILD_TARGET/release/home-assistant-installer" -verify_arch arm64 x86_64
 
       # Anything outside the OS (e.g. a Homebrew library picked up through
       # pkg-config) is missing on users' Macs and is refused by the hardened
@@ -881,7 +881,7 @@ jobs:
       - name: Check the macOS binary only links system libraries
         if: runner.os == 'macOS'
         run: |
-          libs=$(otool -L "target/$BUILD_TARGET/release/hai-desktop" | awk '/^\t/ {print $1}' | sort -u)
+          libs=$(otool -L "target/$BUILD_TARGET/release/home-assistant-installer" | awk '/^\t/ {print $1}' | sort -u)
           echo "$libs"
           if bad=$(grep -vE '^(/usr/lib/|/System/Library/)' <<<"$libs"); then
             echo "::error::hai-desktop links non-system libraries: $bad"
@@ -911,9 +911,9 @@ jobs:
       # them; tauri.conf.json leaves them off for every other build.
       #
       # Without a certificate, Tauri leaves the app signed by the linker alone,
-      # as hai_desktop. macOS then applies no local network access given to
-      # Home Assistant Installer to it, and finds no Home Assistant on the
-      # network. Signed ad hoc, the app is io.home-assistant.installer.
+      # as home_assistant_installer. macOS then applies no local network access
+      # given to Home Assistant Installer to it, and finds no Home Assistant on
+      # the network. Signed ad hoc, the app is io.home-assistant.installer.
       #
       # A release run's AppImage also names its version in its .desktop file
       # (X-AppImage-Version), for AppImage managers like Gear Lever to show.
@@ -1084,7 +1084,7 @@ jobs:
           path: |
             Cargo.toml
             Cargo.lock
-            target/${{ matrix.target }}/release/hai-desktop.exe
+            target/${{ matrix.target }}/release/home-assistant-installer.exe
             target/x86_64-unknown-linux-musl/release/hai-live
 
   # Bundles and signs the Windows build of main and of releases with the Open

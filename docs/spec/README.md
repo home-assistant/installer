@@ -6,7 +6,7 @@ HAI (Home Assistant Installer) is a cross-platform desktop application that simp
 
 - **Full name**: Home Assistant Installer
 - **Short name**: HAI (also means "Hi!" in Dutch)
-- **Binary name**: `hai`
+- **Binary name**: `home-assistant-installer`
 
 ## Architecture
 

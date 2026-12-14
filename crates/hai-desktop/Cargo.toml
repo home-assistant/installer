@@ -5,6 +5,11 @@ authors.workspace = true
 license.workspace = true
 edition.workspace = true
 description = "Home Assistant Installer - Desktop Application"
+default-run = "home-assistant-installer"
+
+[[bin]]
+name = "home-assistant-installer"
+path = "src/main.rs"
 
 [lib]
 # The `_lib` suffix is necessary to make the lib name unique
