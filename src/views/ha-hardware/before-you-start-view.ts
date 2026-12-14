@@ -140,8 +140,8 @@ export class HaHardwareBeforeYouStartView extends LitElement {
             "views.ha_hardware.before_you_start_view.green_subtitle"
           ),
           // A new one only needs plugging in, the likelier case. A used one
-          // can often be reset with its button, which needs no microSD card:
-          // Nabu Casa's article covers Home Assistant OS 13.1 or later.
+          // can often be reset with its button, which needs no microSD card.
+          // Nabu Casa's article says which Home Assistant OS that needs.
           note: localizeContent(
             "views.ha_hardware.before_you_start_view.green_note",
             {

@@ -410,7 +410,7 @@ describe("Home Assistant hardware views", () => {
           const reset = root.querySelectorAll<HTMLAnchorElement>(".note a")[1];
           if (id === "green") {
             expect(note).to.match(
-              /Only reinstall if .* fresh start\. On Home Assistant OS 13\.1 or later, try a reset first: /
+              /Only reinstall if .* fresh start\. Try a reset first: /
             );
             expect(reset.textContent).to.contain("How to reset your Green");
             expect(reset.href).to.equal(
