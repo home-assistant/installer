@@ -84,6 +84,8 @@ export class HaHardwareDeviceSelectionView extends LitElement {
           deviceImage: hardware.image,
           // The Yellow's compute module is picked on a step of its own
           yellowModules: yellow ? this._yellowModules() : undefined,
+          // Only the Yellow's dialog asks, each time it opens
+          ...(!yellow && { yellowReinstall: undefined }),
           ...(!keepModule && {
             haHardware: yellow ? undefined : hardware.id,
             deviceName: haDeviceName(hardware),
@@ -92,7 +94,11 @@ export class HaHardwareDeviceSelectionView extends LitElement {
         };
       },
       // The hardware, and a Yellow's compute modules, go with the device
-      dependents: { haHardware: undefined, yellowModules: undefined },
+      dependents: {
+        haHardware: undefined,
+        yellowModules: undefined,
+        yellowReinstall: undefined,
+      },
       // Back from the module step, the catalog may offer other modules now
       refresh: ({ hardware }) => {
         if (hardware.deviceId === YELLOW_DEVICE_ID) {
@@ -161,6 +167,8 @@ export class HaHardwareDeviceSelectionView extends LitElement {
     if (!hardware) return nothing;
     // A Yellow kit may come without a compute module, so nothing is on it yet.
     // The others are ready to use, so going back is what most people want.
+    // A module that was used before is prepared differently from a new one, so
+    // the Yellow's dialog offers both and the answer picks the way.
     const yellow = hardware.deviceId === YELLOW_DEVICE_ID;
     const host = renderAnnouncedName();
     const backup = renderExternalLink(
@@ -184,9 +192,19 @@ export class HaHardwareDeviceSelectionView extends LitElement {
             ? localize("common.install")
             : localize("views.ha_hardware.device_selection_view.reinstall")
         }
-        secondary-label=${localize("common.go_back")}
+        alternative-label=${
+          yellow
+            ? localize("views.ha_hardware.device_selection_view.reinstall")
+            : ""
+        }
+        secondary-label=${
+          // The Yellow's has two ways to go on already; its close button and
+          // Escape still go back
+          yellow ? "" : localize("common.go_back")
+        }
         emphasis=${yellow ? "primary" : "secondary"}
-        @dialog-primary=${this._onReinstallConfirmed}
+        @dialog-primary=${yellow ? this._onNewModule : this._onReinstallConfirmed}
+        @dialog-alternative=${this._onUsedModule}
         @dialog-secondary=${this._onReinstallDeclined}
       >
         ${
@@ -199,8 +217,23 @@ export class HaHardwareDeviceSelectionView extends LitElement {
                   )}
                 </p>
                 <p class="reinstall-note">
+                  <strong>
+                    ${localize(
+                      "views.ha_hardware.device_selection_view.yellow_new_module"
+                    )}
+                  </strong>
                   ${localize(
-                    "views.ha_hardware.device_selection_view.yellow_install"
+                    "views.ha_hardware.device_selection_view.yellow_new_module_steps"
+                  )}
+                </p>
+                <p class="reinstall-note">
+                  <strong>
+                    ${localize(
+                      "views.ha_hardware.device_selection_view.yellow_used_module"
+                    )}
+                  </strong>
+                  ${localize(
+                    "views.ha_hardware.device_selection_view.yellow_used_module_steps"
                   )}
                   ${backup}
                 </p>
@@ -246,6 +279,18 @@ export class HaHardwareDeviceSelectionView extends LitElement {
   }
 
   private _onReinstallConfirmed() {
+    this._answerReinstall(true);
+  }
+
+  /** The Yellow's compute module was never used, so it installs from USB. */
+  private _onNewModule() {
+    wizardState.setSelection("yellowReinstall", false);
+    this._answerReinstall(true);
+  }
+
+  /** The Yellow's compute module has something on it, so rpiboot writes it. */
+  private _onUsedModule() {
+    wizardState.setSelection("yellowReinstall", true);
     this._answerReinstall(true);
   }
 

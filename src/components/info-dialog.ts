@@ -9,7 +9,8 @@ import { DialogBase } from "./dialog-base.js";
  *
  * Toggle `open`, set `heading` / `message` / `primaryLabel` / `secondaryLabel` /
  * `primaryVariant` / `emphasis`, and listen for `dialog-primary` /
- * `dialog-secondary`.
+ * `dialog-secondary`. With an `alternativeLabel`, a second way to go on sits
+ * next to the primary one and reports `dialog-alternative`.
  * Escape, backdrop click, and the header close button all map to
  * `dialog-secondary` (dismiss).
  */
@@ -26,6 +27,10 @@ export class InfoDialog extends DialogBase {
 
   @property({ type: String, attribute: "secondary-label" })
   secondaryLabel = "";
+
+  /** Another way to go on, for a dialog that asks which of two applies. */
+  @property({ type: String, attribute: "alternative-label" })
+  alternativeLabel = "";
 
   /**
    * "danger" when the primary button does something that can't be undone.
@@ -71,6 +76,21 @@ export class InfoDialog extends DialogBase {
             `
           : ""
       }
+      ${
+        this.alternativeLabel
+          ? html`
+              <wa-button
+                pill
+                slot="footer"
+                variant=${secondaryStandsOut ? "neutral" : "brand"}
+                appearance="outlined"
+                @click=${this._onAlternative}
+              >
+                ${this.alternativeLabel}
+              </wa-button>
+            `
+          : ""
+      }
       <wa-button
         pill
         slot="footer"
@@ -85,6 +105,10 @@ export class InfoDialog extends DialogBase {
 
   private _onSecondary() {
     this.choose("dialog-secondary");
+  }
+
+  private _onAlternative() {
+    this.choose("dialog-alternative");
   }
 
   private _onPrimary() {

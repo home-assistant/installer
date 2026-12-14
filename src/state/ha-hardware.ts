@@ -1,8 +1,12 @@
 import { localize } from "../localization/localize.js";
 import type { HaosConfig } from "../api/types.js";
 
-/** The compute modules a Yellow can have inside, each prepared differently. */
-export type YellowModuleId = "yellow-cm4" | "yellow-cm5";
+/**
+ * The compute modules a Yellow can have inside, each prepared differently. A
+ * CM4 only starts the installer from a USB flash drive while its eMMC is
+ * empty, so one that was used before is written over USB-C, like a CM5.
+ */
+export type YellowModuleId = "yellow-cm4" | "yellow-cm4-rpiboot" | "yellow-cm5";
 
 /** The Nabu Casa device, and for the Yellow the compute module in it. */
 export type HaHardwareId = "green" | YellowModuleId | "blue";
@@ -61,6 +65,14 @@ export const HA_HARDWARE: readonly HaHardware[] = [
     installer: YELLOW_INSTALLER,
   },
   {
+    // A CM4 with anything on its eMMC starts from that, not from the USB
+    // flash drive, so Home Assistant OS is written to it with rpiboot.
+    id: "yellow-cm4-rpiboot",
+    deviceId: YELLOW_DEVICE_ID,
+    image: "/assets/devices/homeassistant_yellow.png",
+    manifestBoard: "yellow",
+  },
+  {
     // The pinned Yellow installer only boots on a CM4. On a CM5, rpiboot
     // exposes the eMMC itself, so Home Assistant OS is written to it directly.
     id: "yellow-cm5",
@@ -85,6 +97,22 @@ export function isYellow(id: HaHardwareId | undefined): id is YellowModuleId {
   return findHaHardware(id)?.deviceId === YELLOW_DEVICE_ID;
 }
 
+/** Whether rpiboot shows the module's eMMC as a drive on this computer. */
+export function usesRpiboot(id: HaHardwareId | undefined): boolean {
+  return id === "yellow-cm4-rpiboot" || id === "yellow-cm5";
+}
+
+/**
+ * Whether the module step offers this module: a CM4 is prepared one way when
+ * it is new and another when it was used before, so only one of the two shows.
+ */
+export function offersYellowModule(
+  id: YellowModuleId,
+  reinstall: boolean | undefined
+): boolean {
+  return id !== (reinstall ? "yellow-cm4" : "yellow-cm4-rpiboot");
+}
+
 /** Name on the device step, where the Yellow has no compute module yet. */
 export function haDeviceName(hardware: HaHardware): string {
   return hardware.deviceId === YELLOW_DEVICE_ID
@@ -97,6 +125,7 @@ export function haHardwareName(id: HaHardwareId): string {
     case "green":
       return localize("state.ha_hardware.green");
     case "yellow-cm4":
+    case "yellow-cm4-rpiboot":
       return localize("state.ha_hardware.yellow_cm4");
     case "yellow-cm5":
       return localize("state.ha_hardware.yellow_cm5");
