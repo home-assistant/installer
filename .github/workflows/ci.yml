@@ -227,8 +227,6 @@ jobs:
 
       - name: Setup Node and install
         uses: $/.github/actions/setup
-        with:
-          cache: ${{ github.event_name != 'workflow_dispatch' }}
 
       - name: Type-check source and tests
         run: pnpm run typecheck
@@ -367,8 +365,6 @@ jobs:
 
       - name: Setup Node and install
         uses: $/.github/actions/setup
-        with:
-          cache: ${{ github.event_name != 'workflow_dispatch' }}
 
       - name: Run unit tests with coverage
         run: pnpm run test:unit --coverage
@@ -399,8 +395,6 @@ jobs:
 
       - name: Setup Node and install
         uses: $/.github/actions/setup
-        with:
-          cache: ${{ github.event_name != 'workflow_dispatch' }}
 
       # Playwright downloads browser builds and system packages for the
       # runner's Ubuntu release, so the caches are kept per release.
@@ -680,7 +674,6 @@ jobs:
       - name: Setup Node, Rust and install
         uses: $/.github/actions/setup
         with:
-          cache: ${{ github.event_name != 'workflow_dispatch' }}
           rust: true
 
       - name: Import the catalogs
@@ -774,7 +767,6 @@ jobs:
       - name: Setup Node, Rust and install
         uses: $/.github/actions/setup
         with:
-          cache: ${{ github.event_name != 'workflow_dispatch' }}
           rust: true
           rust-targets: ${{ matrix.rust-targets }},x86_64-unknown-linux-musl
 
