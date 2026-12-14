@@ -75,6 +75,27 @@ describe("confirm-dialog", () => {
       expect(details.textContent).to.contain("32 GB");
     });
 
+    it("names the drive to be erased by its volumes, as its card does", async () => {
+      const el = await fixture<ConfirmDialog>(html`
+        <confirm-dialog
+          open
+          drive-name="Flash Disk"
+          drive-path="/dev/disk5"
+          drive-model="Flash Disk"
+          .driveVolumes=${["Robi", "Backup"]}
+        ></confirm-dialog>
+      `);
+
+      const message = el.shadowRoot!.querySelector(".dialog-message")!;
+      expect(message.textContent!.replace(/\s+/g, " ")).to.contain(
+        "All data on Robi and Backup will be permanently erased"
+      );
+      expect(labels(el)).to.deep.equal(["Device", "Model"]);
+      expect(
+        el.shadowRoot!.querySelector(".drive-details")!.textContent
+      ).to.contain("Flash Disk");
+    });
+
     it("leaves out an unknown size", async () => {
       const el = await fixture<ConfirmDialog>(html`
         <confirm-dialog open drive-path="/dev/sdb"></confirm-dialog>

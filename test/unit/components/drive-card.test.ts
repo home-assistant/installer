@@ -351,6 +351,56 @@ describe("drive-card", () => {
     }
   });
 
+  it("is titled by its volumes' names, with the device's name below", async () => {
+    const el = await fixture<DriveCard>(html`
+      <drive-card
+        name="Flash Disk"
+        model="Flash Disk"
+        value="/dev/disk5"
+        .volumes=${["Robi", "Backup"]}
+      ></drive-card>
+    `);
+
+    const name = el.shadowRoot!.querySelector(".name")!;
+    expect(name.textContent!.replace(/\s+/g, " ").trim()).to.equal(
+      "Robi and Backup"
+    );
+    expect(name.querySelectorAll("bdi")).to.have.length(2);
+    expect(
+      el.shadowRoot!.querySelector(".details")!.textContent!.trim()
+    ).to.equal("Flash Disk");
+    expect(el.shadowRoot!.querySelector(".path")!.textContent).to.equal(
+      "/dev/disk5"
+    );
+  });
+
+  it("describes a drive with volumes by its model when it has no name", async () => {
+    const el = await fixture<DriveCard>(html`
+      <drive-card
+        vendor="SanDisk"
+        model="Ultra"
+        .volumes=${["PHOTOS"]}
+      ></drive-card>
+    `);
+
+    expect(
+      el.shadowRoot!.querySelector(".details")!.textContent!.trim()
+    ).to.equal("SanDisk Ultra");
+  });
+
+  it("keeps the device's name as the title without mounted volumes", async () => {
+    const el = await fixture<DriveCard>(html`
+      <drive-card name="Flash Disk" vendor="SanDisk" model="Ultra"></drive-card>
+    `);
+
+    expect(el.shadowRoot!.querySelector(".name")!.textContent!.trim()).to.equal(
+      "Flash Disk"
+    );
+    expect(
+      el.shadowRoot!.querySelector(".details")!.textContent!.trim()
+    ).to.equal("SanDisk Ultra");
+  });
+
   it("leaves out the path line without a path", async () => {
     const el = await fixture<DriveCard>(html`
       <drive-card name="Test"></drive-card>

@@ -88,6 +88,7 @@ fn optional_values_serialize_as_required_nullable_fields() {
             model: None,
             vendor: None,
             serial: None,
+            volumes: Vec::new(),
         })
         .unwrap(),
         serde_json::to_value(ProxmoxNode {

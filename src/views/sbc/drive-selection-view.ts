@@ -289,15 +289,19 @@ export class DriveSelectionView extends LitElement {
       return;
     }
 
-    if (
-      findDrive(
-        this._drives,
-        selection,
-        wizardState.getState().selections.deviceConfig
-      )
-    ) {
+    const found = findDrive(
+      this._drives,
+      selection,
+      wizardState.getState().selections.deviceConfig
+    );
+    if (found) {
       this._selectedDriveId = selection.id;
       this._selectionLost = false;
+      // Volumes come and go without the drive changing, as the system mounts them
+      const volumes = wizardState.getState().selections.driveVolumes ?? [];
+      if (volumes.join("\n") !== found.volumes.join("\n")) {
+        wizardState.setSelection("driveVolumes", found.volumes);
+      }
       return;
     }
 
@@ -506,6 +510,7 @@ export class DriveSelectionView extends LitElement {
                 .deviceType=${drive.device_type}
                 .model=${drive.model || ""}
                 .vendor=${drive.vendor || ""}
+                .volumes=${drive.volumes}
                 .highlight=${
                   isModuleEmmc(drive)
                     ? localize(

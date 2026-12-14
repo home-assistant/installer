@@ -13,6 +13,7 @@ export const MOCK_BLOCK_DEVICES: BlockDevice[] = [
     model: "SanDisk Ultra",
     vendor: "SanDisk",
     serial: "MOCK-SD-32",
+    volumes: [],
   },
   {
     id: "mock-sd-card-64gb",
@@ -23,6 +24,7 @@ export const MOCK_BLOCK_DEVICES: BlockDevice[] = [
     model: "Samsung EVO Plus",
     vendor: "Samsung",
     serial: null,
+    volumes: [],
   },
   {
     id: "mock-usb-drive-128gb",
@@ -33,6 +35,7 @@ export const MOCK_BLOCK_DEVICES: BlockDevice[] = [
     model: "USB Flash Drive",
     vendor: "Kingston",
     serial: "MOCK-USB-128",
+    volumes: ["Backup", "Untitled"],
   },
 ];
 

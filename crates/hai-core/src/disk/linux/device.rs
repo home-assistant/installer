@@ -33,6 +33,9 @@ pub(super) struct LsblkDevice {
     pub(super) serial: Option<String>,
     #[serde(default)]
     pub(super) hotplug: Option<bool>,
+    /// Filesystem label, which file managers name the volume by
+    #[serde(default)]
+    pub(super) label: Option<String>,
     /// Logical sector size in bytes
     #[serde(rename = "log-sec", default)]
     pub(super) log_sec: Option<u64>,
@@ -56,7 +59,7 @@ fn read_devices() -> Result<LsblkOutput> {
             "-b",     // Size in bytes
             "--tree", // Include partitions and device-mapper/RAID holders
             "-o",     // Output columns
-            "NAME,SIZE,TYPE,RM,RO,TRAN,MODEL,VENDOR,SERIAL,HOTPLUG,LOG-SEC,MOUNTPOINTS,MAJ:MIN",
+            "NAME,SIZE,TYPE,RM,RO,TRAN,MODEL,VENDOR,SERIAL,HOTPLUG,LOG-SEC,MOUNTPOINTS,MAJ:MIN,LABEL",
         ])
         .output()
         .map_err(Error::Io)?;
@@ -295,6 +298,7 @@ pub async fn list_devices() -> Result<Vec<BlockDevice>> {
 
         let is_removable = is_removable(&dev);
         let size = dev.size.unwrap_or(0);
+        let volumes = volume_names(&dev);
 
         // Determine device type
         let device_type = determine_device_type(&dev);
@@ -321,10 +325,35 @@ pub async fn list_devices() -> Result<Vec<BlockDevice>> {
             model,
             vendor,
             serial: normalize_serial(dev.serial.as_deref()),
+            volumes,
         });
     }
 
     Ok(devices)
+}
+
+/// The labels of the disk's mounted filesystems, on the disk itself or
+/// anywhere below it, as the file manager names their volumes. Like Finder,
+/// it shows only the mounted ones.
+fn volume_names(dev: &LsblkDevice) -> Vec<String> {
+    fn collect(dev: &LsblkDevice, names: &mut Vec<String>) {
+        let mounted = dev
+            .mountpoints
+            .iter()
+            .flatten()
+            .any(|mount| mount.starts_with('/'));
+        if let Some(label) = dev.label.as_deref().map(str::trim) {
+            if mounted && !label.is_empty() && !names.iter().any(|name| name == label) {
+                names.push(label.to_string());
+            }
+        }
+        for child in &dev.children {
+            collect(child, names);
+        }
+    }
+    let mut names = Vec::new();
+    collect(dev, &mut names);
+    names
 }
 
 fn is_removable(dev: &LsblkDevice) -> bool {
@@ -617,6 +646,36 @@ mod tests {
         let dev: LsblkDevice =
             serde_json::from_str(r#"{"name":"sdb","mountpoints":[],"maj:min":"8:16"}"#).unwrap();
         assert_eq!(dev.serial, None);
+    }
+
+    #[test]
+    fn volume_names_are_the_labels_of_mounted_filesystems() {
+        let lsblk: LsblkOutput = serde_json::from_value(serde_json::json!({"blockdevices": [
+            {"name": "sdb", "type": "disk", "maj:min": "8:16", "mountpoints": [null],
+             "label": null, "children": [
+                {"name": "sdb1", "type": "part", "maj:min": "8:17", "label": "EFI",
+                 "mountpoints": [null]},
+                {"name": "sdb2", "type": "part", "maj:min": "8:18", "label": "T7 Shield",
+                 "mountpoints": ["/run/media/me/T7 Shield", "/mnt/alias"]},
+                {"name": "sdb3", "type": "part", "maj:min": "8:19", "label": "  ",
+                 "mountpoints": ["/run/media/me/1234-ABCD"]},
+                {"name": "sdb4", "type": "part", "maj:min": "8:20",
+                 "mountpoints": ["/run/media/me/5678-EF01"]},
+                {"name": "sdb5", "type": "part", "maj:min": "8:21", "label": "T7 Shield",
+                 "mountpoints": ["/run/media/me/T7 Shield1"]},
+                {"name": "sdb6", "type": "part", "maj:min": "8:22", "label": null,
+                 "mountpoints": [null], "children": [
+                    {"name": "luks-1", "type": "crypt", "maj:min": "254:0",
+                     "label": "Backup", "mountpoints": ["/run/media/me/Backup"]}
+                ]}
+            ]},
+            // A filesystem on the whole disk, as many sticks come formatted
+            {"name": "sdc", "type": "disk", "maj:min": "8:32", "label": "NO NAME",
+             "mountpoints": ["/media/me/NO NAME"]}
+        ]}))
+        .unwrap();
+        let names: Vec<_> = lsblk.blockdevices.iter().map(volume_names).collect();
+        assert_eq!(names, [vec!["T7 Shield", "Backup"], vec!["NO NAME"]]);
     }
 
     fn mmc_disks(types: &[(&str, Option<&str>)]) -> (tempfile::TempDir, Vec<LsblkDevice>) {
