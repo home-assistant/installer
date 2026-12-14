@@ -410,10 +410,10 @@ describe("home-assistant-scan", () => {
     await looked();
     scan.hostDisconnected();
 
-    const shownAgain = new HomeAssistantScan(new Host());
-    shownAgain.hostConnected();
+    scan = new HomeAssistantScan(new Host());
+    scan.hostConnected();
     await settle();
-    expect(shownAgain.found).to.deep.equal([
+    expect(scan.found).to.deep.equal([
       {
         address: "192.0.2.20:8123",
         url: "http://192.0.2.20:8123/",
@@ -426,8 +426,7 @@ describe("home-assistant-scan", () => {
       homeAssistant("192.0.2.20:8123"),
       homeAssistant("192.0.2.30:8123", "Cabin"),
     ]);
-    await waitUntil(() => shownAgain.found.length === 2);
-    shownAgain.hostDisconnected();
+    await waitUntil(() => scan.found.length === 2);
   });
 
   it("stops looking once its host is gone", async () => {

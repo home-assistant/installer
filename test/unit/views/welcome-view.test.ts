@@ -20,12 +20,13 @@ import { expectReadsLeftToRight } from "../helpers/bidi.js";
 import { mockTauriIpc, restoreTauriIpc } from "../tauri-ipc.js";
 
 describe("welcome-view", () => {
+  // Once the last view's lookups are stopped, by the fixture cleanup
+  beforeEach(() => forgetFoundHomeAssistants());
   afterEach(() => {
     setLanguage("en");
     document.documentElement.lang = "";
     setTheme("system");
     localStorage.removeItem("hai:theme");
-    forgetFoundHomeAssistants();
   });
   it("renders the logos for the theme shown", async () => {
     const el = await fixture<WelcomeView>(html`<welcome-view></welcome-view>`);
