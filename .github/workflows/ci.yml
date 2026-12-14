@@ -15,6 +15,16 @@ on:
         type: choice
         required: true
         options: [alpha, beta, stable]
+      # The part of the last stable version this release bumps. auto takes
+      # it from the change type labels of the pull requests merged since;
+      # a part chosen by hand is used only if it's larger. The first stable
+      # release is 1.0.0 whatever is chosen.
+      bump:
+        description: Version part to bump
+        type: choice
+        required: true
+        default: auto
+        options: [auto, patch, minor, major]
       # Off only while Windows signing is broken: the release then ships an
       # unsigned Windows installer instead of failing. See
       # docs/windows-signing.md.
@@ -109,14 +119,16 @@ jobs:
         if: steps.lock.outputs.audit == 'true'
         run: cargo audit
 
-  # Picks the version of a release run from the existing version tags, once,
-  # so all build jobs use the same one even if the month changes meanwhile.
+  # Picks the version of a release run from the existing version tags and
+  # the pull requests merged since the last stable release, once, so all
+  # build jobs use the same one.
   version:
     name: Pick the release version
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      pull-requests: read
     outputs:
       version: ${{ steps.next.outputs.version }}
       prerelease: ${{ steps.next.outputs.prerelease }}
@@ -153,6 +165,30 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: List the version tags
+        id: tags
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --paginate "repos/$GITHUB_REPOSITORY/tags" --jq '.[].name' > "$RUNNER_TEMP/tags"
+          last=$(node scripts/next-version.mjs last-stable < "$RUNNER_TEMP/tags")
+          echo "last-stable=$last" | tee -a "$GITHUB_OUTPUT"
+
+      # Pull requests are squash-merged, so each commit on main since the
+      # last stable release is one pull request. Before the first stable
+      # release there is nothing to read: that release is 1.0.0.
+      - name: Read the pull requests since the last stable release
+        if: steps.tags.outputs.last-stable != ''
+        env:
+          LAST_STABLE: ${{ steps.tags.outputs.last-stable }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --paginate "repos/$GITHUB_REPOSITORY/compare/$LAST_STABLE...$GITHUB_SHA?per_page=100" --jq '.commits[].sha' |
+            while read -r sha; do
+              gh api "repos/$GITHUB_REPOSITORY/commits/$sha/pulls" |
+                jq -c --arg sha "$sha" '{sha: $sha, pulls: [.[] | select(.merged_at != null and .base.ref == "main") | {number, labels: [.labels[].name]}]}'
+            done > "$RUNNER_TEMP/commits"
+
       # A draft has no tag until it's published, so another run on its
       # channel before that gets the same version again, and the release job
       # replaces the draft.
@@ -160,17 +196,26 @@ jobs:
         id: next
         env:
           CHANNEL: ${{ inputs.channel }}
-          GH_TOKEN: ${{ github.token }}
+          BUMP: ${{ inputs.bump }}
         run: |
-          gh api --paginate "repos/$GITHUB_REPOSITORY/tags" --jq '.[].name' > "$RUNNER_TEMP/tags"
-          node scripts/next-version.mjs "$CHANNEL" < "$RUNNER_TEMP/tags" | tee -a "$GITHUB_OUTPUT"
+          touch "$RUNNER_TEMP/commits"
+          node scripts/release-bump.mjs "$BUMP" < "$RUNNER_TEMP/commits" > "$RUNNER_TEMP/bump"
+          tee -a "$GITHUB_OUTPUT" < "$RUNNER_TEMP/bump"
+          bump=$(sed -n 's/^bump=//p' "$RUNNER_TEMP/bump")
+          node scripts/next-version.mjs "$CHANNEL" "$bump" < "$RUNNER_TEMP/tags" | tee -a "$GITHUB_OUTPUT"
 
       - name: Summarize
         env:
           VERSION: ${{ steps.next.outputs.version }}
           PREVIOUS: ${{ steps.next.outputs.previous }}
+          LAST_STABLE: ${{ steps.tags.outputs.last-stable }}
+          BUMP: ${{ steps.next.outputs.bump }}
+          REASON: ${{ steps.next.outputs.reason }}
         run: |
           echo "Releasing **$VERSION** from \`$GITHUB_SHA\`, with changes since ${PREVIOUS:-the release GitHub picks}." >> "$GITHUB_STEP_SUMMARY"
+          if [[ -n "$LAST_STABLE" ]]; then
+            echo "It's a $BUMP release after $LAST_STABLE: $REASON." >> "$GITHUB_STEP_SUMMARY"
+          fi
 
   zizmor:
     name: Lint GitHub Actions

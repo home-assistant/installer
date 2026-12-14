@@ -4,11 +4,16 @@
 
 ## Type of Change
 
+<!-- Tick the matching box. A maintainer adds its label (bugfix, new-feature,
+breaking-change, code-quality or documentation). A breaking change bumps
+the major version of the next release, a new feature the minor one, and
+anything else the patch. -->
+
 - [ ] Bug fix (non-breaking change that fixes an issue)
 - [ ] New feature (non-breaking change that adds functionality)
 - [ ] Breaking change (fix or feature that would cause existing functionality to change)
 - [ ] Documentation update
-- [ ] Refactoring (no functional changes)
+- [ ] Code quality (refactoring, no functional changes)
 - [ ] CI/CD changes
 
 ## Related Issues

@@ -139,25 +139,59 @@ image added, its notes edited) before it goes out:
 ### Versions
 
 The run picks the version itself (`scripts/next-version.mjs`) from the
-existing version tags:
+existing version tags and the pull requests merged since the last stable
+release. Versions are semantic versions, `MAJOR.MINOR.PATCH`:
 
-- **Until the first stable release**, versions are prereleases of `0.0.0`:
-  `0.0.0-alpha.1`, `0.0.0-alpha.2`, …, then `0.0.0-beta.1`, …
-- **From the first stable release on**, versions are calendar versions,
-  `YEAR.MONTH.PATCH` without zero padding: the first release in a month is
-  `2026.11.0`, the next one in the same month `2026.11.1`, and the first one in
-  the following month `2026.12.0`.
-- **Alphas and betas after that** are prereleases of the next stable version:
-  `2026.12.0-beta.1`, `2026.12.0-beta.2`, …
+- **The first stable release** is `1.0.0`, and the releases before it are
+  prereleases of it: `1.0.0-alpha.1`, …, then `1.0.0-beta.1`, … (the earliest
+  alphas were prereleases of `0.0.0`).
+- **Each stable release after that** is the last one with one part bumped:
+  after `1.2.3`, a patch release is `1.2.4`, a minor one `1.3.0` and a major
+  one `2.0.0`. Which part is up to the pull requests (see
+  [Change types](#change-types)).
+- **Alphas and betas** are prereleases of the version a stable release would
+  be: after `1.2.3`, with a new feature merged since, a beta is
+  `1.3.0-beta.1`.
 
-Prerelease numbers count up per channel. Once a version has a beta, the run
-refuses to make an alpha of it, since that would sort before the beta. The
-month is the month of the run, in UTC. Version tags have no `v` prefix.
+A release is never of a version lower than one that already has prereleases:
+once `1.3.0` has a beta, a run that would only bump the patch continues it
+(`1.3.0-beta.2`, then the stable `1.3.0`), while one with a breaking change
+moves on to `2.0.0`. Prerelease numbers count up per channel. Once a version
+has a beta, the run refuses to make an alpha of it, since that would sort
+before the beta. Version tags have no `v` prefix.
 
 The version only exists in the release run. The workspace `Cargo.toml` on
 `main` stays at `0.0.0`, and each build job of a release run writes the
 version there in its own checkout before building. Nothing is committed for a
 release.
+
+### Change types
+
+The release run picks the bump from the labels of the pull requests merged
+since the last stable release (`scripts/release-bump.mjs`):
+
+| Label             | Template box               | Bump  |
+| ----------------- | -------------------------- | ----- |
+| `breaking-change` | Breaking change            | major |
+| `new-feature`     | New feature                | minor |
+| `bugfix`          | Bug fix                    | patch |
+| `code-quality`    | Code quality (refactoring) | patch |
+| `documentation`   | Documentation update       | patch |
+| `dependencies`    | none (Renovate adds it)    | patch |
+
+The largest bump among those pull requests wins. Anything else is a patch,
+including a pull request without a label and a commit on `main` without a pull
+request, so a breaking change or new feature has to be labelled before the
+release. Contributors tick the matching box in the pull request template, and
+a maintainer adds the label, since only people with triage access can. CI/CD
+changes have no label of their own. The labels also group the release notes
+(see [Release notes](#release-notes)).
+
+The release run's `bump` input defaults to `auto`. Choosing `patch`, `minor`
+or `major` there only counts if it's larger than what the pull requests call
+for, so a release can be made a major one by hand but never smaller than its
+changes. The run's summary names the bump and the pull requests that called
+for it.
 
 ### A release run
 
@@ -215,8 +249,10 @@ still warn about the signed Windows installer while it builds up reputation,
 or, with Windows signing turned off, that the Windows installer is unsigned),
 followed by GitHub's
 [generated release notes](https://docs.github.com/en/repositories/releasing-projects-on-github/automatically-generated-release-notes):
-the pull requests merged since the previous release, grouped by label as
-configured in [`.github/release.yml`](../../.github/release.yml). They start
+the pull requests merged since the previous release, grouped by their change
+type labels (breaking changes, new features, bug fixes, other changes,
+documentation, dependencies) as configured in
+[`.github/release.yml`](../../.github/release.yml). They start
 from:
 
 - for an alpha or beta, the latest version tag, whatever its channel;
@@ -389,7 +425,8 @@ runs the one inside the update.
 ## Release Process
 
 1. Go to **Actions → CI → Run workflow**, keep the branch at `main`, choose the
-   channel and run it. Leave **Sign the Windows installer** checked unless
+   channel, leave the bump at `auto` unless the release should be a larger one
+   than its pull requests call for, and run it. Leave **Sign the Windows installer** checked unless
    Windows signing is broken (see
    [Releasing without signing](../windows-signing.md#releasing-without-signing))
 2. CI tests, builds and signs everything and creates the release as a draft;

@@ -1,8 +1,15 @@
 # Groups the pull requests in the notes GitHub generates for a release. Each
-# pull request lands in the first category it matches.
+# pull request lands in the first category it matches. The change type labels
+# also pick the version of the release, see docs/spec/ci-cd.md.
 changelog:
   categories:
-    - title: Changes
+    - title: Breaking changes
+      labels: [breaking-change]
+    - title: New features
+      labels: [new-feature]
+    - title: Bug fixes
+      labels: [bugfix]
+    - title: Other changes
       labels: ["*"]
       exclude:
         labels: [dependencies, documentation]
