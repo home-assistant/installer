@@ -49,6 +49,27 @@ describe("info-dialog", () => {
     expect(icon!.querySelector("svg")).to.exist;
   });
 
+  it("puts a footer-start link in the footer, before the buttons", async () => {
+    const el = await fixture<InfoDialog>(html`
+      <info-dialog open secondary-label="Go back">
+        <a slot="footer-start" href="https://example.com/">Learn more</a>
+      </info-dialog>
+    `);
+
+    const slot = el.shadowRoot!.querySelector<HTMLSlotElement>(
+      'slot[name="footer-start"]'
+    )!;
+    expect(slot.getAttribute("slot")).to.equal("footer");
+    expect(slot.assignedElements()[0].textContent).to.equal("Learn more");
+    // The buttons follow it, together
+    const footer = [...el.shadowRoot!.querySelectorAll('[slot="footer"]')];
+    expect(footer).to.deep.equal([
+      slot,
+      el.shadowRoot!.querySelector(".actions"),
+    ]);
+    expect(footer[1]!.querySelectorAll("wa-button")).to.have.length(2);
+  });
+
   it("renders primary button with default label", async () => {
     const el = await fixture<InfoDialog>(html`
       <info-dialog open></info-dialog>

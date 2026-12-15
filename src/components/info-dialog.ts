@@ -1,5 +1,5 @@
 import { localize } from "../localization/localize.js";
-import { html, nothing } from "lit";
+import { css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import "@home-assistant/webawesome/dist/components/button/button.js";
 import { DialogBase } from "./dialog-base.js";
@@ -12,9 +12,36 @@ import { DialogBase } from "./dialog-base.js";
  * `dialog-secondary`.
  * Escape, backdrop click, and the header close button all map to
  * `dialog-secondary` (dismiss).
+ *
+ * @slot - The body, below the message.
+ * @slot footer-start - A link at the start of the footer, such as one to read
+ *   more elsewhere. It stays apart from the buttons, at the end.
  */
 @customElement("info-dialog")
 export class InfoDialog extends DialogBase {
+  static styles = [
+    DialogBase.styles,
+    css`
+      /* Takes the room the buttons leave, so it keeps to the start even on
+         a line of its own */
+      slot[name="footer-start"] {
+        flex-grow: 1;
+        display: flex;
+        align-items: center;
+      }
+
+      /* The buttons stay together at the end. Where they don't fit beside
+         the footer-start link, they go below it as one row. */
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: end;
+        gap: var(--wa-space-xs);
+        margin-inline-start: auto;
+      }
+    `,
+  ];
+
   @property({ type: String })
   heading = "";
 
@@ -55,31 +82,31 @@ export class InfoDialog extends DialogBase {
           : nothing
       }
       <slot></slot>
-
-      ${
-        this.secondaryLabel
-          ? html`
-              <wa-button
-                pill
-                slot="footer"
-                variant=${secondaryStandsOut ? "brand" : "neutral"}
-                appearance=${secondaryStandsOut ? "accent" : "outlined"}
-                @click=${this._onSecondary}
-              >
-                ${this.secondaryLabel}
-              </wa-button>
-            `
-          : ""
-      }
-      <wa-button
-        pill
-        slot="footer"
-        variant=${secondaryStandsOut ? "neutral" : this.primaryVariant}
-        appearance=${secondaryStandsOut ? "outlined" : "accent"}
-        @click=${this._onPrimary}
-      >
-        ${this.primaryLabel}
-      </wa-button>
+      <slot name="footer-start" slot="footer"></slot>
+      <div slot="footer" class="actions">
+        ${
+          this.secondaryLabel
+            ? html`
+                <wa-button
+                  pill
+                  variant=${secondaryStandsOut ? "brand" : "neutral"}
+                  appearance=${secondaryStandsOut ? "accent" : "outlined"}
+                  @click=${this._onSecondary}
+                >
+                  ${this.secondaryLabel}
+                </wa-button>
+              `
+            : ""
+        }
+        <wa-button
+          pill
+          variant=${secondaryStandsOut ? "neutral" : this.primaryVariant}
+          appearance=${secondaryStandsOut ? "outlined" : "accent"}
+          @click=${this._onPrimary}
+        >
+          ${this.primaryLabel}
+        </wa-button>
+      </div>
     `;
   }
 

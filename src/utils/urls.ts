@@ -34,6 +34,11 @@ export const SYNOLOGY_GUIDE_URL =
 export const QNAP_GUIDE_URL =
   "https://www.home-assistant.io/installation/alternative#qnap-nas";
 
+// Home Assistant hardware product pages
+export const GREEN_PRODUCT_URL = "https://www.home-assistant.io/green/";
+export const YELLOW_PRODUCT_URL = "https://www.home-assistant.io/yellow/";
+export const BLUE_PRODUCT_URL = "https://www.home-assistant.io/blue/";
+
 // Home Assistant hardware support articles
 export const GREEN_GUIDE_URL =
   "https://support.nabucasa.com/hc/en-us/articles/25162566451485";

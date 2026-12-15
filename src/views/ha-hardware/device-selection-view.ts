@@ -10,7 +10,13 @@ import type { HaosConfig } from "../../api/index.js";
 import { wizardState } from "../../state/wizard-state.js";
 import { renderAnnouncedName } from "../../utils/device-access.js";
 import { renderExternalLink } from "../../utils/external-link.js";
-import { BACKUP_GUIDE_URL } from "../../utils/urls.js";
+import {
+  BACKUP_GUIDE_URL,
+  BLUE_PRODUCT_URL,
+  GREEN_PRODUCT_URL,
+  YELLOW_PRODUCT_URL,
+} from "../../utils/urls.js";
+import { mdiOpenInNew } from "../../utils/icons.js";
 import {
   HA_HARDWARE,
   YELLOW_DEVICE_ID,
@@ -21,6 +27,7 @@ import {
 } from "./hardware.js";
 import "../../components/device-card.js";
 import "../../components/info-dialog.js";
+import "../../components/ha-svg-icon.js";
 import { renderStepHeading, stepStyles } from "../../utils/step-styles.js";
 import { loadStateStyles } from "../../utils/load-state.js";
 import { DeviceCatalog, deviceGridStyles } from "../../utils/device-catalog.js";
@@ -51,6 +58,21 @@ export class HaHardwareDeviceSelectionView extends LitElement {
 
       .reinstall-note {
         margin-top: 1rem;
+      }
+
+      /* A link, as it goes elsewhere, but as easy to hit as the buttons */
+      .product-link {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.25rem;
+        min-height: 44px;
+        font-size: 0.9375rem;
+        font-weight: 500;
+      }
+
+      .product-link ha-svg-icon {
+        flex-shrink: 0;
+        --mdc-icon-size: 18px;
       }
     `,
   ];
@@ -230,8 +252,41 @@ export class HaHardwareDeviceSelectionView extends LitElement {
                 </p>
               `
         }
+        ${this._renderProductLink(hardware)}
       </info-dialog>
     `;
+  }
+
+  /** The device's page on home-assistant.io, at the start of the footer */
+  private _renderProductLink(hardware: HaHardware) {
+    const [url, label] =
+      hardware.deviceId === YELLOW_DEVICE_ID
+        ? [
+            YELLOW_PRODUCT_URL,
+            localize(
+              "views.ha_hardware.device_selection_view.learn_more_yellow"
+            ),
+          ]
+        : hardware.id === "blue"
+          ? [
+              BLUE_PRODUCT_URL,
+              localize(
+                "views.ha_hardware.device_selection_view.learn_more_blue"
+              ),
+            ]
+          : [
+              GREEN_PRODUCT_URL,
+              localize(
+                "views.ha_hardware.device_selection_view.learn_more_green"
+              ),
+            ];
+    return html`<span slot="footer-start"
+      >${renderExternalLink(
+        url,
+        html`${label}<ha-svg-icon .path=${mdiOpenInNew}></ha-svg-icon>`,
+        { className: "product-link" }
+      )}</span
+    >`;
   }
 
   /**

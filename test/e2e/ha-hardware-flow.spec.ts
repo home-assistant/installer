@@ -77,6 +77,14 @@ test.describe("Home Assistant hardware flow", () => {
     const dialog = reinstallDialog(page);
     await expect(dialog).toBeVisible();
     const goBack = dialog.locator("wa-button", { hasText: "Go back" });
+    // The product page sits at the start of the footer, before the buttons
+    const productLink = dialog.getByRole("link", {
+      name: /Learn more about Green/,
+    });
+    await expect(productLink).toBeVisible();
+    const linkBox = (await productLink.boundingBox())!;
+    const buttonBox = (await goBack.boundingBox())!;
+    expect(linkBox.x + linkBox.width).toBeLessThan(buttonBox.x);
 
     await goBack.click();
     await expect(dialog).not.toBeVisible();

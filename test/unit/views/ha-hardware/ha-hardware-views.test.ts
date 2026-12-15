@@ -98,7 +98,7 @@ describe("Home Assistant hardware views", () => {
     });
 
     // Going back stands out where the device is ready to use as it is
-    for (const [id, name, heading, action, note, emphasis] of [
+    for (const [id, name, heading, action, note, emphasis, product] of [
       [
         "green",
         "Home Assistant Green",
@@ -106,6 +106,7 @@ describe("Home Assistant hardware views", () => {
         "Reinstall",
         "Reinstall to reset or recover it",
         "secondary",
+        "green",
       ],
       [
         "blue",
@@ -114,6 +115,7 @@ describe("Home Assistant hardware views", () => {
         "Reinstall",
         "Reinstall to reset or recover it",
         "secondary",
+        "blue",
       ],
       [
         "yellow-cm4",
@@ -122,6 +124,7 @@ describe("Home Assistant hardware views", () => {
         "Install",
         "set up a compute module of your own",
         "primary",
+        "yellow",
       ],
     ] as const) {
       it(`asks before reinstalling the ${id}`, async () => {
@@ -144,6 +147,16 @@ describe("Home Assistant hardware views", () => {
         expect(backup.textContent).to.contain("How to back up your data");
         expect(backup.href).to.equal(
           "https://www.home-assistant.io/common-tasks/general/backups/"
+        );
+        // The product page, in the footer apart from the buttons
+        const productLink = dialog.querySelector(
+          '[slot="footer-start"] a'
+        ) as HTMLAnchorElement;
+        expect(productLink.textContent).to.contain(
+          `Learn more about ${product[0].toUpperCase()}${product.slice(1)}`
+        );
+        expect(productLink.href).to.equal(
+          `https://www.home-assistant.io/${product}/`
         );
         expect(dialog.primaryLabel).to.equal(action);
         expect(dialog.emphasis).to.equal(emphasis);
