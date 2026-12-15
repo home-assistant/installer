@@ -205,6 +205,11 @@ export class InstallSuccess extends LitElement {
   @property({ attribute: false }) tip: string | TemplateResult = "";
   /** Warns not to format the written drive, where the OS offers to. */
   @property({ attribute: false }) formatWarning = false;
+  /**
+   * Writing ejected the drive. macOS then has no disk left to offer to
+   * initialize, while the Windows prompt may already be up from the write.
+   */
+  @property({ attribute: false }) ejected = false;
   /** Shown below the steps, such as a link to further documentation. */
   @property({ attribute: false }) footer: string | TemplateResult = "";
   /** Links to the companion app, once Home Assistant is there to use it */
@@ -214,7 +219,7 @@ export class InstallSuccess extends LitElement {
     const title = this.heading ?? localize("components.install_success.title");
     const platform = this.formatWarning && getPlatform();
     const notice =
-      platform === "macos"
+      platform === "macos" && !this.ejected
         ? localize("common.success.do_not_format.macos")
         : platform === "windows"
           ? localize("common.success.do_not_format.windows")

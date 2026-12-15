@@ -186,6 +186,24 @@ describe("install-success", () => {
     });
   }
 
+  for (const [platform, wording] of [
+    ["macOS", undefined],
+    ["Windows", "Windows may offer to format this drive"],
+  ] as const) {
+    it(`${wording ? "keeps" : "leaves out"} the format warning for ${platform} once the drive was ejected`, async () => {
+      setUserAgent(platform);
+      const el = await fixture<InstallSuccess>(
+        html`<install-success
+          .formatWarning=${true}
+          .ejected=${true}
+        ></install-success>`
+      );
+      const notice = el.shadowRoot!.querySelector("inline-notice")?.textContent;
+      if (wording) expect(notice).to.contain(wording);
+      else expect(notice).to.equal(undefined);
+    });
+  }
+
   it("leaves as much room under the format warning as above it", async () => {
     setUserAgent("Windows");
     const el = await fixture<InstallSuccess>(
