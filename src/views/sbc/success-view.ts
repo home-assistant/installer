@@ -72,6 +72,7 @@ export class SuccessView extends LitElement {
         .heading=${localize("common.success.almost_there")}
         .subtitle=${localize("common.success.subtitle")}
         .formatWarning=${true}
+        .ejected=${selections.driveEjected ?? false}
         .companion=${false}
         .steps=${[
           ...ejectStep(selections),
