@@ -355,7 +355,7 @@ for (const colorScheme of ["light", "dark"] as const) {
       await devices.locator('device-card[value="ha-yellow"]').click();
       await devices
         .locator("info-dialog")
-        .getByRole("button", { name: /^(Reinstall|Install)$/ })
+        .getByRole("button", { name: "Install", exact: true })
         .click();
       await expectAccessible(
         page,

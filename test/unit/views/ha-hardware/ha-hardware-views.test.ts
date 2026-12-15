@@ -173,6 +173,47 @@ describe("Home Assistant hardware views", () => {
       });
     }
 
+    // A CM4 only starts the installer from USB while nothing is on it
+    for (const [event, label, reinstall] of [
+      ["dialog-primary", "Install", false],
+      ["dialog-alternative", "Reinstall", true],
+    ] as const) {
+      it(`${label} in the Yellow's dialog says whether its module was used`, async () => {
+        select("yellow-cm4", "Home Assistant Yellow with CM4");
+        const el = await fixture<HaHardwareDeviceSelectionView>(
+          html`<ha-hardware-device-selection-view></ha-hardware-device-selection-view>`
+        );
+        await waitUntil(() => el.shadowRoot!.querySelector("device-card"));
+        const dialog = el.shadowRoot!.querySelector("info-dialog")!;
+        const answer = el.confirmReinstall();
+        await el.updateComplete;
+        expect(dialog.primaryLabel).to.equal("Install");
+        expect(dialog.alternativeLabel).to.equal("Reinstall");
+        // Its close button goes back, so two buttons are enough
+        expect(dialog.secondaryLabel).to.equal("");
+        expect(dialog.textContent).to.contain("has never been used");
+        expect(dialog.textContent).to.contain("Used before?");
+        fireEvent(dialog, event);
+        expect(await answer).to.equal(true);
+        expect(wizardState.getState().selections.yellowReinstall).to.equal(
+          reinstall
+        );
+      });
+    }
+
+    it("offers the Green one way to go on", async () => {
+      select("green", "Home Assistant Green");
+      const el = await fixture<HaHardwareDeviceSelectionView>(
+        html`<ha-hardware-device-selection-view></ha-hardware-device-selection-view>`
+      );
+      await waitUntil(() => el.shadowRoot!.querySelector("device-card"));
+      void el.confirmReinstall();
+      await el.updateComplete;
+      expect(
+        el.shadowRoot!.querySelector("info-dialog")!.alternativeLabel
+      ).to.equal("");
+    });
+
     it("declines the reinstall question when the step goes away", async () => {
       select("green", "Home Assistant Green");
       const el = await fixture<HaHardwareDeviceSelectionView>(
@@ -220,6 +261,7 @@ describe("Home Assistant hardware views", () => {
       expect(selections.deviceConfig).to.equal(undefined);
       expect(selections.yellowModules!.map(({ id }) => id)).to.deep.equal([
         "yellow-cm4",
+        "yellow-cm4-rpiboot",
         "yellow-cm5",
       ]);
       expect(steps.map((step) => step.id).slice(0, 3)).to.deep.equal([
@@ -275,7 +317,7 @@ describe("Home Assistant hardware views", () => {
       await waitUntil(() => el.shadowRoot!.querySelector("device-card"));
       expect(
         wizardState.getState().selections.yellowModules!.map(({ id }) => id)
-      ).to.deep.equal(["yellow-cm4", "yellow-cm5"]);
+      ).to.deep.equal(["yellow-cm4", "yellow-cm4-rpiboot", "yellow-cm5"]);
     });
 
     it("leaves out the Blue and the CM5 when the catalog lacks their boards", async () => {
@@ -354,6 +396,50 @@ describe("Home Assistant hardware views", () => {
         "Compute Module 5",
       ]);
       expect(text(el.shadowRoot!)).to.contain("4 or 5 inside");
+    });
+
+    it("offers a used CM4 to write over USB-C, not the USB installer", async () => {
+      pickYellow();
+      wizardState.setSelection("yellowModules", [
+        { id: "yellow-cm4", config: configFor("yellow-cm4") },
+        { id: "yellow-cm4-rpiboot", config: configFor("yellow-cm4-rpiboot") },
+        { id: "yellow-cm5", config: configFor("yellow-cm5") },
+      ]);
+      wizardState.setSelection("yellowReinstall", true);
+      const el = await fixture(
+        html`<ha-hardware-module-selection-view></ha-hardware-module-selection-view>`
+      );
+      const cards = [
+        ...el.shadowRoot!.querySelectorAll<OptionCard>("option-card"),
+      ];
+      expect(cards.map((card) => card.value)).to.deep.equal([
+        "yellow-cm4-rpiboot",
+        "yellow-cm5",
+      ]);
+      expect(cards.map((card) => card.heading)).to.deep.equal([
+        "Compute Module 4",
+        "Compute Module 5",
+      ]);
+      expect(cards[0].description).to.contain("over USB-C");
+
+      pick(el, "yellow-cm4-rpiboot");
+      const { selections, steps } = wizardState.getState();
+      expect(selections.deviceName).to.equal("Home Assistant Yellow with CM4");
+      expect(selections.deviceConfig!.board).to.equal("yellow");
+      expect(steps.map((step) => step.id)).to.include("connect");
+    });
+
+    it("drops a CM4 picked before the dialog was answered the other way", async () => {
+      pickYellow();
+      wizardState.setSelection("haHardware", "yellow-cm4");
+      wizardState.setSelection("deviceConfig", configFor("yellow-cm4"));
+      wizardState.setSelection("yellowReinstall", true);
+      await fixture(
+        html`<ha-hardware-module-selection-view></ha-hardware-module-selection-view>`
+      );
+      const { selections } = wizardState.getState();
+      expect(selections.haHardware).to.equal(undefined);
+      expect(selections.deviceConfig).to.equal(undefined);
     });
 
     for (const [id, name, board] of [
@@ -449,17 +535,20 @@ describe("Home Assistant hardware views", () => {
     for (const [id, expected] of [
       ["green", ["Connect a microSD card", "card reader"]],
       ["yellow-cm4", ["Connect a USB flash drive"]],
-      [
-        "yellow-cm5",
-        [
-          "Set jumper JP1 to USB",
-          "recovery button",
-          "bridge JP2",
-          "Only the red LED",
-          "remove the JP2 bridge",
-          "RPi-MSD",
-        ],
-      ],
+      ...(["yellow-cm4-rpiboot", "yellow-cm5"] as const).map(
+        (id) =>
+          [
+            id,
+            [
+              "Set jumper JP1 to USB",
+              "recovery button",
+              "bridge JP2",
+              "Only the red LED",
+              "remove the JP2 bridge",
+              "RPi-MSD",
+            ],
+          ] as const
+      ),
       [
         "blue",
         [
@@ -617,7 +706,7 @@ describe("Home Assistant hardware views", () => {
       });
       const el = await fixture(html`<confirmation-view></confirmation-view>`);
       const content = text(el.shadowRoot!);
-      expect(content).to.contain("Green installer, October 15, 2026");
+      expect(content).to.contain("Green installer, December 10, 2026");
       expect(content).not.to.contain("green-installer");
       expect(el.shadowRoot!.querySelector(".subtitle")!.textContent).to.contain(
         "creates a microSD card that reinstalls the latest version of Home Assistant on your Home Assistant Green"
@@ -648,7 +737,7 @@ describe("Home Assistant hardware views", () => {
       select("yellow-cm4", "Home Assistant Yellow with CM4");
       const el = await fixture(html`<confirmation-view></confirmation-view>`);
       expect(text(el.shadowRoot!)).to.contain(
-        "Yellow installer, October 25, 2023"
+        "Yellow installer, December 10, 2026"
       );
     });
 
@@ -738,13 +827,20 @@ describe("Home Assistant hardware views", () => {
         "yellow-cm4",
         [
           "Unplug every USB device",
-          "Within 3 seconds",
-          "red and blue buttons",
-          "only works while Home Assistant OS is installed",
           "blinks fast while it writes",
+          "start over and choose Reinstall",
           "When only the red LED is on",
           "remove the USB flash drive",
           "connect power again",
+        ],
+        "https://support.nabucasa.com/hc/en-us/articles/25484982657309",
+      ],
+      [
+        "yellow-cm4-rpiboot",
+        [
+          "Disconnect the USB-C cable",
+          "JP1 back to UART",
+          "starts Home Assistant OS from the eMMC",
         ],
         "https://support.nabucasa.com/hc/en-us/articles/25484982657309",
       ],
@@ -794,16 +890,18 @@ describe("Home Assistant hardware views", () => {
           !installer
         );
         // An installer erases the device only once it starts from the drive,
-        // so there is still time for a backup, offered as a step 0
+        // so there is still time for a backup, offered as a step 0. A new
+        // compute module has nothing on it to back up.
+        const backup = installer && id !== "yellow-cm4";
         const first = success.shadowRoot!.querySelector(".step-text")!;
         expect(
           success.shadowRoot!.querySelector(".step-item.optional .badge")
             ?.textContent
-        ).to.equal(installer ? "0" : undefined);
+        ).to.equal(backup ? "0" : undefined);
         expect(
           first.textContent!.includes("Optional: to keep your data")
-        ).to.equal(installer);
-        if (installer) {
+        ).to.equal(backup);
+        if (backup) {
           expect(first.querySelector("a")!.href).to.equal(
             "https://www.home-assistant.io/common-tasks/general/backups/"
           );

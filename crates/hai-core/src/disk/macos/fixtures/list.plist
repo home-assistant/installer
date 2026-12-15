@@ -10,7 +10,17 @@
                 <key>Content</key><string>Apple_APFS</string>
             </dict></array>
         </dict>
-        <dict><key>DeviceIdentifier</key><string>disk3</string></dict>
+        <dict>
+            <key>DeviceIdentifier</key><string>disk3</string>
+            <key>APFSPhysicalStores</key><array><dict>
+                <key>DeviceIdentifier</key><string>disk2s2</string>
+            </dict></array>
+            <key>APFSVolumes</key><array><dict>
+                <key>DeviceIdentifier</key><string>disk3s1</string>
+                <key>MountPoint</key><string>/Volumes/Macintosh HD</string>
+                <key>VolumeName</key><string>Macintosh HD</string>
+            </dict></array>
+        </dict>
         <dict><key>DeviceIdentifier</key><string>disk4</string></dict>
         <dict><key>DeviceIdentifier</key><string>disk5</string></dict>
     </array>

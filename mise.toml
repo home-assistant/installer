@@ -1,0 +1,13 @@
+# The tools to develop the installer with, at the versions CI uses. `mise
+# install` sets them up. The Tauri system libraries come from the OS, see
+# the prerequisites in CONTRIBUTING.md.
+min_version = "2026.9.2"
+
+[tools]
+node = "26.15.0"
+# pnpm switches to the packageManager version in package.json, so keep the
+# two the same; Renovate updates them together
+pnpm = "12.29.0"
+# CI adds the components and targets only some jobs need, see
+# .github/actions/setup
+rust = { version = "1.100.1", profile = "minimal", components = "clippy,rustfmt" }

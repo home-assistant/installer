@@ -208,7 +208,7 @@ export class InstallSuccess extends LitElement {
   /** Shown below the steps, such as a link to further documentation. */
   @property({ attribute: false }) footer: string | TemplateResult = "";
   /** Links to the companion app, once Home Assistant is there to use it */
-  @property({ type: Boolean }) companion = true;
+  @property({ attribute: false }) companion = true;
 
   render() {
     const title = this.heading ?? localize("components.install_success.title");

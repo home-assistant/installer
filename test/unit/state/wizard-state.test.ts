@@ -169,6 +169,20 @@ describe("wizard-state", () => {
     expect(ids()).not.to.include("module");
   });
 
+  it("offers the connect step for the modules rpiboot writes", () => {
+    const ids = () => wizardState.getState().steps.map((step) => step.id);
+    wizardState.startFlow("ha-hardware");
+    for (const [haHardware, connects] of [
+      ["yellow-cm4", false],
+      ["yellow-cm4-rpiboot", true],
+      ["yellow-cm5", true],
+      ["green", false],
+    ] as const) {
+      wizardState.setSelection("haHardware", haHardware);
+      expect(ids().includes("connect")).to.equal(connects);
+    }
+  });
+
   it("keeps the steps when a selection leaves them as they were", () => {
     wizardState.startFlow("sbc");
     const { steps } = wizardState.getState();

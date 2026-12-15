@@ -132,6 +132,7 @@ pub(super) fn list_devices_sync() -> Result<Vec<BlockDevice>> {
             model,
             vendor,
             serial,
+            volumes: Vec::new(),
         });
     }
 

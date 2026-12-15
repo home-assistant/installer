@@ -57,16 +57,16 @@ impl HardwareInstaller {
 pub static INSTALLERS: [HardwareInstaller; 2] = [
     HardwareInstaller {
         board: "green-installer",
-        download_url: "https://github.com/NabuCasa/buildroot-installer/releases/download/release-20261015/green_installer-20261015.img.xz",
-        size: 64_355_916,
-        digest: "sha256:7e5d85e19f0fa854b865596915217ac427b09b3bbbd3529ef0f5e85ce7b7729b",
+        download_url: "https://github.com/NabuCasa/buildroot-installer/releases/download/release-20261210/green_installer-20261210.img.xz",
+        size: 64_354_612,
+        digest: "sha256:bb4446e1c476359792566199e0bd36aac47d4b0b8a3a456d946ddd2d2758b505",
         extracted_size: 143_732_736,
     },
     HardwareInstaller {
         board: "yellow-installer",
-        download_url: "https://github.com/NabuCasa/buildroot-installer/releases/download/yellow-installer-20231025/yellow-installer-20231025.img.xz",
-        size: 33_371_388,
-        digest: "sha256:fa1c4fdd72d116527cf37a1d3b849c480c08fff373b4a6c8d0017dae7da3e3f2",
+        download_url: "https://github.com/NabuCasa/buildroot-installer/releases/download/release-20261210/yellow_installer-20261210.img.xz",
+        size: 40_954_776,
+        digest: "sha256:f356cdd7c6fe3a6fd24ec57c74cafd8cb6d518c29c70fb9ea9a5fe8c2f087cd4",
         extracted_size: 68_157_440,
     },
 ];

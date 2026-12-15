@@ -37,7 +37,7 @@
 - Full name: **Home Assistant Installer**
 - Short name: **HAI** (also means "Hi!" in Dutch, fitting for a welcoming app)
 - Repository: `ha-installer` or `hai`
-- Binary/app name: `hai` (lowercase)
+- Binary name: `home-assistant-installer`, the same as the deb and rpm package
 - Follow Home Assistant brand guidelines for colors, typography, iconography
 - Use HA blue (#03A9F4 / #41BDF5) as primary accent
 - Match the visual language of the HA website and app
@@ -307,10 +307,12 @@ installer opens in, Let's go keeps its place when the row appears.
 **Companion app:**
 
 The panel shows one QR code and a link to each store. The code holds
-`https://www.home-assistant.io/get-mobile-app/`, which sends a phone to the
-Home Assistant app in its own store, so nobody picks a platform before
-scanning. On a phone that already has the app, the link opens the app. The links
-open the App Store and Google Play pages in this computer's browser. The same
+`https://www.home-assistant.io/get-mobile-app/?redirect`, which sends a phone
+to the Home Assistant app in its own store, so nobody picks a platform before
+scanning. The page redirects only with `?redirect`, so visitors who find it
+another way, for example from a search engine, can read it. On a phone that
+already has the app, the link opens the app. The links open the App Store and
+Google Play pages in this computer's browser. The same
 panel is shown while Home Assistant installs, under the progress, and on the
 last step.
 

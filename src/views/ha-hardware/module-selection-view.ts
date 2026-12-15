@@ -10,6 +10,7 @@ import { wizardState } from "../../state/wizard-state.js";
 import { clearDriveSelection } from "../../utils/drive-selection.js";
 import {
   haHardwareName,
+  offersYellowModule,
   type YellowModuleId,
 } from "../../state/ha-hardware.js";
 import { goToNextStep } from "../../components/wizard-next.js";
@@ -19,7 +20,8 @@ import { renderStepHeading, stepStyles } from "../../utils/step-styles.js";
 
 /**
  * Picks the compute module in a Yellow, after the device step. Each module is
- * prepared differently, so this decides the hardware, its board and its drive.
+ * prepared differently, and a CM4 that was used before differently from a new
+ * one, so this decides the hardware, its board and its drive.
  */
 @customElement("ha-hardware-module-selection-view")
 export class HaHardwareModuleSelectionView extends LitElement {
@@ -76,8 +78,13 @@ export class HaHardwareModuleSelectionView extends LitElement {
     `;
   }
 
+  /** The modules the catalog has, with the CM4 as the dialog's answer has it. */
   private _modules() {
-    return wizardState.getState().selections.yellowModules ?? [];
+    const { yellowModules, yellowReinstall } =
+      wizardState.getState().selections;
+    return (yellowModules ?? []).filter(({ id }) =>
+      offersYellowModule(id, yellowReinstall)
+    );
   }
 
   private _onPickModule(e: Event) {
@@ -90,7 +97,7 @@ export class HaHardwareModuleSelectionView extends LitElement {
       deviceName: haHardwareName(module.id),
       deviceConfig: module.config,
     });
-    // The CM4 is installed from a USB flash drive, the CM5 from its own eMMC
+    // A new CM4 is installed from a USB flash drive, the others on their eMMC
     if (previous !== module.id) clearDriveSelection();
     goToNextStep(this);
   }
@@ -99,6 +106,7 @@ export class HaHardwareModuleSelectionView extends LitElement {
 function moduleName(id: YellowModuleId): string {
   switch (id) {
     case "yellow-cm4":
+    case "yellow-cm4-rpiboot":
       return localize("views.ha_hardware.module_selection_view.cm4");
     case "yellow-cm5":
       return localize("views.ha_hardware.module_selection_view.cm5");
@@ -111,6 +119,7 @@ function moduleDescription(id: YellowModuleId): string {
       return localize(
         "views.ha_hardware.module_selection_view.cm4_description"
       );
+    case "yellow-cm4-rpiboot":
     case "yellow-cm5":
       return localize(
         "views.ha_hardware.module_selection_view.cm5_description"

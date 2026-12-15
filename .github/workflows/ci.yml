@@ -101,9 +101,9 @@ jobs:
 
       - name: Install cargo-audit
         if: steps.lock.outputs.audit == 'true'
-        uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+        uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2.90.19
         with:
-          tool: cargo-audit@0.22.2
+          tool: cargo-audit@0.23.0
 
       - name: Audit Rust dependencies
         if: steps.lock.outputs.audit == 'true'
@@ -227,8 +227,6 @@ jobs:
 
       - name: Setup Node and install
         uses: $/.github/actions/setup
-        with:
-          cache: ${{ github.event_name != 'workflow_dispatch' }}
 
       - name: Type-check source and tests
         run: pnpm run typecheck
@@ -277,14 +275,16 @@ jobs:
         with:
           persist-credentials: false
 
+      # clippy and rustfmt come with the toolchain in mise.toml
       - name: Setup Rust
-        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        uses: $/.github/actions/setup
         with:
-          components: clippy, rustfmt
+          node: false
+          rust: true
 
       - name: Install cargo-shear
         if: runner.os == 'Linux'
-        uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+        uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2.90.19
         with:
           tool: cargo-shear
 
@@ -365,8 +365,6 @@ jobs:
 
       - name: Setup Node and install
         uses: $/.github/actions/setup
-        with:
-          cache: ${{ github.event_name != 'workflow_dispatch' }}
 
       - name: Run unit tests with coverage
         run: pnpm run test:unit --coverage
@@ -397,8 +395,6 @@ jobs:
 
       - name: Setup Node and install
         uses: $/.github/actions/setup
-        with:
-          cache: ${{ github.event_name != 'workflow_dispatch' }}
 
       # Playwright downloads browser builds and system packages for the
       # runner's Ubuntu release, so the caches are kept per release.
@@ -505,13 +501,15 @@ jobs:
           persist-credentials: false
 
       - name: Setup Rust
-        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        uses: $/.github/actions/setup
         with:
-          components: llvm-tools-preview
+          node: false
+          rust: true
+          rust-components: llvm-tools-preview
 
       - name: Install cargo-llvm-cov
         if: runner.os == 'Linux'
-        uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+        uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2.90.19
         with:
           tool: cargo-llvm-cov
 
@@ -672,10 +670,11 @@ jobs:
             --bundle-structure "%LANG_ISO%.json" --filter-data nonfuzzy \
             --export-empty-as skip --replace-breaks=false --unzip-to /out
 
-      - name: Setup Node and install
+      # Rust for check-live-screens below, which needs no system libraries
+      - name: Setup Node, Rust and install
         uses: $/.github/actions/setup
         with:
-          cache: ${{ github.event_name != 'workflow_dispatch' }}
+          rust: true
 
       - name: Import the catalogs
         run: node scripts/import-translations.mjs "$RUNNER_TEMP/lokalise"
@@ -697,11 +696,7 @@ jobs:
         run: pnpm run localization:check:live
 
       # Whether a screen fits takes hai-live's own layout, so its catalog tests
-      # run on what's left, and a language that fails one is dropped too. It
-      # needs no system libraries, and on main nothing restores a cache for it.
-      - name: Setup Rust
-        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
-
+      # run on what's left, and a language that fails one is dropped too
       - name: Check the live USB stick's screens
         run: node scripts/check-live-screens.mjs
 
@@ -769,15 +764,11 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Setup Node and install
+      - name: Setup Node, Rust and install
         uses: $/.github/actions/setup
         with:
-          cache: ${{ github.event_name != 'workflow_dispatch' }}
-
-      - name: Setup Rust
-        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
-        with:
-          targets: ${{ matrix.rust-targets }},x86_64-unknown-linux-musl
+          rust: true
+          rust-targets: ${{ matrix.rust-targets }},x86_64-unknown-linux-musl
 
       # Tauri names the bundles and reports the app version after the version
       # in the workspace Cargo.toml, which stays at 0.0.0 on main. A release
@@ -873,7 +864,7 @@ jobs:
 
       - name: Verify universal macOS binary
         if: runner.os == 'macOS'
-        run: lipo "target/$BUILD_TARGET/release/hai-desktop" -verify_arch arm64 x86_64
+        run: lipo "target/$BUILD_TARGET/release/home-assistant-installer" -verify_arch arm64 x86_64
 
       # Anything outside the OS (e.g. a Homebrew library picked up through
       # pkg-config) is missing on users' Macs and is refused by the hardened
@@ -881,7 +872,7 @@ jobs:
       - name: Check the macOS binary only links system libraries
         if: runner.os == 'macOS'
         run: |
-          libs=$(otool -L "target/$BUILD_TARGET/release/hai-desktop" | awk '/^\t/ {print $1}' | sort -u)
+          libs=$(otool -L "target/$BUILD_TARGET/release/home-assistant-installer" | awk '/^\t/ {print $1}' | sort -u)
           echo "$libs"
           if bad=$(grep -vE '^(/usr/lib/|/System/Library/)' <<<"$libs"); then
             echo "::error::hai-desktop links non-system libraries: $bad"
@@ -911,9 +902,9 @@ jobs:
       # them; tauri.conf.json leaves them off for every other build.
       #
       # Without a certificate, Tauri leaves the app signed by the linker alone,
-      # as hai_desktop. macOS then applies no local network access given to
-      # Home Assistant Installer to it, and finds no Home Assistant on the
-      # network. Signed ad hoc, the app is io.home-assistant.installer.
+      # as home_assistant_installer. macOS then applies no local network access
+      # given to Home Assistant Installer to it, and finds no Home Assistant on
+      # the network. Signed ad hoc, the app is io.home-assistant.installer.
       #
       # A release run's AppImage also names its version in its .desktop file
       # (X-AppImage-Version), for AppImage managers like Gear Lever to show.
@@ -1084,7 +1075,7 @@ jobs:
           path: |
             Cargo.toml
             Cargo.lock
-            target/${{ matrix.target }}/release/hai-desktop.exe
+            target/${{ matrix.target }}/release/home-assistant-installer.exe
             target/x86_64-unknown-linux-musl/release/hai-live
 
   # Bundles and signs the Windows build of main and of releases with the Open
@@ -1121,17 +1112,14 @@ jobs:
 
       # The Tauri CLI, to bundle. pnpm runs no dependency build scripts
       # (allowBuilds), and without a cache nothing another run wrote is used.
-      - name: Setup Node and install
+      # Tauri reads the workspace with cargo metadata while bundling, so it
+      # needs Rust too; nothing is compiled.
+      - name: Setup Node, Rust and install
         uses: $/.github/actions/setup
         with:
           cache: false
-
-      # Tauri reads the workspace with cargo metadata while bundling; nothing
-      # is compiled.
-      - name: Setup Rust
-        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
-        with:
-          targets: x86_64-pc-windows-msvc
+          rust: true
+          rust-targets: x86_64-pc-windows-msvc
 
       - name: Download the Windows build
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2

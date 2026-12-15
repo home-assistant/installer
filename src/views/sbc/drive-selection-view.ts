@@ -42,6 +42,7 @@ import "../../components/drive-card.js";
 import "../../components/casita-mascot.js";
 import "../../components/inline-notice.js";
 import "../ha-hardware/connect-instructions.js";
+import { usesRpiboot } from "../../state/ha-hardware.js";
 import { renderStepHeading, stepStyles } from "../../utils/step-styles.js";
 import {
   loadStateStyles,
@@ -289,15 +290,19 @@ export class DriveSelectionView extends LitElement {
       return;
     }
 
-    if (
-      findDrive(
-        this._drives,
-        selection,
-        wizardState.getState().selections.deviceConfig
-      )
-    ) {
+    const found = findDrive(
+      this._drives,
+      selection,
+      wizardState.getState().selections.deviceConfig
+    );
+    if (found) {
       this._selectedDriveId = selection.id;
       this._selectionLost = false;
+      // Volumes come and go without the drive changing, as the system mounts them
+      const volumes = wizardState.getState().selections.driveVolumes ?? [];
+      if (volumes.join("\n") !== found.volumes.join("\n")) {
+        wizardState.setSelection("driveVolumes", found.volumes);
+      }
       return;
     }
 
@@ -385,7 +390,7 @@ export class DriveSelectionView extends LitElement {
       wizardState.getState().selections;
     // What rpiboot exposes is the drive the user is looking for
     const isModuleEmmc = (drive: BlockDevice) =>
-      haHardware === "yellow-cm5" && isComputeModuleEmmc(drive);
+      usesRpiboot(haHardware) && isComputeModuleEmmc(drive);
     // Full-page spinner only on the initial scan (nothing to show yet).
     // A refresh keeps the list, the empty state or the error visible, and
     // shows the loading state on the button that started it, so the button
@@ -506,6 +511,7 @@ export class DriveSelectionView extends LitElement {
                 .deviceType=${drive.device_type}
                 .model=${drive.model || ""}
                 .vendor=${drive.vendor || ""}
+                .volumes=${drive.volumes}
                 .highlight=${
                   isModuleEmmc(drive)
                     ? localize(

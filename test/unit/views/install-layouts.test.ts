@@ -126,7 +126,7 @@ describe("shared install layouts", () => {
       wizardState.setSelection("homeAssistantReady", true);
       const opened: string[] = [];
       mockTauriIpc((cmd, args) => {
-        expect(cmd).to.equal("plugin:opener|open_url");
+        expect(cmd).to.equal("open_url");
         opened.push((args as { url: string }).url);
       });
       const view = fixtureSync(
@@ -140,7 +140,7 @@ describe("shared install layouts", () => {
       const layout = view.shadowRoot!.querySelector("install-success")!;
       const content = layout.shadowRoot!;
       expect(content.querySelectorAll(".step-item").length).to.equal(
-        flow === "sbc" ? 0 : 3
+        flow === "sbc" ? 0 : 2
       );
       expect(content.querySelector(".subtitle")!.textContent).to.contain(
         flow === "sbc" ? "ready on your device" : "My home"

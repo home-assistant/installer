@@ -9,8 +9,7 @@ import {
   GENERIC_X86_GUIDE_URL,
   INSTALLATION_GUIDE_URL,
   ODROID_GUIDE_URL,
-  ODROID_M1S_GUIDE_URL,
-  ODROID_N2_GUIDE_URL,
+  ODROID_START_UP_GUIDE_URL,
   RASPBERRY_PI_GUIDE_URL,
 } from "../../utils/urls.js";
 import { DeviceSurvey } from "../../utils/device-discovery.js";
@@ -25,8 +24,8 @@ const INSTALLATION_GUIDES: Record<string, string> = {
   "odroid-c2": ODROID_GUIDE_URL,
   "odroid-c4": ODROID_GUIDE_URL,
   "odroid-m1": ODROID_GUIDE_URL,
-  "odroid-n2": ODROID_N2_GUIDE_URL,
-  "odroid-m1s": ODROID_M1S_GUIDE_URL,
+  "odroid-n2": ODROID_START_UP_GUIDE_URL,
+  "odroid-m1s": ODROID_START_UP_GUIDE_URL,
   "generic-x86-64": GENERIC_X86_GUIDE_URL,
   "generic-aarch64": GENERIC_AARCH64_GUIDE_URL,
 };

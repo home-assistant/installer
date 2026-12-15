@@ -174,6 +174,7 @@ export function storeDriveSelection(drive: BlockDevice) {
     driveModel: identity.model,
     driveVendor: identity.vendor,
     driveSerial: identity.serial,
+    driveVolumes: drive.volumes,
     driveType: drive.device_type,
   });
 }
@@ -186,6 +187,7 @@ export function clearDriveSelection() {
     driveModel: undefined,
     driveVendor: undefined,
     driveSerial: undefined,
+    driveVolumes: undefined,
     driveType: undefined,
   });
 }

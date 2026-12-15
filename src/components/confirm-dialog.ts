@@ -4,13 +4,14 @@ import { customElement, property } from "lit/decorators.js";
 import "@home-assistant/webawesome/dist/components/button/button.js";
 import { formatBytes } from "../utils/format.js";
 import { getPlatform } from "../utils/platform.js";
+import { renderDriveTitle } from "../utils/drive-volumes.js";
 import { DialogBase } from "./dialog-base.js";
 
 /**
  * Destructive confirmation dialog built on DialogBase.
  *
  * Toggle `open`, describe the target with `driveName` / `drivePath` /
- * `driveModel` / `driveSize`, and listen for `dialog-primary` (erase) /
+ * `driveModel` / `driveVolumes` / `driveSize`, and listen for `dialog-primary` (erase) /
  * `dialog-secondary` (cancel). Escape, backdrop click, and the header close
  * button all map to `dialog-secondary`.
  *
@@ -78,6 +79,13 @@ export class ConfirmDialog extends DialogBase {
   @property({ type: String, attribute: "drive-model" })
   driveModel = "";
 
+  /**
+   * Names of the drive's mounted volumes, as the file manager shows them.
+   * The warning names the drive by them, as its card does.
+   */
+  @property({ attribute: false })
+  driveVolumes: readonly string[] = [];
+
   /** Size in bytes; undefined when unknown. */
   @property({ type: Number, attribute: "drive-size" })
   driveSize?: number;
@@ -97,9 +105,11 @@ export class ConfirmDialog extends DialogBase {
 
       <p class="dialog-message">
         ${
-          this.driveName
+          this.driveName || this.driveVolumes.length
             ? localizeContent("components.confirm_dialog.erase_warning", {
-                drive: html`<span class="drive-name">${this.driveName}</span>`,
+                drive: html`<span class="drive-name"
+                  >${renderDriveTitle(this.driveName, this.driveVolumes)}</span
+                >`,
               })
             : localize("components.confirm_dialog.erase_warning_unknown")
         }

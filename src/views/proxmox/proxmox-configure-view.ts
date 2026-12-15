@@ -348,6 +348,9 @@ export class ProxmoxConfigureView extends LitElement {
     await (field as { updateComplete?: Promise<unknown> } | null | undefined)
       ?.updateComplete;
     field?.focus();
+    // WebKit doesn't scroll a select's display input into view when it
+    // takes the focus, as it does an input's
+    field?.scrollIntoView({ block: "nearest" });
   }
 
   /**

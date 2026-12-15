@@ -1643,6 +1643,7 @@ mod tests {
             model: None,
             vendor: None,
             serial: None,
+            volumes: Vec::new(),
         }
     }
 

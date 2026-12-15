@@ -5,6 +5,11 @@ authors.workspace = true
 license.workspace = true
 edition.workspace = true
 description = "Home Assistant Installer - Desktop Application"
+default-run = "home-assistant-installer"
+
+[[bin]]
+name = "home-assistant-installer"
+path = "src/main.rs"
 
 [lib]
 # The `_lib` suffix is necessary to make the lib name unique
@@ -27,6 +32,8 @@ hai-core = { workspace = true, features = ["proxmox", "utm", "live-usb"] }
 # Tauri
 tauri = { workspace = true }
 tauri-plugin-opener = { workspace = true }
+# Opening pages and folders, from an AppImage in the session's environment
+open = { workspace = true }
 tauri-plugin-dialog = { workspace = true }
 tauri-plugin-log = { workspace = true }
 tauri-plugin-os = { workspace = true }

@@ -138,11 +138,11 @@ describe("success-view next steps", () => {
     ["odroid-m1", "https://www.home-assistant.io/installation/odroid/"],
     [
       "odroid-n2",
-      "https://www.home-assistant.io/installation/odroid/#flashing-an-odroid-n2",
+      "https://www.home-assistant.io/installation/odroid/#starting-up-your-odroid",
     ],
     [
       "odroid-m1s",
-      "https://www.home-assistant.io/installation/odroid/#flashing-an-odroid-m1s",
+      "https://www.home-assistant.io/installation/odroid/#starting-up-your-odroid",
     ],
     [
       "generic-x86-64",
@@ -174,7 +174,7 @@ describe("success-view next steps", () => {
   it("opens the selected guide using the existing external-link helper", async () => {
     const calls: unknown[] = [];
     mockTauriIpc((command, args) => {
-      expect(command).to.equal("plugin:opener|open_url");
+      expect(command).to.equal("open_url");
       calls.push(args);
     });
     const el = await renderSuccess();
@@ -183,10 +183,7 @@ describe("success-view next steps", () => {
       .click();
     await settle();
     expect(calls).to.deep.equal([
-      {
-        url: "https://www.home-assistant.io/installation/raspberrypi/",
-        with: undefined,
-      },
+      { url: "https://www.home-assistant.io/installation/raspberrypi/" },
     ]);
   });
 });
