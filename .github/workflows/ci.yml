@@ -129,6 +129,12 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
+    # With the shell named, its steps run with pipefail too, so a failed
+    # request or script in a pipeline fails the release instead of leaving
+    # it a partial list of pull requests or an empty version.
+    defaults:
+      run:
+        shell: bash
     outputs:
       version: ${{ steps.next.outputs.version }}
       prerelease: ${{ steps.next.outputs.prerelease }}
