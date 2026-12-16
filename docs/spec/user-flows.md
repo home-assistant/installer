@@ -232,8 +232,9 @@ router when the device wasn't found.
 ```
 
 A USB installer goes on to picking the USB stick, and an ISO file to where to
-save it. Both then build a stick or ISO that installs Home Assistant OS when
-the mini PC starts from it.
+save it. Both then offer Wi-Fi as in step 2b, and build a stick or ISO that
+installs Home Assistant OS when the mini PC starts from it. The network is
+added to the installed drive.
 
 If "Write the mini PC's drive here" is selected, continue to:
 

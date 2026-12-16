@@ -37,6 +37,8 @@
   "live.main.finishing.title": "Finishing",
   "live.main.finishing.detail": "Making sure everything is on the disk.",
   "live.main.finish_failed.title": "Finishing failed",
+  "live.main.wifi_failed.title": "Wi-Fi not set up",
+  "live.main.wifi_failed.body": "Home Assistant OS is installed, but it won't join the Wi-Fi network. Connect the computer to your network with an Ethernet cable.",
   "live.main.restart_failed.title": "Restart failed",
   "live.main.power_off_failed.title": "Power off failed",
   "live.ui.disks.title": "Home Assistant Installer",

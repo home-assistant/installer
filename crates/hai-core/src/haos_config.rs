@@ -47,7 +47,7 @@ pub fn with_wifi(image: Image, wifi: &WifiConfig) -> Result<Image> {
 /// A NetworkManager keyfile that joins `wifi` with DHCP and IPv6 autoconfiguration.
 /// The `[user]` section marks the profile for the Supervisor to take over;
 /// NetworkManager ignores it.
-fn keyfile(wifi: &WifiConfig) -> String {
+pub(crate) fn keyfile(wifi: &WifiConfig) -> String {
     // NetworkManager reads a list of byte values as the raw SSID, whatever
     // the characters in it
     let ssid: String = wifi.ssid.bytes().map(|byte| format!("{byte};")).collect();

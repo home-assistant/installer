@@ -2074,6 +2074,8 @@ dependencies = [
 name = "hai-live"
 version = "0.0.0"
 dependencies = [
+ "fatfs",
+ "haos-boot",
  "hex",
  "icu_decimal",
  "icu_locale_core",
