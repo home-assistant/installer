@@ -1,0 +1,7 @@
+# hai-live, the program on the live USB stick, is the only crate built for musl. It's linked
+# statically at fixed addresses: the AppImage bundler (linuxdeploy) runs patchelf on every bundled
+# ELF file with a dynamic section, and on a static PIE that moves `.dynamic` away from where musl's
+# startup code reads it, so the program crashes before `main`. Without a dynamic section,
+# linuxdeploy leaves it as it is.
+[target.x86_64-unknown-linux-musl]
+rustflags = ["-C", "target-feature=+crt-static", "-C", "relocation-model=static"]

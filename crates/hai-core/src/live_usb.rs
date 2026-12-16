@@ -260,11 +260,12 @@ pub fn is_usable_hai_live(path: &Path) -> bool {
     std::fs::read(path).is_ok_and(|bin| is_static_x86_64_elf(&bin))
 }
 
-/// Whether `bin` is a 64-bit little-endian x86-64 ELF program with an entry point, at least one
-/// loadable segment and no dynamic loader (`PT_INTERP`), i.e. something the live stick can run as is.
+/// Whether `bin` is a 64-bit little-endian x86-64 ELF program linked at fixed addresses, with an
+/// entry point, at least one loadable segment and no dynamic loader (`PT_INTERP`), i.e. something
+/// the live stick can run as is. A static PIE is refused: the AppImage's bundler breaks those (see
+/// `.cargo/config.toml`).
 fn is_static_x86_64_elf(bin: &[u8]) -> bool {
     const ET_EXEC: u16 = 2;
-    const ET_DYN: u16 = 3; // static-pie, which is what musl builds produce
     const PT_LOAD: u32 = 1;
     const PT_INTERP: u32 = 3;
     let u16_at = |at: usize| -> Option<u16> {
@@ -286,7 +287,7 @@ fn is_static_x86_64_elf(bin: &[u8]) -> bool {
     let header_ok = bin.starts_with(b"\x7fELF")
         && bin.get(4) == Some(&2) // 64-bit
         && bin.get(5) == Some(&1) // little endian
-        && matches!(u16_at(16), Some(ET_EXEC | ET_DYN))
+        && u16_at(16) == Some(ET_EXEC)
         && u16_at(18) == Some(0x3e) // x86-64
         && u64_at(0x18).is_some_and(|entry| entry != 0);
     if !header_ok {
@@ -406,7 +407,7 @@ mod tests {
             bin[at..at + bytes.len()].copy_from_slice(bytes);
             bin
         };
-        assert!(is_static_x86_64_elf(&changed(16, &[3, 0])), "static-pie");
+        assert!(!is_static_x86_64_elf(&changed(16, &[3, 0])), "static PIE");
         assert!(!is_static_x86_64_elf(&changed(16, &[1, 0])), "object file");
         assert!(
             !is_static_x86_64_elf(&changed(0x18, &[0; 8])),
