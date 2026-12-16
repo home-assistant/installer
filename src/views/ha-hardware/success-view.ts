@@ -70,6 +70,7 @@ export class HaHardwareSuccessView extends LitElement {
             : localize("views.ha_hardware.success_view.subtitle")
         }
         .formatWarning=${true}
+        .ejected=${this._wizardState.selections.driveEjected ?? false}
         .companion=${false}
         .steps=${[
           ...ejectStep(this._wizardState.selections),
