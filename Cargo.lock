@@ -2004,6 +2004,7 @@ dependencies = [
  "futures-util",
  "gpt",
  "hadris-iso",
+ "haos-boot",
  "hex",
  "icu_locale_core",
  "libc",
@@ -2083,6 +2084,13 @@ dependencies = [
  "serde_json",
  "sha2",
  "tempfile",
+]
+
+[[package]]
+name = "haos-boot"
+version = "0.0.0"
+dependencies = [
+ "fatfs",
 ]
 
 [[package]]
