@@ -319,10 +319,10 @@ warning, says when to go on: for the Green and Blue, that a new one only needs
 Ethernet, then power, then homeassistant.local, and to reinstall only for
 issues or a fresh start. The Green's adds to try a reset first, linking Nabu
 Casa's article, which says when its button reset works; there is none for the
-Blue. The Blue's link, and the one in the Yellow's dialog, add port 8123, since
+Blue. Their links, and the one in the Yellow's dialog, add port 8123, since
 those may still run a Home Assistant OS too old to answer without it; for a new
 CM4, that this sets up a module that has never been used, and that one with
-anything on it is reinstalled instead.
+anything on it is reinstalled from the Yellow's dialog on the device step.
 
 Under it, Requirements lists what to have at hand (a microSD card and a reader
 if the computer has no slot for the Green, a USB drive and a free USB port for

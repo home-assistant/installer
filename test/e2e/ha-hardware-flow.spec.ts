@@ -149,6 +149,10 @@ test.describe("Home Assistant hardware flow", () => {
       page.locator("ha-hardware-device-selection-view")
     ).toBeVisible();
     await expect(page.locator("drive-selection-view")).toHaveCount(0);
+    // Back hides the footer, so the focus goes on from the step's heading
+    await expect(
+      page.locator("ha-hardware-device-selection-view h2")
+    ).toBeFocused();
   });
 
   test("the Green installs through to the success screen, and Start over returns to the start", async ({
@@ -251,7 +255,7 @@ test.describe("Home Assistant hardware flow", () => {
   // Each device and Yellow module all the way to done, for the flow
   // screenshots on the release. The Green has its own test above.
   for (const { flow, device, action, module } of [
-    { flow: "ha-blue", device: "ha-blue", action: "Reinstall" },
+    { flow: "ha-blue", device: "ha-blue" },
     {
       flow: "ha-yellow-cm4",
       device: "ha-yellow",
@@ -279,11 +283,14 @@ test.describe("Home Assistant hardware flow", () => {
       await shot("device");
 
       await page.locator(`device-card[value="${device}"]`).click();
-      await expect(reinstallDialog(page)).toBeVisible();
-      await shot("dialog");
-      await reinstallDialog(page)
-        .getByRole("button", { name: action, exact: true })
-        .click();
+      // Only the Yellow asks whether it is a new install
+      if (action) {
+        await expect(reinstallDialog(page)).toBeVisible();
+        await shot("dialog");
+        await reinstallDialog(page)
+          .getByRole("button", { name: action, exact: true })
+          .click();
+      }
 
       if (module) {
         await expect(
@@ -291,6 +298,12 @@ test.describe("Home Assistant hardware flow", () => {
         ).toBeVisible();
         await shot("module");
         await pickModule(page, module);
+      }
+      // The Blue and a new CM4 say what reinstalling takes first
+      if (device === "ha-blue" || module === "yellow-cm4") {
+        await expect(beforeYouStart(page)).toBeVisible();
+        await shot("before-you-start");
+        await next(page).click();
       }
       // Some boards need setting up before this computer sees their storage
       await expect(

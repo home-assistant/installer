@@ -394,10 +394,9 @@ describe("Home Assistant hardware views", () => {
           );
           expect(host).to.equal(null);
         } else {
-          // A Blue may still run the Home Assistant OS it shipped with, which
-          // only answers on its port; a Green is newer
-          const address =
-            id === "blue" ? "homeassistant.local:8123" : "homeassistant.local";
+          // Either may still run the Home Assistant OS it shipped with,
+          // which only answers on its port
+          const address = "homeassistant.local:8123";
           // The likelier case first, then when to reinstall anyway
           expect(note).to.match(
             /^Setting up a new (Green|Blue)\? You don't need this installer\. Connect Ethernet, then power, then open /
@@ -421,7 +420,7 @@ describe("Home Assistant hardware views", () => {
           }
         }
         const link = root.querySelector<HTMLAnchorElement>("section a")!;
-        expect(link.textContent).to.contain("Learn more here");
+        expect(link.textContent).to.contain("How to back up your data");
         expect(link.href).to.equal(
           "https://www.home-assistant.io/common-tasks/general/backups/"
         );

@@ -145,7 +145,9 @@ export class HaHardwareBeforeYouStartView extends LitElement {
           note: localizeContent(
             "views.ha_hardware.before_you_start_view.green_note",
             {
-              host: renderAnnouncedName(),
+              // A boxed Green may still run the Home Assistant OS it shipped
+              // with, which only answers on its port
+              host: renderAnnouncedName(HOME_ASSISTANT_PORT),
               link: renderExternalLink(
                 GREEN_RESET_GUIDE_URL,
                 localize(
