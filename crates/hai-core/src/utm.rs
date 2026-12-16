@@ -366,16 +366,30 @@ fn query_vm_status(
     mut run: impl FnMut(&str, &[&str]) -> Result<String>,
 ) -> Result<VmStatusInfo> {
     let status = run(STATUS_SCRIPT, &[vm_id])?;
-    let ip_address = if status == "started" {
-        // The guest agent can be unavailable while HAOS boots. Keep the real
-        // running state so a retry does not try to start an already running VM.
-        run(ADDRESS_SCRIPT, &[vm_id])
-            .ok()
-            .and_then(|output| first_usable_ipv4(&output))
+    // The guest agent can be unavailable while HAOS boots. Keep the real
+    // running state so a retry does not try to start an already running VM.
+    let addresses = if status == "started" {
+        run(ADDRESS_SCRIPT, &[vm_id]).ok()
     } else {
         None
     };
-    Ok(VmStatusInfo { status, ip_address })
+    let ip_address = addresses.as_deref().and_then(first_usable_ipv4);
+    Ok(VmStatusInfo {
+        status,
+        no_network_address: ip_address.is_none()
+            && addresses.as_deref().is_some_and(reports_an_address),
+        ip_address,
+    })
+}
+
+/// Whether the guest agent listed any address at all. A guest that lists
+/// only link-local or internal ones is up, but got no address from the
+/// network, which is how a bridge over Wi-Fi that drops DHCP shows.
+#[cfg(any(target_os = "macos", test))]
+fn reports_an_address(output: &str) -> bool {
+    output
+        .lines()
+        .any(|line| line.trim().parse::<std::net::IpAddr>().is_ok())
 }
 
 #[cfg(any(target_os = "macos", test))]
@@ -409,6 +423,25 @@ fn service_order_devices(service_order_output: &str) -> Vec<&str> {
         .map(str::trim)
         .filter(|device| !device.is_empty())
         .collect()
+}
+
+/// Wi-Fi devices from `networksetup -listallhardwareports`, whose port names
+/// macOS doesn't translate.
+#[cfg(any(target_os = "macos", test))]
+fn wifi_devices(hardware_ports: &str) -> Vec<&str> {
+    let mut devices = Vec::new();
+    let mut wifi = false;
+    for line in hardware_ports.lines().map(str::trim) {
+        if let Some(port) = line.strip_prefix("Hardware Port:") {
+            wifi = matches!(port.trim(), "Wi-Fi" | "AirPort");
+        } else if let Some(device) = line.strip_prefix("Device:") {
+            if wifi && !device.trim().is_empty() {
+                devices.push(device.trim());
+            }
+            wifi = false;
+        }
+    }
+    devices
 }
 
 /// UTM bridges through vmnet, which only offers physical interfaces. A VPN
@@ -519,6 +552,7 @@ fn finish_vm_creation(
             "~/Library/Containers/com.utmapp.UTM/Data/Documents/{}.utm",
             config.name
         )),
+        bridged_over_wifi: None,
     })
 }
 
@@ -718,10 +752,16 @@ mod macos {
         ensure_apple_silicon()?;
         let network_interface = get_primary_network_interface();
         let vm_id = import_vm(config, image_path, &network_interface, run_applescript)?;
+        let bridged_over_wifi = command_stdout("networksetup", &["-listallhardwareports"])
+            .map(|ports| wifi_devices(&ports).contains(&network_interface.as_str()));
 
         finish_vm_creation(config, vm_id, progress_callback, |vm_id| {
             // The VM exists now, so a failed start must not invite a blind retry
             start_vm(vm_id).map_err(|error| created_vm_start_error(&config.name, error))
+        })
+        .map(|result| UtmVmResult {
+            bridged_over_wifi,
+            ..result
         })
     }
 }
@@ -1145,6 +1185,7 @@ mod tests {
         .unwrap();
         assert_eq!(result.status, "started");
         assert_eq!(result.ip_address.as_deref(), Some("192.168.1.20"));
+        assert!(!result.no_network_address);
         assert_eq!(calls.len(), 2);
         assert_eq!(calls[0], (STATUS_SCRIPT.to_string(), id.to_string()));
         assert_eq!(calls[1], (ADDRESS_SCRIPT.to_string(), id.to_string()));
@@ -1164,7 +1205,58 @@ mod tests {
         .unwrap();
         assert_eq!(result.status, "started");
         assert!(result.ip_address.is_none());
+        // No answer says nothing about the network yet
+        assert!(!result.no_network_address);
         assert_eq!(calls, 2);
+    }
+
+    #[test]
+    fn a_guest_with_only_link_local_or_internal_addresses_has_no_network_address() {
+        for (addresses, no_network_address) in [
+            // A bridge over Wi-Fi that drops DHCP, before and after Docker starts
+            ("fe80::5054:ff:fe12:3456", true),
+            ("172.30.32.1\nfe80::1", true),
+            ("169.254.7.8\nfe80::1", true),
+            // An agent that answers with nothing hasn't reported yet
+            ("", false),
+            ("192.168.1.20\nfe80::1", false),
+        ] {
+            let mut calls = 0;
+            let result = query_vm_status("unique-id", |_, _| {
+                calls += 1;
+                Ok(if calls == 1 { "started" } else { addresses }.into())
+            })
+            .unwrap();
+            assert_eq!(
+                result.no_network_address, no_network_address,
+                "{addresses:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn wifi_devices_come_from_the_hardware_ports() {
+        let ports = "
+Hardware Port: Ethernet
+Device: en0
+Ethernet Address: 00:00:00:00:00:01
+
+Hardware Port: Wi-Fi
+Device: en1
+Ethernet Address: 00:00:00:00:00:02
+
+Hardware Port: Thunderbolt Bridge
+Device: bridge0
+Ethernet Address: N/A
+
+Hardware Port: AirPort
+Device: en7
+
+VLAN Configurations
+===================
+";
+        assert_eq!(wifi_devices(ports), ["en1", "en7"]);
+        assert!(wifi_devices("").is_empty());
     }
 
     #[test]

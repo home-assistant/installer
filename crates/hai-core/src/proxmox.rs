@@ -1887,7 +1887,11 @@ async fn vm_status(session: &ProxmoxSession, node: &str, vm_id: u32) -> Result<V
         None
     };
 
-    Ok(VmStatusInfo { status, ip_address })
+    Ok(VmStatusInfo {
+        status,
+        ip_address,
+        no_network_address: false,
+    })
 }
 
 /// Ask the VM's guest agent for its IP address once.

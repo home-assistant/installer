@@ -118,6 +118,7 @@ impl ProxmoxBackend for BackendMock {
         Ok(VmStatusInfo {
             status: "running".to_string(),
             ip_address: Some("192.168.1.100".to_string()),
+            no_network_address: false,
         })
     }
 

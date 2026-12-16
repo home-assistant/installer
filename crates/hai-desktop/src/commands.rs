@@ -587,7 +587,12 @@ async fn run_utm_creation<B: UtmBackend>(
             hai_core::message!("backend.utm.import_uncertain", detail = error),
         )));
     }
-    result.map(|result| result.id).map_err(CommandError::from)
+    result
+        .map(|result| {
+            crate::diagnostics::utm_bridge(result.bridged_over_wifi);
+            result.id
+        })
+        .map_err(CommandError::from)
 }
 
 /// Start a UTM VM
@@ -2177,6 +2182,7 @@ mod mock_tests {
                     id: "stable-utm-id".into(),
                     name: config.name.clone(),
                     path: None,
+                    bridged_over_wifi: Some(true),
                 }),
                 "rejected" => Err(hai_core::Error::Utm(hai_core::message!(
                     "backend.utm.applescript_error",
@@ -2209,7 +2215,9 @@ mod mock_tests {
     }
 
     #[tokio::test]
+    #[serial_test::serial]
     async fn utm_creation_keeps_the_image_for_the_session() {
+        crate::diagnostics::clear_test_log_tail();
         for outcome in [
             "success",
             "rejected",
@@ -2248,6 +2256,10 @@ mod mock_tests {
                 if let Ok(id) = &result {
                     assert_eq!(id, "stable-utm-id");
                     assert_ne!(id, &config.name);
+                    // Only the kind of network, never the interface
+                    assert!(crate::diagnostics::test_log_tail()
+                        .iter()
+                        .any(|line| line.ends_with("rust utm_bridge wifi")));
                 }
                 if matches!(outcome, "timeout" | "transport") {
                     let error = result.as_ref().unwrap_err();
