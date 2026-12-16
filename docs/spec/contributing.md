@@ -362,11 +362,16 @@ contact_links:
 
 ## Type of Change
 
+<!-- Tick the matching box. A maintainer adds its label (bugfix, new-feature,
+breaking-change, code-quality or documentation). A breaking change bumps
+the major version of the next release, a new feature the minor one, and
+anything else the patch. -->
+
 - [ ] Bug fix (non-breaking change that fixes an issue)
 - [ ] New feature (non-breaking change that adds functionality)
 - [ ] Breaking change (fix or feature that would cause existing functionality to change)
 - [ ] Documentation update
-- [ ] Refactoring (no functional changes)
+- [ ] Code quality (refactoring, no functional changes)
 - [ ] CI/CD changes
 
 ## Related Issues
@@ -642,6 +647,11 @@ Examples:
 3. Make your changes
 4. Ensure all tests pass
 5. Submit a pull request
+6. A maintainer labels it \`breaking-change\`, \`new-feature\`, \`bugfix\`,
+   \`code-quality\` or \`documentation\`. The next release's version is picked
+   from these: a breaking change bumps the major version, a new feature the
+   minor one, and anything else, a pull request without a label included,
+   the patch
 
 ### Design Principles
 
