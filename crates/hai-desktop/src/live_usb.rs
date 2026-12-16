@@ -317,6 +317,12 @@ async fn run_save_live_iso<P: ProgressCallback>(
             hai_core::live_usb::write_iso(&contents, &out_dir, stop)
         })
         .await?;
+        // It holds the Wi-Fi password, so it's for this user only
+        #[cfg(unix)]
+        if wifi.is_some() {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&built, std::fs::Permissions::from_mode(0o600))?;
+        }
         // hai-core picks its own name; building in a temporary folder means an existing
         // file with that name next to the target is never overwritten.
         iso_target(folder, file_name, overwrite)?;
