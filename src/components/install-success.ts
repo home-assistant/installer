@@ -205,6 +205,8 @@ export class InstallSuccess extends LitElement {
   @property({ attribute: false }) tip: string | TemplateResult = "";
   /** Warns not to format the written drive, where the OS offers to. */
   @property({ attribute: false }) formatWarning = false;
+  /** Writing ejected the drive, so the OS has nothing left to offer to format */
+  @property({ attribute: false }) ejected = false;
   /** Shown below the steps, such as a link to further documentation. */
   @property({ attribute: false }) footer: string | TemplateResult = "";
   /** Links to the companion app, once Home Assistant is there to use it */
@@ -212,7 +214,7 @@ export class InstallSuccess extends LitElement {
 
   render() {
     const title = this.heading ?? localize("components.install_success.title");
-    const platform = this.formatWarning && getPlatform();
+    const platform = this.formatWarning && !this.ejected && getPlatform();
     const notice =
       platform === "macos"
         ? localize("common.success.do_not_format.macos")
