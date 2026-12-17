@@ -6,6 +6,7 @@ import {
   localizeContent,
 } from "../localization/localize.js";
 import { customElement, property, query, state } from "lit/decorators.js";
+import { DownloadStallWatch } from "../utils/download-stall.js";
 import { formatBytes } from "../utils/format.js";
 import { mdiChevronRight } from "../utils/icons.js";
 import { renderIcon } from "../utils/render-icon.js";
@@ -35,6 +36,12 @@ export interface InstallStage {
 export class InstallProgress extends LitElement {
   protected readonly _accessibility = new ViewAccessibility(this);
   private readonly _status = new LiveStatus(this);
+  /** A download that has nearly stopped, which a fresh one usually fixes */
+  private readonly _stall = new DownloadStallWatch(this, () => ({
+    downloading: this.stage === "downloading" && !this.error && !this.stopping,
+    bytes: this.bytesProcessed,
+    totalBytes: this.totalBytes,
+  }));
 
   static styles = [
     srOnlyStyles,
@@ -443,7 +450,7 @@ export class InstallProgress extends LitElement {
 
   private _renderProgress() {
     // Its live region is mounted empty first, so the first warning is announced
-    const warning = this._status.ready ? this.warning : null;
+    const warning = this._status.ready ? this._warning() : null;
     const current = this.stages.findIndex((stage) => stage.id === this.stage);
     const done = current < 0 ? [] : this.stages.slice(0, current);
     const upcoming = current < 0 ? [] : this.stages.slice(current + 1);
@@ -611,6 +618,16 @@ export class InstallProgress extends LitElement {
         >
       </div>
     </li>`;
+  }
+
+  /** The view's warning, or else that the download has nearly stopped */
+  private _warning(): string | null {
+    return (
+      this.warning ??
+      (this._stall.stalled
+        ? localize("components.install_progress.download_stalled")
+        : null)
+    );
   }
 
   /** A whole percent on the bar's track, whatever a view passes */
