@@ -473,6 +473,7 @@
   "views.utm.utm_configure_view.vm_name_required": "Enter a name for the virtual machine.",
   "views.utm.utm_progress_view.vm_already_created": "A virtual machine was already created with earlier settings. Check UTM, then start a new installation.",
   "views.utm.utm_progress_view.installation_changed": "The installation changed while the virtual machine was being created. Check UTM before trying again.",
+  "views.utm.utm_progress_view.no_network_address": "The virtual machine is running, but it didn't get an address from your network. If your Mac is connected over Wi-Fi, your network might not allow the virtual machine's bridged connection. Connect your Mac with an Ethernet cable, remove the virtual machine in UTM, and start a new installation. Or, in UTM, stop the virtual machine, change its network mode to Shared Network, and select Try again. With a shared network, only this Mac can open Home Assistant.",
   "views.utm.utm_progress_view.stopped_nothing_created": "Installation stopped. No virtual machine was created in UTM.",
   "views.utm.utm_success_view.subtitle": "Home Assistant is now running in UTM as \"{name}\"",
   "views.utm.utm_success_view.manage_tip": "{tip_prefix} You can manage your Home Assistant virtual machine anytime by opening UTM. The virtual machine will continue running in the background even after closing this installer.",

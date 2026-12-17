@@ -58,6 +58,7 @@ impl UtmBackend for BackendMock {
                 "~/Library/Containers/com.utmapp.UTM/Data/Documents/{}.utm",
                 config.name
             )),
+            bridged_over_wifi: Some(false),
         })
     }
 
@@ -69,6 +70,7 @@ impl UtmBackend for BackendMock {
         Ok(VmStatusInfo {
             status: "started".to_string(),
             ip_address: Some("192.168.1.100".to_string()),
+            no_network_address: false,
         })
     }
 }

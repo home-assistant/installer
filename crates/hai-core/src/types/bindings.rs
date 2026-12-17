@@ -113,6 +113,7 @@ fn optional_values_serialize_as_required_nullable_fields() {
         serde_json::to_value(VmStatusInfo {
             status: "unknown".into(),
             ip_address: None,
+            no_network_address: false,
         })
         .unwrap(),
     ];
