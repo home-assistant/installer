@@ -216,6 +216,7 @@ export abstract class VmProgressView<
         .measurable=${this._hasMeasurableProgress(stage)}
         .hideEmptyDetails=${true}
         .error=${this._error?.message ?? null}
+        .errorHeading=${this._errorHeading}
         .warning=${
           stage === "updating" && this._setup.problem
             ? haSetupProblemMessage(this._setup.problem)
