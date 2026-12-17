@@ -34,7 +34,9 @@ export function driveTitleText(
 /**
  * What the drive is, below its title. Under its volumes' names that is the
  * device's name, which would otherwise not show; under the device's name it
- * is its vendor and model, which are often what it is named from.
+ * is its vendor and model, which are often what it is named from. When the
+ * name is just those, as "Generic USB Flash Disk" often is, there is nothing
+ * more to say, so it is empty rather than the name again.
  */
 export function driveDescription(
   name: string | undefined,
@@ -43,5 +45,13 @@ export function driveDescription(
   volumes: readonly string[] | undefined
 ): string {
   const label = driveModelLabel(vendor, model);
-  return volumes?.length ? name || label : label;
+  if (volumes?.length) return name || label;
+  return sameText(label, name) ? "" : label;
+}
+
+/** Whether two texts read the same, whatever their case and spacing. */
+function sameText(a: string, b: string | undefined): boolean {
+  const normalized = (text: string) =>
+    text.trim().replace(/\s+/g, " ").toLowerCase();
+  return !!b && normalized(a) === normalized(b);
 }

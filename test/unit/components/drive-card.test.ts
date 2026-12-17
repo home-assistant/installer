@@ -302,6 +302,27 @@ describe("drive-card", () => {
     }
   });
 
+  // Windows and Linux often name a drive after its vendor and model
+  it("shows the drive's kind instead of repeating a name made of its vendor and model", async () => {
+    for (const [name, vendor, model] of [
+      ["Generic USB Flash Disk", "Generic", "USB Flash Disk"],
+      ["Linux File-Stor Gadget", "Linux", "File-Stor Gadget"],
+      ["generic  usb flash disk", "Generic", "USB Flash Disk"],
+    ]) {
+      const el = await fixture<DriveCard>(html`
+        <drive-card
+          name=${name}
+          vendor=${vendor}
+          model=${model}
+          device-type="usb_drive"
+        ></drive-card>
+      `);
+
+      const details = el.shadowRoot!.querySelector(".details");
+      expect(details!.textContent!.trim(), name).to.equal("USB drive");
+    }
+  });
+
   it("displays type label when vendor/model not provided", async () => {
     const el = await fixture<DriveCard>(html`
       <drive-card name="Test" device-type="usb_drive"></drive-card>
