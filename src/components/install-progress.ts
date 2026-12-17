@@ -426,6 +426,12 @@ export class InstallProgress extends LitElement {
   }
 
   private _renderError() {
+    // Only the message takes the focus, so only it is read out: a heading
+    // other than "failed" is said there too, or a stop reads as a bare
+    // "Nothing was written to the drive."
+    const said = this.errorHeading
+      ? html`<span class="sr-only">${this.errorHeading}. </span>`
+      : nothing;
     return html`
       <div class="details">
         <h2>
@@ -434,7 +440,7 @@ export class InstallProgress extends LitElement {
             localize("components.install_progress.installation_failed")
           }
         </h2>
-        <p class="error-message" data-focus-alert>${this.error}</p>
+        <p class="error-message" data-focus-alert>${said}${this.error}</p>
         ${renderErrorHelp()}
         <slot name="help"></slot>
       </div>

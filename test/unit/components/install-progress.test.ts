@@ -516,6 +516,26 @@ describe("install-progress", () => {
     expect(casita.mood).to.equal("problem");
   });
 
+  it("says a custom error heading in the message the focus reads out", async () => {
+    const el = await fixture<InstallProgress>(
+      html`<install-progress
+        .error=${"Nothing was written to the drive."}
+        .errorHeading=${"Installation stopped"}
+      ></install-progress>`
+    );
+    const alert = el.shadowRoot!.querySelector("[data-focus-alert]")!;
+    expect(alert.textContent).to.equal(
+      "Installation stopped. Nothing was written to the drive."
+    );
+    // Seen once, in the heading, not again over the message
+    expect(alert.querySelector(".sr-only")!.textContent).to.equal(
+      "Installation stopped. "
+    );
+    expect(el.shadowRoot!.querySelector("h2")!.textContent!.trim()).to.equal(
+      "Installation stopped"
+    );
+  });
+
   it("shows error text safely while leaving retry to the owning flow's footer", async () => {
     const el = await fixture<InstallProgress>(
       html`<install-progress
