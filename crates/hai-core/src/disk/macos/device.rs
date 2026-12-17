@@ -318,6 +318,10 @@ fn devices_from_list(
                         vendor,
                     },
                 ));
+            } else if disk_info.whole_disk && disk_info.virtual_or_physical.is_none() {
+                // Not said to be physical or virtual: it may be a physical
+                // disk, so it counts, by its serial if it reports one
+                hidden.push((disk.device_identifier, HiddenDrive::Unknown));
             }
             continue;
         }
@@ -641,6 +645,27 @@ mod tests {
             }
             // disk5 couldn't be inspected, so it may be anything
             assert_eq!(hidden.last().unwrap().1, HiddenDrive::Unknown);
+        }
+    }
+
+    #[test]
+    fn counts_a_whole_disk_not_said_to_be_physical_or_virtual() {
+        let list: DiskUtilList = plist::from_bytes(include_bytes!("fixtures/list.plist")).unwrap();
+        // diskutil left out VirtualOrPhysical for every disk, and called them
+        // whole disks. A disk image says it is virtual and is left out.
+        let (devices, hidden) = devices_from_list(list, &HashSet::new(), |device| {
+            Ok(DiskUtilInfo {
+                device_identifier: device.into(),
+                whole_disk: true,
+                virtual_or_physical: (device == "disk4").then(|| "Virtual".into()),
+                ..Default::default()
+            })
+        });
+        assert!(devices.is_empty());
+        assert!(!hidden.is_empty());
+        for (id, drive) in &hidden {
+            assert_ne!(id, "disk4");
+            assert_eq!(*drive, HiddenDrive::Unknown);
         }
     }
 

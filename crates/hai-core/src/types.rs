@@ -68,6 +68,21 @@ pub enum HiddenDrive {
     Unknown,
 }
 
+/// Whether a drive without a readable serial may be the twin of another: the
+/// same model and vendor, and the same size unless either size is unknown.
+/// The systems report an unknown size as 0, so 0 is unknown too.
+fn may_be_twin(
+    (size, model, vendor): (Option<u64>, &Option<String>, &Option<String>),
+    (other_size, other_model, other_vendor): (Option<u64>, &Option<String>, &Option<String>),
+) -> bool {
+    let known = |size: Option<u64>| size.filter(|&size| size > 0);
+    let sizes_differ = matches!(
+        (known(size), known(other_size)),
+        (Some(a), Some(b)) if a != b
+    );
+    !sizes_differ && model == other_model && vendor == other_vendor
+}
+
 impl HiddenDrive {
     /// Whether this may be a drive that reports `serial`, with this size,
     /// model and vendor.
@@ -84,11 +99,10 @@ impl HiddenDrive {
                 size: hidden_size,
                 model: hidden_model,
                 vendor: hidden_vendor,
-            } => {
-                hidden_size.is_none_or(|hidden_size| hidden_size == size)
-                    && hidden_model == model
-                    && hidden_vendor == vendor
-            }
+            } => may_be_twin(
+                (*hidden_size, hidden_model, hidden_vendor),
+                (Some(size), model, vendor),
+            ),
             Self::Unknown => true,
         }
     }
@@ -120,9 +134,10 @@ impl ListedDrive {
                             other.id != device.id
                                 && (other.serial.as_ref() == Some(serial)
                                     || (other.serial.is_none()
-                                        && other.size == device.size
-                                        && other.model == device.model
-                                        && other.vendor == device.vendor))
+                                        && may_be_twin(
+                                            (Some(other.size), &other.model, &other.vendor),
+                                            (Some(device.size), &device.model, &device.vendor),
+                                        )))
                         })
                 })
             })
@@ -406,9 +421,10 @@ impl ExpectedDevice {
         }
         if devices.iter().any(|device| {
             device.serial.is_none()
-                && device.size == size
-                && device.model == self.model
-                && device.vendor == self.vendor
+                && may_be_twin(
+                    (Some(device.size), &device.model, &device.vendor),
+                    (Some(size), &self.model, &self.vendor),
+                )
         }) {
             return None;
         }
@@ -916,8 +932,17 @@ mod tests {
             ..stick("other", None)
         };
         assert_eq!(
-            flags(&[a, other_size], &[]),
+            flags(&[a.clone(), other_size], &[]),
             [("a".into(), true), ("other".into(), false)]
+        );
+        // One whose size isn't reported, as 0, may be a twin of any size
+        let unknown_size = BlockDevice {
+            size: 0,
+            ..stick("unsized", None)
+        };
+        assert_eq!(
+            flags(&[a, unknown_size], &[]),
+            [("a".into(), false), ("unsized".into(), false)]
         );
     }
 
@@ -1030,6 +1055,17 @@ mod tests {
         for unread in ["/dev/sdb", "/dev/sdd"] {
             assert_eq!(
                 found(&expected, &[moved.clone(), stick(unread, None)], "/dev/sdb"),
+                None
+            );
+        }
+        // Nor while its size isn't reported, as 0, at the old path too
+        for unread in ["/dev/sdb", "/dev/sdd"] {
+            let unsized_drive = BlockDevice {
+                size: 0,
+                ..stick(unread, None)
+            };
+            assert_eq!(
+                found(&expected, &[moved.clone(), unsized_drive], "/dev/sdb"),
                 None
             );
         }
