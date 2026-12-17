@@ -1,7 +1,7 @@
 import { expect, fixture, fixtureSync, html, oneEvent } from "@open-wc/testing";
 import "../../../src/components/wizard-shell.js";
 import {
-  NEXT_HOLD_MS,
+  STEP_CHANGE_HOLD_MS,
   type WizardShell,
 } from "../../../src/components/wizard-shell.js";
 import { goOnByItself } from "../../../src/components/wizard-next.js";
@@ -157,23 +157,99 @@ describe("wizard-shell", () => {
     expect(wizardState.getState().currentStepIndex).to.equal(0);
   });
 
-  // The first click already moved on, and the second would act on the next
-  // step's button in the same place
-  it("takes the second click of a double-click on Back or Next as none", async () => {
-    wizardState.nextStep();
+  // Clicking Back several times fast, to go back several steps at once,
+  // must register every click: nothing about the button changes while
+  // there's still an earlier step to go back to
+  it("takes every fast click on Back as long as there's a step before it", async () => {
+    wizardState.nextStep(); // step 1
+    wizardState.nextStep(); // step 2
     const el = await fixture<WizardShell>(html`<wizard-shell></wizard-shell>`);
-    const backButton = el.shadowRoot!.querySelector(".header wa-button")!;
-    const nextButton = el.shadowRoot!.querySelector(".footer-right wa-button")!;
+    const backButton = el.shadowRoot!.querySelector(
+      ".header wa-button"
+    ) as HTMLButtonElement;
     const fired: string[] = [];
-    for (const type of ["wizard-back", "wizard-exit", "wizard-next"]) {
+    for (const type of ["wizard-back", "wizard-exit"]) {
       el.addEventListener(type, () => fired.push(type));
     }
 
+    // Real detail (1, then 2 for the browser's own double-click count), so
+    // this still catches a reintroduced event.detail-based double-click guard
+    backButton.dispatchEvent(new MouseEvent("click", { detail: 1 }));
     backButton.dispatchEvent(new MouseEvent("click", { detail: 2 }));
+
+    expect(fired).to.deep.equal(["wizard-back", "wizard-back"]);
+    expect(wizardState.getState().currentStepIndex).to.equal(0);
+  });
+
+  // Reaching the first step turns Back into leaving the flow, in the same
+  // place. A click so soon after is far more likely the next click of the
+  // fast "go back" sequence above, aimed at the step it used to leave, than
+  // a deliberate click on leaving the flow
+  it("holds exiting for a moment after Back reaches the first step", async () => {
+    wizardState.nextStep();
+    const el = await fixture<WizardShell>(html`<wizard-shell></wizard-shell>`);
+    const backButton = el.shadowRoot!.querySelector(
+      ".header wa-button"
+    ) as HTMLButtonElement;
+    const fired: string[] = [];
+    for (const type of ["wizard-back", "wizard-exit"]) {
+      el.addEventListener(type, () => fired.push(type));
+    }
+
+    // Real, nonzero detail: a pointer click, which the hold can apply to
+    backButton.dispatchEvent(new MouseEvent("click", { detail: 1 })); // reaches the first step
+    backButton.dispatchEvent(new MouseEvent("click", { detail: 2 })); // right after: would otherwise fire wizard-exit
+    expect(fired).to.deep.equal(["wizard-back"]);
+
+    // A slow double-click the system still counts as one: still held
+    await new Promise((resolve) => setTimeout(resolve, STEP_CHANGE_HOLD_MS));
+    backButton.dispatchEvent(new MouseEvent("click", { detail: 2 }));
+    expect(fired).to.deep.equal(["wizard-back"]);
+
+    // The next separate click is meant for leaving the flow
+    backButton.dispatchEvent(new MouseEvent("click", { detail: 1 }));
+    expect(fired).to.deep.equal(["wizard-back", "wizard-exit"]);
+  });
+
+  // Back reaching the first step says nothing about what Next means: a fast
+  // Next click right after a Back click that stays past the first step must
+  // still register, not get caught by Back's own exit guard
+  it("does not hold Next after a Back click that stays past the first step", async () => {
+    wizardState.nextStep(); // step 1
+    wizardState.nextStep(); // step 2
+    const el = await fixture<WizardShell>(html`<wizard-shell></wizard-shell>`);
+    const backButton = el.shadowRoot!.querySelector(
+      ".header wa-button"
+    ) as HTMLButtonElement;
+    const nextButton = el.shadowRoot!.querySelector(
+      ".footer-right wa-button"
+    ) as HTMLButtonElement;
+    const fired: string[] = [];
+    for (const type of ["wizard-back", "wizard-next"]) {
+      el.addEventListener(type, () => fired.push(type));
+    }
+
+    // Real, nonzero detail: a pointer click, which the hold can apply to
+    backButton.dispatchEvent(new MouseEvent("click", { detail: 1 })); // step 2 -> step 1, not the first step
+    nextButton.dispatchEvent(new MouseEvent("click", { detail: 1 }));
+
+    expect(fired).to.deep.equal(["wizard-back", "wizard-next"]);
+  });
+
+  // Next never changes its own meaning by being clicked, only by a step
+  // going on by itself (covered below), so a fast click must always register
+  it("takes every fast click on Next", async () => {
+    const el = await fixture<WizardShell>(html`<wizard-shell></wizard-shell>`);
+    const nextButton = el.shadowRoot!.querySelector(
+      ".footer-right wa-button"
+    ) as HTMLButtonElement;
+    const fired: string[] = [];
+    el.addEventListener("wizard-next", () => fired.push("wizard-next"));
+
+    nextButton.dispatchEvent(new MouseEvent("click", { detail: 1 }));
     nextButton.dispatchEvent(new MouseEvent("click", { detail: 2 }));
 
-    expect(fired).to.deep.equal([]);
-    expect(wizardState.getState().currentStepIndex).to.equal(1);
+    expect(fired).to.deep.equal(["wizard-next", "wizard-next"]);
   });
 
   // Next turns into the next step's button in the same place, so a click
@@ -191,11 +267,12 @@ describe("wizard-shell", () => {
     });
 
     goOnByItself(el.firstElementChild as HTMLElement);
-    nextButton.click();
+    // Real, nonzero detail: a pointer click, which the hold can apply to
+    nextButton.dispatchEvent(new MouseEvent("click", { detail: 1 }));
     expect(presses).to.equal(0);
 
-    await new Promise((resolve) => setTimeout(resolve, NEXT_HOLD_MS));
-    nextButton.click();
+    await new Promise((resolve) => setTimeout(resolve, STEP_CHANGE_HOLD_MS));
+    nextButton.dispatchEvent(new MouseEvent("click", { detail: 1 }));
     expect(presses).to.equal(1);
   });
 

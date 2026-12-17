@@ -5,6 +5,7 @@ import type WaInput from "@home-assistant/webawesome/dist/components/input/input
 import type { LitElement } from "lit";
 import "../../../src/components/app-shell.js";
 import type { AppShell } from "../../../src/components/app-shell.js";
+import { STEP_CHANGE_HOLD_MS } from "../../../src/components/wizard-shell.js";
 import type { ConfirmDialog } from "../../../src/components/confirm-dialog.js";
 import type { InfoDialog } from "../../../src/components/info-dialog.js";
 import {
@@ -620,6 +621,162 @@ describe("app-shell", () => {
     expect(shellOf(el)).to.exist;
   });
 
+  // Skip, on the step before last, turns into Close in the same place once
+  // it goes on; a fast second click right after must not land on Close
+  // instead of the Skip it was aimed at
+  it("holds Close for a moment after Skip goes on to the last step", async () => {
+    await enterSbcFlow(el);
+    await goToStep(el, "setup");
+    expect(shellOf(el).nextLabel).to.equal("Skip");
+    const calls: { cmd: string; args: unknown }[] = [];
+    mockTauriIpc((cmd, args) => {
+      calls.push({ cmd, args });
+      return undefined;
+    });
+    mockWindows("main");
+    const nextButton = () =>
+      shellOf(el).shadowRoot!.querySelector<HTMLElement>(
+        ".footer-right wa-button"
+      )!;
+
+    // Real, nonzero detail: a pointer click, which the hold can apply to
+    nextButton().dispatchEvent(new MouseEvent("click", { detail: 1 })); // Skip -> the last step, where Next is Close
+    await el.updateComplete;
+    expect(wizardState.currentStep?.id).to.equal("done");
+
+    nextButton().dispatchEvent(new MouseEvent("click", { detail: 2 })); // right after: would otherwise close the window
+    await settle();
+    expect(calls).to.deep.equal([]);
+
+    // A system that allows slow double-clicks still counts this one as the
+    // same double-click: still held, however long after
+    await new Promise((resolve) => setTimeout(resolve, STEP_CHANGE_HOLD_MS));
+    nextButton().dispatchEvent(new MouseEvent("click", { detail: 2 }));
+    await settle();
+    expect(calls).to.deep.equal([]);
+
+    // The next separate click is meant for Close
+    nextButton().dispatchEvent(new MouseEvent("click", { detail: 1 }));
+    await settle();
+    expect(calls).to.deep.equal([
+      { cmd: "plugin:window|close", args: { label: "main" } },
+    ]);
+  });
+
+  // Only the rest of the same double-click is held: a separate single click
+  // right after, on what Next turned into, is a deliberate one
+  it("takes a separate single click right after Skip turns into Close", async () => {
+    await enterSbcFlow(el);
+    await goToStep(el, "setup");
+    expect(shellOf(el).nextLabel).to.equal("Skip");
+    const calls: { cmd: string; args: unknown }[] = [];
+    mockTauriIpc((cmd, args) => {
+      calls.push({ cmd, args });
+      return undefined;
+    });
+    mockWindows("main");
+    const nextButton = () =>
+      shellOf(el).shadowRoot!.querySelector<HTMLElement>(
+        ".footer-right wa-button"
+      )!;
+
+    nextButton().dispatchEvent(new MouseEvent("click", { detail: 1 })); // Skip -> done
+    await el.updateComplete;
+    expect(wizardState.currentStep?.id).to.equal("done");
+
+    nextButton().dispatchEvent(new MouseEvent("click", { detail: 1 })); // a new click, on Close
+    await settle();
+    expect(calls).to.deep.equal([
+      { cmd: "plugin:window|close", args: { label: "main" } },
+    ]);
+  });
+
+  // A keyboard activation (Space or Enter on the focused button) has no
+  // screen position to mis-land on the way a pointer click does, so it must
+  // go on every time, however soon it follows a label-changing transition -
+  // unlike a pointer click, which the test above expects to be held
+  it("never holds a keyboard activation of Next", async () => {
+    await enterSbcFlow(el);
+    await goToStep(el, "setup");
+    expect(shellOf(el).nextLabel).to.equal("Skip");
+    const calls: { cmd: string; args: unknown }[] = [];
+    mockTauriIpc((cmd, args) => {
+      calls.push({ cmd, args });
+      return undefined;
+    });
+    mockWindows("main");
+    const nextButton = () =>
+      shellOf(el).shadowRoot!.querySelector<HTMLElement>(
+        ".footer-right wa-button"
+      )!;
+
+    // A native button's keyboard activation fires a click with detail: 0
+    nextButton().dispatchEvent(new MouseEvent("click", { detail: 0 })); // Skip -> done
+    await el.updateComplete;
+    expect(wizardState.currentStep?.id).to.equal("done");
+
+    nextButton().dispatchEvent(new MouseEvent("click", { detail: 0 })); // right after, by keyboard again
+    await settle();
+    expect(calls).to.deep.equal([
+      { cmd: "plugin:window|close", args: { label: "main" } },
+    ]);
+  });
+
+  // Next keeps meaning the same thing across an ordinary step-to-step
+  // transition (drive -> Wi-Fi, both plain "Next"), so fast clicks meant to
+  // go through both steps must all register, same as Back
+  it("takes every fast click on ordinary Next-to-Next steps", async () => {
+    await enterSbcFlow(el);
+    selectTargets();
+    await goToStep(el, "drive");
+    await waitUntil(
+      () => wizardState.getState().selections.driveScanReady === true
+    );
+    expect(shellOf(el).nextLabel).to.equal("Next");
+    const nextButton = () =>
+      shellOf(el).shadowRoot!.querySelector<HTMLElement>(
+        ".footer-right wa-button"
+      )!;
+
+    // Real, nonzero detail: a pointer click, which the hold can apply to
+    nextButton().dispatchEvent(new MouseEvent("click", { detail: 1 })); // drive -> Wi-Fi
+    await el.updateComplete;
+    expect(wizardState.currentStep?.id).to.equal("wifi");
+    expect(shellOf(el).nextLabel).to.equal("Next");
+
+    nextButton().dispatchEvent(new MouseEvent("click", { detail: 2 })); // right after: must still go on from Wi-Fi
+    await el.updateComplete;
+    expect(wizardState.currentStep?.id).to.equal("confirm");
+  });
+
+  // Wi-Fi -> Next arms a hold, since Confirm's label differs. Back then
+  // undoes that step; the hold must not outlive it and swallow a deliberate
+  // Next clicked again right after, back on Wi-Fi
+  it("does not hold Next on a step Back returned to", async () => {
+    await enterSbcFlow(el);
+    selectTargets();
+    await goToStep(el, "wifi");
+    const nextButton = () =>
+      shellOf(el).shadowRoot!.querySelector<HTMLElement>(
+        ".footer-right wa-button"
+      )!;
+    const backButton = () =>
+      shellOf(el).shadowRoot!.querySelector<HTMLElement>(".header wa-button")!;
+
+    // Real, nonzero detail: a pointer click, which the hold can apply to
+    nextButton().dispatchEvent(new MouseEvent("click", { detail: 1 })); // Wi-Fi -> Confirm, a different label: holds Next
+    await el.updateComplete;
+    expect(wizardState.currentStep?.id).to.equal("confirm");
+
+    backButton().dispatchEvent(new MouseEvent("click", { detail: 1 })); // Confirm -> Wi-Fi, right after
+    await el.updateComplete;
+    expect(wizardState.currentStep?.id).to.equal("wifi");
+
+    nextButton().dispatchEvent(new MouseEvent("click", { detail: 2 })); // a deliberate Next on Wi-Fi, still within the hold
+    await el.updateComplete;
+    expect(wizardState.currentStep?.id).to.equal("confirm");
+  });
+
   // Back would write the drive again
   it("offers no Back once the drive is written", async () => {
     await enterSbcFlow(el);
@@ -1193,6 +1350,30 @@ describe("app-shell", () => {
       fireEvent(shellOf(el), "wizard-next");
       await el.updateComplete;
       expect(wizardState.currentStep?.id).to.equal("drive");
+    });
+
+    // "Choose another drive" turns into the drive step's Next in the same
+    // place; the rest of that double-click would go on with the old drive
+    it("holds the rest of a double-click on Choose another drive", async () => {
+      await fail({ retryable: false, changeChoice: true });
+      const nextButton = () =>
+        shellOf(el).shadowRoot!.querySelector<HTMLElement>(
+          ".footer-right wa-button"
+        )!;
+      let presses = 0;
+      shellOf(el).addEventListener("wizard-next", (event) => {
+        if (event.target === shellOf(el)) presses++;
+      });
+
+      nextButton().dispatchEvent(new MouseEvent("click", { detail: 1 }));
+      await el.updateComplete;
+      expect(wizardState.currentStep?.id).to.equal("drive");
+      nextButton().dispatchEvent(new MouseEvent("click", { detail: 2 }));
+      expect(presses).to.equal(1);
+
+      // The next separate click is meant for the drive step's Next
+      nextButton().dispatchEvent(new MouseEvent("click", { detail: 1 }));
+      expect(presses).to.equal(2);
     });
 
     it("tries the same drive again first when that can work", async () => {
