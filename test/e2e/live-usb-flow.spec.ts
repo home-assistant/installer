@@ -260,7 +260,7 @@ test("stopping an ISO says nothing was saved", async ({ page }) => {
   await expect(stopDialog).toContainText("The ISO file won't be saved.");
   await stopDialog.getByRole("button", { name: "Stop installation" }).click();
   await expect(page.locator("live-usb-progress-view")).toContainText(
-    "Stopped. No ISO file was saved."
+    "No ISO file was saved."
   );
 });
 

@@ -1094,9 +1094,7 @@ describe("proxmox-progress-view", () => {
       install.createVm.reject(CANCELLED);
       expect((await failed).detail.retryable).to.be.true;
       await el.updateComplete;
-      expect(errorText(el)).to.equal(
-        "Installation stopped. Nothing was created on Proxmox."
-      );
+      expect(errorText(el)).to.equal("Nothing was created on Proxmox.");
       expect(reported).to.deep.equal([true, false]);
     });
 

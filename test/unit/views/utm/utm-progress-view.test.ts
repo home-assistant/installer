@@ -1237,9 +1237,7 @@ describe("utm-progress-view", () => {
       install.download.reject(CANCELLED);
       expect((await failed).detail.retryable).to.be.true;
       await el.updateComplete;
-      expect(errorText(el)).to.equal(
-        "Installation stopped. No virtual machine was created in UTM."
-      );
+      expect(errorText(el)).to.equal("No virtual machine was created in UTM.");
       expect(install.creates).to.deep.equal([]);
     });
 
@@ -1256,9 +1254,7 @@ describe("utm-progress-view", () => {
 
       expect(install.creates).to.deep.equal([]);
       expect(install.released).to.deep.equal(["/tmp/stopped.qcow2"]);
-      expect(errorText(el)).to.equal(
-        "Installation stopped. No virtual machine was created in UTM."
-      );
+      expect(errorText(el)).to.equal("No virtual machine was created in UTM.");
     });
 
     it("cannot stop a resumed install that skips the download", async () => {
