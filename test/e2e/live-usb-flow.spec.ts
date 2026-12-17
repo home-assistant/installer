@@ -239,7 +239,7 @@ test("stopping a USB stick asks first and can be tried again", async ({
 
   await cancel.click();
   await stopDialog.getByRole("button", { name: "Stop installation" }).click();
-  await expect(progress).toContainText("Stopped.");
+  await expect(progress).toContainText("Installation stopped");
   await page.getByRole("button", { name: "Try again", exact: true }).click();
   await expect(page.locator("live-usb-success-view")).toContainText(
     "Your USB stick is ready",
