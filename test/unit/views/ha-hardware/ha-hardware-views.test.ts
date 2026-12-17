@@ -545,6 +545,11 @@ describe("Home Assistant hardware views", () => {
           "micro-USB OTG",
           "Exit to shell",
           "ums /dev/mmcblk0",
+          "carries data",
+          "keyboards don't work in Petitboot",
+          "shell instead of its menu",
+          "prints nothing",
+          "Linux File-Stor Gadget",
         ],
       ],
     ] as const) {
@@ -572,14 +577,20 @@ describe("Home Assistant hardware views", () => {
         "linux",
         "Mozilla/5.0 (X11; Linux x86_64)",
         "sudo ./rpiboot -d mass-storage-gadget64",
-        ["In a terminal"],
+        ["Build rpiboot", "README", "in a terminal in its folder"],
         ["Rosetta", "Start menu", "Ignore", "format"],
       ],
       [
         "windows",
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
-        "rpiboot-CM4-CM5 - Mass Storage Gadget",
-        ["Install rpiboot", "Start menu", "choose Cancel"],
+        "rpiboot - Mass Storage Gadget",
+        [
+          "Install rpiboot",
+          "latest release",
+          "publisher is unknown",
+          "Start menu",
+          "choose Cancel",
+        ],
         ["sudo", "Rosetta", "Ignore"],
       ],
     ] as const) {
@@ -617,6 +628,21 @@ describe("Home Assistant hardware views", () => {
       );
       expectThemeLink(el.shadowRoot!.querySelector("a")!);
       expect(el.shadowRoot!.querySelector("ol")).to.exist;
+    });
+
+    it("links Windows users to rpiboot's installer", async () => {
+      Object.defineProperty(window.navigator, "userAgent", {
+        value: "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
+        configurable: true,
+      });
+      const el = await fixture<HaHardwareConnectInstructions>(
+        html`<ha-hardware-connect-instructions
+          .hardware=${"yellow-cm5"}
+        ></ha-hardware-connect-instructions>`
+      );
+      expect(el.shadowRoot!.querySelector("a")!.href).to.equal(
+        "https://github.com/raspberrypi/usbboot/releases/latest"
+      );
     });
 
     it("renders nothing without a device", async () => {

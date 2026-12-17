@@ -41,6 +41,8 @@ export const YELLOW_CM5_GUIDE_URL =
   "https://support.nabucasa.com/hc/en-us/articles/25485061432093";
 
 export const RPIBOOT_URL = "https://github.com/raspberrypi/usbboot";
+export const RPIBOOT_RELEASES_URL =
+  "https://github.com/raspberrypi/usbboot/releases/latest";
 export const PROXMOX_DIRECTORY_STORAGE_URL =
   "https://pve.proxmox.com/pve-docs/pve-admin-guide.html#storage_directory";
 
