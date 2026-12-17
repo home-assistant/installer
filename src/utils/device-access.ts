@@ -10,12 +10,15 @@ import {
 } from "./external-link.js";
 import { HOME_ASSISTANT_HOST, homeAssistantUrl } from "./external-url.js";
 
-/** The name Home Assistant announces, as a link its sentence introduces */
-export function renderAnnouncedName() {
+/**
+ * The name Home Assistant announces, as a link its sentence introduces. With
+ * a port, the link and its text both carry it, for Home Assistant OS too old
+ * to answer without one.
+ */
+export function renderAnnouncedName(port?: number) {
+  const host = port ? `${HOME_ASSISTANT_HOST}:${port}` : HOME_ASSISTANT_HOST;
   // The sentence already says it opens in the browser
-  return renderExternalLink(homeAssistantUrl(), HOME_ASSISTANT_HOST, {
-    hint: false,
-  });
+  return renderExternalLink(homeAssistantUrl(host), host, { hint: false });
 }
 
 /** Home Assistant at the address the installer found it at, by name */

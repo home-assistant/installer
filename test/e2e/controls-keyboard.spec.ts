@@ -83,7 +83,7 @@ test("a board can be picked with the keyboard", async ({ page }) => {
   await expect(page.locator("drive-selection-view")).toBeVisible();
 });
 
-test("Home Assistant hardware can be picked with the keyboard, past the reinstall question", async ({
+test("Home Assistant hardware can be picked with the keyboard, past what reinstalling takes", async ({
   page,
 }) => {
   await start(page, "Home Assistant hardware");
@@ -92,12 +92,8 @@ test("Home Assistant hardware can be picked with the keyboard, past the reinstal
     page.getByRole("button", { name: "Home Assistant Green", exact: true }),
     "Space"
   );
-  await activate(
-    page,
-    page
-      .locator("ha-hardware-device-selection-view info-dialog")
-      .getByRole("button", { name: "Reinstall", exact: true })
-  );
+  await expect(page.locator("ha-hardware-before-you-start-view")).toBeVisible();
+  await next(page);
   await expect(page.locator("drive-selection-view")).toBeVisible();
 });
 

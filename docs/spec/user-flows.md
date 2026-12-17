@@ -287,12 +287,8 @@ Then continues to drive selection (same as SBC flow).
 └─────────────────────────────────────────────────────────────┘
 ```
 
-Picking a device goes on, as it does on the other device and architecture steps,
-but first opens a dialog saying the device is ready to use: the Green and Blue,
-and a Yellow bought with its compute module, come with Home Assistant installed
-and only need power and Ethernet. A second paragraph says that reinstalling, to
-reset or recover it, erases everything on it. Reinstall goes on; Go back stays
-on the step.
+Picking a device goes on, as it does on the other device and architecture steps.
+The Green and Blue go on to Before you start; the Yellow first opens a dialog.
 
 The Yellow's dialog has two ways to go on, since a kit may need a compute module
 of the user's own set up: Install for a module that has never been used, and
@@ -312,6 +308,30 @@ of the USB installer say to start over with Reinstall if the Yellow starts a
 previous system instead. So only the Yellow gets this step, after the dialog,
 offering the modules the catalog has (the CM5 needs the `yellow` board). The
 step indicator shows it as soon as the Yellow is picked.
+
+### Step 3: Before you start (Green, Blue and a new CM4)
+
+Official hardware ships with Home Assistant, so before anything is connected
+this step says whether reinstalling is needed at all and what it takes. For the
+Green and Blue, the subtitle says the device comes with Home Assistant
+installed. A blue info box, in the theme's primary color with the info icon
+rather than the orange of a warning, says that a new one only needs Ethernet,
+then power, then homeassistant.local, and to reinstall only for issues or a
+fresh start, as it erases everything on the device. The Green's adds to try a
+reset first, linking Nabu Casa's article, which says when its button reset
+works; there is none for the Blue. Their links, and the one in the Yellow's
+dialog, add port 8123, since those may still run a Home Assistant OS too old to
+answer without it. A new CM4 has no subtitle or box: the Yellow's dialog has
+just said one that came with its module is ready and asked whether it is new.
+
+Under it, Requirements lists what to have at hand (a microSD card and a reader
+if the computer has no slot for the Green, a USB drive and a free USB port for
+the CM4, a No. 2 hex key and an eMMC adapter or Petitboot setup for the Blue),
+and How it works says what the install writes and erases, with a reminder to
+back up first. A used CM4 and the CM5 go to their Connect step instead.
+
+The Green's next steps call its microSD card the recovery tool, as this step
+does, and ask for a backup if none was made yet.
 
 Then continues to drive selection and flashing.
 

@@ -9,6 +9,7 @@ import { customElement, state } from "lit/decorators.js";
 import type { HaosConfig } from "../../api/index.js";
 import { wizardState } from "../../state/wizard-state.js";
 import { renderAnnouncedName } from "../../utils/device-access.js";
+import { HOME_ASSISTANT_PORT } from "../../utils/external-url.js";
 import { renderExternalLink } from "../../utils/external-link.js";
 import { BACKUP_GUIDE_URL } from "../../utils/urls.js";
 import {
@@ -161,16 +162,13 @@ export class HaHardwareDeviceSelectionView extends LitElement {
   }
 
   private _renderReinstallDialog() {
-    const hardware = HA_HARDWARE.find(
-      ({ deviceId }) => deviceId === this._catalog.selected
-    );
-    if (!hardware) return nothing;
-    // A Yellow kit may come without a compute module, so nothing is on it yet.
-    // The others are ready to use, so going back is what most people want.
-    // A module that was used before is prepared differently from a new one, so
-    // the Yellow's dialog offers both and the answer picks the way.
-    const yellow = hardware.deviceId === YELLOW_DEVICE_ID;
-    const host = renderAnnouncedName();
+    // Only the Yellow asks: a Yellow kit may come without a compute module,
+    // so nothing is on it yet, and a module that was used before is prepared
+    // differently from a new one. Its answer picks the way.
+    if (this._catalog.selected !== YELLOW_DEVICE_ID) return nothing;
+    // A Yellow that came with its module may still run the Home Assistant OS
+    // it shipped with, which only answers on its port
+    const host = renderAnnouncedName(HOME_ASSISTANT_PORT);
     const backup = renderExternalLink(
       BACKUP_GUIDE_URL,
       localize("views.ha_hardware.device_selection_view.backup_guide")
@@ -178,108 +176,63 @@ export class HaHardwareDeviceSelectionView extends LitElement {
     return html`
       <info-dialog
         ?open=${!!this._confirmReinstall}
-        heading=${
-          yellow
-            ? localize(
-                "views.ha_hardware.device_selection_view.yellow_may_be_ready"
-              )
-            : hardware.id === "blue"
-              ? localize("views.ha_hardware.device_selection_view.blue_ready")
-              : localize("views.ha_hardware.device_selection_view.green_ready")
-        }
-        primary-label=${
-          yellow
-            ? localize("common.install")
-            : localize("views.ha_hardware.device_selection_view.reinstall")
-        }
-        alternative-label=${
-          yellow
-            ? localize("views.ha_hardware.device_selection_view.reinstall")
-            : ""
-        }
-        secondary-label=${
-          // The Yellow's has two ways to go on already; its close button and
-          // Escape still go back
-          yellow ? "" : localize("common.go_back")
-        }
-        emphasis=${yellow ? "primary" : "secondary"}
-        @dialog-primary=${yellow ? this._onNewModule : this._onReinstallConfirmed}
+        heading=${localize(
+          "views.ha_hardware.device_selection_view.yellow_may_be_ready"
+        )}
+        primary-label=${localize("common.install")}
+        alternative-label=${localize(
+          "views.ha_hardware.device_selection_view.reinstall"
+        )}
+        emphasis="primary"
+        @dialog-primary=${this._onNewModule}
         @dialog-alternative=${this._onUsedModule}
         @dialog-secondary=${this._onReinstallDeclined}
       >
-        ${
-          yellow
-            ? html`
-                <p class="reinstall-message">
-                  ${localizeContent(
-                    "views.ha_hardware.device_selection_view.yellow_comes_installed",
-                    { host }
-                  )}
-                </p>
-                <p class="reinstall-note">
-                  <strong>
-                    ${localize(
-                      "views.ha_hardware.device_selection_view.yellow_new_module"
-                    )}
-                  </strong>
-                  ${localize(
-                    "views.ha_hardware.device_selection_view.yellow_new_module_steps"
-                  )}
-                </p>
-                <p class="reinstall-note">
-                  <strong>
-                    ${localize(
-                      "views.ha_hardware.device_selection_view.yellow_used_module"
-                    )}
-                  </strong>
-                  ${localize(
-                    "views.ha_hardware.device_selection_view.yellow_used_module_steps"
-                  )}
-                  ${backup}
-                </p>
-              `
-            : html`
-                <p class="reinstall-message">
-                  <strong>
-                    ${localize(
-                      "views.ha_hardware.device_selection_view.just_got_it"
-                    )}
-                  </strong>
-                  ${localizeContent(
-                    "views.ha_hardware.device_selection_view.just_got_it_steps",
-                    { host }
-                  )}
-                </p>
-                <p class="reinstall-note">
-                  <strong>
-                    ${localize(
-                      "views.ha_hardware.device_selection_view.starting_over"
-                    )}
-                  </strong>
-                  ${localize(
-                    "views.ha_hardware.device_selection_view.starting_over_steps"
-                  )}
-                  ${backup}
-                </p>
-              `
-        }
+        <p class="reinstall-message">
+          ${localizeContent(
+            "views.ha_hardware.device_selection_view.yellow_comes_installed",
+            { host }
+          )}
+        </p>
+        <p class="reinstall-note">
+          <strong>
+            ${localize(
+              "views.ha_hardware.device_selection_view.yellow_new_module"
+            )}
+          </strong>
+          ${localize(
+            "views.ha_hardware.device_selection_view.yellow_new_module_steps"
+          )}
+        </p>
+        <p class="reinstall-note">
+          <strong>
+            ${localize(
+              "views.ha_hardware.device_selection_view.yellow_used_module"
+            )}
+          </strong>
+          ${localize(
+            "views.ha_hardware.device_selection_view.yellow_used_module_steps"
+          )}
+          ${backup}
+        </p>
       </info-dialog>
     `;
   }
 
   /**
-   * Official hardware ships with Home Assistant installed, so before going on
-   * ask whether the user really wants to reinstall. Resolves true to go on.
+   * A Yellow may have Home Assistant installed already, and its compute
+   * module is prepared one way when new and another when used, so ask
+   * before going on. The other devices go on to the step that says what
+   * reinstalling takes. Resolves true to go on.
    */
   confirmReinstall(): Promise<boolean> {
     this._answerReinstall(false);
+    if (this._catalog.selected !== YELLOW_DEVICE_ID) {
+      return Promise.resolve(true);
+    }
     return new Promise((resolve) => {
       this._confirmReinstall = resolve;
     });
-  }
-
-  private _onReinstallConfirmed() {
-    this._answerReinstall(true);
   }
 
   /** The Yellow's compute module was never used, so it installs from USB. */

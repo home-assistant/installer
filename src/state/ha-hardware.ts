@@ -103,6 +103,15 @@ export function usesRpiboot(id: HaHardwareId | undefined): boolean {
 }
 
 /**
+ * Whether a step says what the install needs and erases before it starts:
+ * where a drive becomes the installer, or the device is reinstalled from
+ * its own storage. A module written with rpiboot has its own connect step.
+ */
+export function hasBeforeYouStart(id: HaHardwareId | undefined): boolean {
+  return id === "green" || id === "yellow-cm4" || id === "blue";
+}
+
+/**
  * Whether the module step offers this module: a CM4 is prepared one way when
  * it is new and another when it was used before, so only one of the two shows.
  */

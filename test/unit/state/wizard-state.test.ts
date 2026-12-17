@@ -183,6 +183,24 @@ describe("wizard-state", () => {
     }
   });
 
+  it("says what reinstalling takes where a drive or the device's own storage is written", () => {
+    const ids = () => wizardState.getState().steps.map((step) => step.id);
+    wizardState.startFlow("ha-hardware");
+    expect(ids()).not.to.include("before");
+    for (const [haHardware, before] of [
+      ["green", true],
+      ["blue", true],
+      ["yellow-cm4", true],
+      ["yellow-cm4-rpiboot", false],
+      ["yellow-cm5", false],
+    ] as const) {
+      wizardState.setSelection("haHardware", haHardware);
+      expect(ids().includes("before"), haHardware).to.equal(before);
+    }
+    wizardState.setSelection("haHardware", "green");
+    expect(ids().slice(0, 3)).to.deep.equal(["device", "before", "drive"]);
+  });
+
   it("keeps the steps when a selection leaves them as they were", () => {
     wizardState.startFlow("sbc");
     const { steps } = wizardState.getState();

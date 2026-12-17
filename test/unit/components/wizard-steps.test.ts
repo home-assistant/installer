@@ -25,15 +25,19 @@ const WIFI_BOARD = {
 
 /** Every step `flow` can show */
 function stepsOf(flow: WizardFlow): string[] {
-  wizardState.startFlow(flow);
-  // The Yellow's compute modules add their step to the hardware flow, and
-  // the CM5 one to connect it
-  wizardState.setSelections({
-    yellowModules: [{ id: "yellow-cm5", config: WIFI_BOARD }],
-    haHardware: "yellow-cm5",
-    deviceConfig: WIFI_BOARD,
-  });
-  return wizardState.getState().steps.map(({ id }) => id);
+  const steps = new Set<string>();
+  // The Yellow's compute modules add their step to the hardware flow, the
+  // CM5 one to connect it, and a new CM4 the one before it starts
+  for (const haHardware of ["yellow-cm5", "yellow-cm4"] as const) {
+    wizardState.startFlow(flow);
+    wizardState.setSelections({
+      yellowModules: [{ id: haHardware, config: WIFI_BOARD }],
+      haHardware,
+      deviceConfig: WIFI_BOARD,
+    });
+    for (const { id } of wizardState.getState().steps) steps.add(id);
+  }
+  return [...steps];
 }
 
 const readyWith = (
@@ -146,7 +150,7 @@ describe("wizard-steps", () => {
     expect(wizardStep("proxmox", "configure")?.beforeNext?.until).to.equal(
       "selections"
     );
-    // Asks whether the hardware, which ships ready to use, should be reinstalled
+    // Asks whether the Yellow's compute module is new or was used before
     expect(wizardStep("ha-hardware", "device")?.beforeNext?.until).to.equal(
       "flow"
     );

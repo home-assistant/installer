@@ -9,6 +9,7 @@ import {
 import "../../../../src/views/ha-hardware/device-selection-view.js";
 import "../../../../src/views/ha-hardware/module-selection-view.js";
 import "../../../../src/views/ha-hardware/connect-instructions.js";
+import "../../../../src/views/ha-hardware/before-you-start-view.js";
 import "../../../../src/views/ha-hardware/connect-view.js";
 import "../../../../src/views/ha-hardware/success-view.js";
 import "../../../../src/views/sbc/confirmation-view.js";
@@ -97,66 +98,53 @@ describe("Home Assistant hardware views", () => {
       ]);
     });
 
-    // Going back stands out where the device is ready to use as it is
-    for (const [id, name, heading, action, note, emphasis] of [
-      [
-        "green",
-        "Home Assistant Green",
-        "Your Green is ready to use",
-        "Reinstall",
-        "Reinstall to reset or recover it",
-        "secondary",
-      ],
-      [
-        "blue",
-        "Home Assistant Blue",
-        "Your Blue is ready to use",
-        "Reinstall",
-        "Reinstall to reset or recover it",
-        "secondary",
-      ],
-      [
-        "yellow-cm4",
-        "Home Assistant Yellow with CM4",
-        "Your Yellow may be ready to use",
-        "Install",
-        "set up a compute module of your own",
-        "primary",
-      ],
+    it("asks whether the Yellow's compute module is new", async () => {
+      select("yellow-cm4", "Home Assistant Yellow with CM4");
+      const el = await fixture<HaHardwareDeviceSelectionView>(
+        html`<ha-hardware-device-selection-view></ha-hardware-device-selection-view>`
+      );
+      await waitUntil(() => el.shadowRoot!.querySelector("device-card"));
+      const dialog = el.shadowRoot!.querySelector("info-dialog")!;
+      expect(dialog.open).to.equal(false);
+
+      const declined = el.confirmReinstall();
+      await el.updateComplete;
+      expect(dialog.open).to.equal(true);
+      expect(dialog.heading).to.equal("Your Yellow may be ready to use");
+      const [host, backup] = dialog.querySelectorAll("a");
+      // It may still run the Home Assistant OS it shipped with, on its port
+      expect(host.textContent).to.equal("homeassistant.local:8123");
+      expect(host.href).to.equal("http://homeassistant.local:8123/");
+      // Before anything is decided, so a backup can still be made
+      expect(backup.textContent).to.contain("How to back up your data");
+      expect(backup.href).to.equal(
+        "https://www.home-assistant.io/common-tasks/general/backups/"
+      );
+      expect(dialog.primaryLabel).to.equal("Install");
+      expect(dialog.emphasis).to.equal("primary");
+      expect(dialog.textContent).to.contain(
+        "set up a compute module of your own"
+      );
+      fireEvent(dialog, "dialog-secondary");
+      expect(await declined).to.equal(false);
+      await el.updateComplete;
+      expect(dialog.open).to.equal(false);
+    });
+
+    // The step after says what reinstalling takes, so they don't ask
+    for (const [id, name] of [
+      ["green", "Home Assistant Green"],
+      ["blue", "Home Assistant Blue"],
     ] as const) {
-      it(`asks before reinstalling the ${id}`, async () => {
+      it(`goes on from the ${id} without asking`, async () => {
         select(id, name);
         const el = await fixture<HaHardwareDeviceSelectionView>(
           html`<ha-hardware-device-selection-view></ha-hardware-device-selection-view>`
         );
         await waitUntil(() => el.shadowRoot!.querySelector("device-card"));
-        const dialog = el.shadowRoot!.querySelector("info-dialog")!;
-        expect(dialog.open).to.equal(false);
-
-        const declined = el.confirmReinstall();
+        expect(await el.confirmReinstall()).to.equal(true);
         await el.updateComplete;
-        expect(dialog.open).to.equal(true);
-        expect(dialog.heading).to.equal(heading);
-        const [host, backup] = dialog.querySelectorAll("a");
-        expect(host.textContent).to.contain("homeassistant.local");
-        expect(host.href).to.equal("http://homeassistant.local/");
-        // Before anything is decided, so a backup can still be made
-        expect(backup.textContent).to.contain("How to back up your data");
-        expect(backup.href).to.equal(
-          "https://www.home-assistant.io/common-tasks/general/backups/"
-        );
-        expect(dialog.primaryLabel).to.equal(action);
-        expect(dialog.emphasis).to.equal(emphasis);
-        expect(dialog.textContent).to.contain(note);
-        fireEvent(dialog, "dialog-secondary");
-        expect(await declined).to.equal(false);
-
-        const confirmed = el.confirmReinstall();
-        await el.updateComplete;
-        fireEvent(dialog, "dialog-primary");
-        expect(await confirmed).to.equal(true);
-        await el.updateComplete;
-        expect(dialog.open).to.equal(false);
+        expect(el.shadowRoot!.querySelector("info-dialog")).to.equal(null);
       });
     }
 
@@ -188,21 +176,8 @@ describe("Home Assistant hardware views", () => {
       });
     }
 
-    it("offers the Green one way to go on", async () => {
-      select("green", "Home Assistant Green");
-      const el = await fixture<HaHardwareDeviceSelectionView>(
-        html`<ha-hardware-device-selection-view></ha-hardware-device-selection-view>`
-      );
-      await waitUntil(() => el.shadowRoot!.querySelector("device-card"));
-      void el.confirmReinstall();
-      await el.updateComplete;
-      expect(
-        el.shadowRoot!.querySelector("info-dialog")!.alternativeLabel
-      ).to.equal("");
-    });
-
     it("declines the reinstall question when the step goes away", async () => {
-      select("green", "Home Assistant Green");
+      select("yellow-cm4", "Home Assistant Yellow with CM4");
       const el = await fixture<HaHardwareDeviceSelectionView>(
         html`<ha-hardware-device-selection-view></ha-hardware-device-selection-view>`
       );
@@ -353,6 +328,111 @@ describe("Home Assistant hardware views", () => {
       await waitUntil(() => el.shadowRoot!.querySelector("device-card"));
       pick(el, "ha-green");
       expect(wizardState.getState().selections.drive).to.equal(undefined);
+    });
+  });
+
+  describe("before you start", () => {
+    const render = async (id: HaHardwareId, name: string) => {
+      select(id, name);
+      const el = await fixture(
+        html`<ha-hardware-before-you-start-view></ha-hardware-before-you-start-view>`
+      );
+      return el.shadowRoot!;
+    };
+
+    for (const [id, name, requirements, erases, backUp] of [
+      [
+        "green",
+        "Home Assistant Green",
+        ["One microSD card", "A microSD card reader"],
+        "the Home Assistant Green will be fully wiped",
+        "Ensure you back up your Home Assistant Green before you get started.",
+      ],
+      [
+        "yellow-cm4",
+        "Home Assistant Yellow with CM4",
+        ["One USB drive", "A free USB port"],
+        "the Home Assistant Yellow will be fully wiped",
+        "Ensure you back up your Home Assistant Yellow before you get started.",
+      ],
+      [
+        "blue",
+        "Home Assistant Blue",
+        ["A No. 2 hex key", "A USB eMMC adapter"],
+        "All data on the Blue will be deleted",
+        "Ensure you back up your Home Assistant Blue before you get started.",
+      ],
+    ] as const) {
+      it(`says what reinstalling the ${id} needs and erases`, async () => {
+        const root = await render(id, name);
+        expect(root.querySelector("h2")!.textContent).to.equal(
+          "Before you start"
+        );
+        const items = [...root.querySelectorAll("li")].map((li) =>
+          li.textContent!.trim()
+        );
+        expect(items).to.have.length(2);
+        requirements.forEach((start, index) =>
+          expect(items[index]).to.match(new RegExp(`^${start}`))
+        );
+        expect(text(root)).to.contain(erases);
+        expect(text(root)).to.contain(backUp);
+        if (id === "yellow-cm4") {
+          // The Yellow's dialog just said one that came with its module is
+          // ready, and asked whether this one is new
+          expect(root.querySelector(".subtitle")).to.equal(null);
+          expect(root.querySelector(".note")).to.equal(null);
+        } else {
+          // It ships with Home Assistant, which the subtitle says first
+          expect(root.querySelector(".subtitle")!.textContent).to.match(
+            /Home Assistant( OS)? installed|preinstalled/
+          );
+          // and the note when to go on anyway, and that going on erases it
+          const note = root
+            .querySelector(".note")!
+            .textContent!.replace(/\s+/g, " ")
+            .trim();
+          expect(note).to.contain(
+            `fresh start, as it erases everything on the ${id === "green" ? "Green" : "Blue"}.`
+          );
+          // A new one only needs plugging in, where it ships ready to use
+          const host = root.querySelector<HTMLAnchorElement>(".note a");
+          // Either may still run the Home Assistant OS it shipped with,
+          // which only answers on its port
+          const address = "homeassistant.local:8123";
+          // The likelier case first, then when to reinstall anyway
+          expect(note).to.match(
+            /^Setting up a new (Green|Blue)\? You don't need this installer\. Connect Ethernet, then power, then open /
+          );
+          expect(note).to.contain(`then open ${address}. Only reinstall if`);
+          expect(host!.textContent).to.equal(address);
+          expect(host!.href).to.equal(`http://${address}/`);
+          // A Green can often be reset with its button instead; Nabu Casa
+          // has no such article for the Blue
+          const reset = root.querySelectorAll<HTMLAnchorElement>(".note a")[1];
+          if (id === "green") {
+            expect(note).to.match(
+              /Only reinstall if .* fresh start, .*\. Try a reset first: /
+            );
+            expect(reset.textContent).to.contain("How to reset your Green");
+            expect(reset.href).to.equal(
+              "https://support.nabucasa.com/hc/en-us/articles/25161225495837"
+            );
+          } else {
+            expect(reset).to.equal(undefined);
+          }
+        }
+        const link = root.querySelector<HTMLAnchorElement>("section a")!;
+        expect(link.textContent).to.contain("How to back up your data");
+        expect(link.href).to.equal(
+          "https://www.home-assistant.io/common-tasks/general/backups/"
+        );
+      });
+    }
+
+    it("shows nothing for hardware that connects on its own step", async () => {
+      const root = await render("yellow-cm5", "Home Assistant Yellow with CM5");
+      expect(root.querySelector("h2")).to.equal(null);
     });
   });
 
@@ -871,8 +951,14 @@ describe("Home Assistant hardware views", () => {
         ).to.equal(guide);
         // Only devices with a pinned installer get one written
         const installer = !!findHaHardware(id)!.installer;
+        // The Green's is the recovery tool its Before you start step names
+        expect(
+          content.includes(
+            "The recovery tool has been written to your microSD card"
+          )
+        ).to.equal(id === "green");
         expect(content.includes("The installer has been written")).to.equal(
-          installer
+          installer && id !== "green"
         );
         expect(content.includes("Home Assistant OS has been written")).to.equal(
           !installer
@@ -887,7 +973,7 @@ describe("Home Assistant hardware views", () => {
             ?.textContent
         ).to.equal(backup ? "0" : undefined);
         expect(
-          first.textContent!.includes("Optional: to keep your data")
+          first.textContent!.includes("If you haven't yet, create a backup")
         ).to.equal(backup);
         if (backup) {
           expect(first.querySelector("a")!.href).to.equal(

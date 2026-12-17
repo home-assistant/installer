@@ -325,15 +325,10 @@ for (const colorScheme of ["light", "dark"] as const) {
       await expect(devices.locator("device-card").first()).toBeVisible();
       await expectAccessible(page, devices, "device selection");
       await devices.locator('device-card[value="ha-green"]').click();
-      const reinstall = devices.locator("info-dialog");
-      await expectAccessible(
-        page,
-        reinstall.getByRole("dialog"),
-        "reinstall notice"
-      );
-      await reinstall
-        .getByRole("button", { name: /^(Reinstall|Install)$/ })
-        .click();
+      const before = page.locator("ha-hardware-before-you-start-view");
+      await expect(before).toBeVisible();
+      await expectAccessible(page, before, "before you start");
+      await next(page).click();
       // The Green gets an installer, created now and installing later
       await setMockDelayScale(page, 1);
       await startWrite(page, "Create");
