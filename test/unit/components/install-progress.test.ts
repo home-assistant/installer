@@ -183,6 +183,57 @@ describe("install-progress", () => {
     expect(region.textContent?.trim()).to.equal("");
   });
 
+  it("says to try again when the download has almost stopped", async () => {
+    const realNow = Date.now;
+    let offset = 0;
+    Date.now = () => realNow.call(Date) + offset;
+    try {
+      const el = await fixture<InstallProgress>(
+        html`<install-progress
+          stage="downloading"
+          .bytesProcessed=${1000}
+          .totalBytes=${1_000_000_000}
+          .stageStartTime=${Date.now()}
+        ></install-progress>`
+      );
+      const region = () => el.shadowRoot!.querySelector(".warning")!;
+      // Its live region must be watched before the text comes
+      await waitUntil(() => region(), "no warning region", { timeout: 3000 });
+      expect(region().textContent?.trim()).to.equal("");
+
+      // A minute later, it has hardly moved
+      offset += 61 * 1000;
+      el.bytesProcessed = 2000;
+      await waitUntil(
+        () => region().textContent?.includes("almost stopped"),
+        "it never said the download had stopped",
+        { timeout: 3000 }
+      );
+      expect(region().textContent?.trim()).to.equal(
+        "The download has almost stopped. Select Cancel, then Try again: a new download is usually much faster."
+      );
+
+      // Going again clears it
+      offset += 1000;
+      el.bytesProcessed = 100_000_000;
+      await el.updateComplete;
+      await el.updateComplete;
+      expect(region().textContent?.trim()).to.equal("");
+
+      // A view's own warning comes first
+      offset += 61 * 1000;
+      el.warning = "Home Assistant can't reach the internet.";
+      el.bytesProcessed = 100_000_001;
+      await el.updateComplete;
+      await el.updateComplete;
+      expect(region().textContent?.trim()).to.equal(
+        "Home Assistant can't reach the internet."
+      );
+    } finally {
+      Date.now = realNow;
+    }
+  });
+
   it("announces a problem in a warning region that is mounted empty first", async () => {
     // Set from the start, as a view could
     const el = fixtureSync<InstallProgress>(
