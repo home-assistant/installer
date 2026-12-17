@@ -359,7 +359,7 @@ export class InstallProgress extends LitElement {
   /** The percent at `stageStartTime`, to estimate from where no bytes count */
   @property({ attribute: false }) stageStartProgress: number | null = null;
   @property({ type: Boolean }) indeterminate = false;
-  @property({ type: Boolean }) measurable = true;
+  @property({ attribute: false }) measurable = true;
   @property({ type: Boolean, attribute: "show-unknown-bytes" })
   showUnknownBytes = false;
   @property({ type: Boolean, attribute: "hide-empty-details" })

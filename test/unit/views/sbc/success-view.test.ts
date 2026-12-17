@@ -86,6 +86,7 @@ describe("success-view next steps", () => {
     expect(text(el)).not.to.contain("eject");
     const success = el.shadowRoot!.querySelector("install-success")!;
     expect(success.formatWarning).to.equal(true);
+    expect(success.ejected).to.equal(true);
   });
 
   it("asks to eject the drive first when writing couldn't", async () => {
@@ -95,6 +96,10 @@ describe("success-view next steps", () => {
     );
     expect(steps[0]).to.equal(
       "Your computer couldn't eject the drive. Eject it before you disconnect it."
+    );
+    // The drive is still there for macOS to offer to initialize
+    expect(el.shadowRoot!.querySelector("install-success")!.ejected).to.equal(
+      false
     );
   });
 
@@ -174,7 +179,7 @@ describe("success-view next steps", () => {
   it("opens the selected guide using the existing external-link helper", async () => {
     const calls: unknown[] = [];
     mockTauriIpc((command, args) => {
-      expect(command).to.equal("plugin:opener|open_url");
+      expect(command).to.equal("open_url");
       calls.push(args);
     });
     const el = await renderSuccess();
@@ -183,10 +188,7 @@ describe("success-view next steps", () => {
       .click();
     await settle();
     expect(calls).to.deep.equal([
-      {
-        url: "https://www.home-assistant.io/installation/raspberrypi/",
-        with: undefined,
-      },
+      { url: "https://www.home-assistant.io/installation/raspberrypi/" },
     ]);
   });
 });

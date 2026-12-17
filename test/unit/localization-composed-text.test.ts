@@ -98,6 +98,8 @@ describe("composed text", () => {
         driveSize: 32 * 1000 * 1000 * 1000,
         driveVendor: "SanDisk",
         driveModel: "Ultra",
+        // Its volumes would title it, and its name would describe it
+        driveVolumes: undefined,
       });
       mockTauriIpc(() => MOCK_HAOS_RELEASE);
       const view = fixtureSync(html`<confirmation-view></confirmation-view>`);
@@ -132,6 +134,8 @@ describe("composed text", () => {
         driveSize: 32 * 1000 * 1000 * 1000,
         driveVendor: undefined,
         driveModel: undefined,
+        // Its volumes would title it, and its name would describe it
+        driveVolumes: undefined,
       });
       mockTauriIpc(() => MOCK_HAOS_RELEASE);
       const view = fixtureSync(html`<confirmation-view></confirmation-view>`);

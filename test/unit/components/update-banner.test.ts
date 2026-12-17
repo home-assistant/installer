@@ -331,7 +331,7 @@ describe("update-banner", () => {
           true
         );
       },
-      "plugin:opener|open_url": (args) => {
+      open_url: (args) => {
         opened.push((args as { url: string }).url);
       },
     });

@@ -801,6 +801,7 @@ mod tests {
             model: Some("Stick".into()),
             vendor: Some("Acme".into()),
             serial: Some("SN-1".into()),
+            volumes: Vec::new(),
         }
     }
 

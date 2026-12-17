@@ -321,6 +321,19 @@ describe("drive-selection-view", () => {
       .not.exist;
   });
 
+  it("shows the volumes a selected drive has now, as they mount or unmount", async () => {
+    const withVolumes = MOCK_BLOCK_DEVICES.find(
+      (drive) => drive.volumes.length > 0
+    )!;
+    storeDriveSelection({ ...withVolumes, volumes: ["Old name"] }, []);
+
+    await mountLoaded();
+
+    expect(wizardState.getState().selections.driveVolumes).to.deep.equal(
+      withVolumes.volumes
+    );
+  });
+
   it("holds Next until a scan has checked the selection", async () => {
     storeDriveSelection(CONNECTED, []);
     const scanReady = () => wizardState.getState().selections.driveScanReady;
@@ -599,6 +612,7 @@ describe("drive-selection-view", () => {
   // rpiboot shows the eMMC as a small drive among bigger ones
   for (const [flow, haHardware, highlighted] of [
     ["ha-hardware", "yellow-cm5", true],
+    ["ha-hardware", "yellow-cm4-rpiboot", true],
     ["ha-hardware", "yellow-cm4", false],
     ["sbc", undefined, false],
   ] as const) {
@@ -976,6 +990,7 @@ function drive(overrides: Partial<BlockDevice> = {}): BlockDevice {
     model: null,
     vendor: null,
     serial: null,
+    volumes: [],
     ...overrides,
   };
 }

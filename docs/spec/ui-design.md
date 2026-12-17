@@ -37,7 +37,7 @@
 - Full name: **Home Assistant Installer**
 - Short name: **HAI** (also means "Hi!" in Dutch, fitting for a welcoming app)
 - Repository: `ha-installer` or `hai`
-- Binary/app name: `hai` (lowercase)
+- Binary name: `home-assistant-installer`, the same as the deb and rpm package
 - Follow Home Assistant brand guidelines for colors, typography, iconography
 - Use HA blue (#03A9F4 / #41BDF5) as primary accent
 - Match the visual language of the HA website and app

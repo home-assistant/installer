@@ -27,6 +27,7 @@ const makeDrive = (overrides: Partial<BlockDevice> = {}): BlockDevice => ({
   model: "Ultra Fit",
   vendor: "SanDisk",
   serial: "STICK-A",
+  volumes: [],
   ...overrides,
 });
 
@@ -194,6 +195,24 @@ describe("drive-selection", () => {
     expect(expectedDevice(driveIdentity(drive)).serial_unique).to.be.false;
     clearDriveSelection();
     expect(wizardState.getState().selections.driveSerialUnique).to.be.undefined;
+  });
+
+  it("keeps the volume names to show, apart from the identity", () => {
+    const drive = makeDrive({ volumes: ["T7 Shield"] });
+    storeDriveSelection(drive, []);
+
+    expect(wizardState.getState().selections.driveVolumes).to.deep.equal([
+      "T7 Shield",
+    ]);
+    // Reformatting renames the volumes, not the drive
+    expect(
+      isSameDrive(
+        driveIdentity(drive),
+        driveIdentity(makeDrive({ volumes: ["hassos-boot"] }))
+      )
+    ).to.be.true;
+    clearDriveSelection();
+    expect(wizardState.getState().selections.driveVolumes).to.be.undefined;
   });
 
   it("clears the serial when clearing or replacing the selection", () => {

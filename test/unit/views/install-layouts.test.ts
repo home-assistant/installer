@@ -126,7 +126,7 @@ describe("shared install layouts", () => {
       wizardState.setSelection("homeAssistantReady", true);
       const opened: string[] = [];
       mockTauriIpc((cmd, args) => {
-        expect(cmd).to.equal("plugin:opener|open_url");
+        expect(cmd).to.equal("open_url");
         opened.push((args as { url: string }).url);
       });
       const view = fixtureSync(

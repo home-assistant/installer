@@ -49,6 +49,24 @@ describe("live-usb-summary-view", () => {
     }
   });
 
+  it("names the stick by its volumes, with the device's name below", async () => {
+    wizardState.startFlow("minipc");
+    wizardState.setSelection("liveMedia", "usb");
+    wizardState.setSelection("driveName", "Stick");
+    wizardState.setSelection("driveVolumes", ["Backup"]);
+    const view = fixtureSync<LiveUsbSummaryView>(
+      html`<live-usb-summary-view></live-usb-summary-view>`
+    );
+    await view.updateComplete;
+
+    // On two lines: what people know it by, then what it is
+    const stick = view.shadowRoot!.querySelectorAll("dd")[1];
+    expect(stick.innerText.split("\n")).to.deep.equal(["Backup", "Stick"]);
+    expect(
+      view.shadowRoot!.querySelector("inline-notice")!.textContent
+    ).to.contain("Everything on Backup");
+  });
+
   it("follows the selections while it shows", async () => {
     wizardState.startFlow("minipc");
     wizardState.setSelection("liveMedia", "iso");

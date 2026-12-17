@@ -362,11 +362,16 @@ contact_links:
 
 ## Type of Change
 
+<!-- Tick the matching box. A maintainer adds its label (bugfix, new-feature,
+breaking-change, code-quality or documentation). A breaking change bumps
+the major version of the next release, a new feature the minor one, and
+anything else the patch. -->
+
 - [ ] Bug fix (non-breaking change that fixes an issue)
 - [ ] New feature (non-breaking change that adds functionality)
 - [ ] Breaking change (fix or feature that would cause existing functionality to change)
 - [ ] Documentation update
-- [ ] Refactoring (no functional changes)
+- [ ] Code quality (refactoring, no functional changes)
 - [ ] CI/CD changes
 
 ## Related Issues
@@ -571,10 +576,15 @@ and instructions for contributing.
 
 ### Prerequisites
 
-- Rust (via rustup)
-- Node.js, the version in `.nvmrc`
-- pnpm, the version in `packageManager` in `package.json`
-- Platform-specific Tauri dependencies
+- [mise](https://mise.jdx.dev/getting-started.html). `mise install` sets up
+  Rust, Node.js and pnpm at the versions in `mise.toml`, the ones CI uses.
+- Platform-specific [Tauri dependencies](https://tauri.app/start/prerequisites/):
+  - macOS: the Xcode Command Line Tools (`xcode-select --install`)
+  - Linux: `libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf`
+    on Debian and Ubuntu
+  - Windows: the Microsoft C++ Build Tools and WebView2
+
+To install the tools another way, use the versions in `mise.toml`.
 
 ### Setup
 
@@ -637,6 +647,11 @@ Examples:
 3. Make your changes
 4. Ensure all tests pass
 5. Submit a pull request
+6. A maintainer labels it \`breaking-change\`, \`new-feature\`, \`bugfix\`,
+   \`code-quality\` or \`documentation\`. The next release's version is picked
+   from these: a breaking change bumps the major version, a new feature the
+   minor one, and anything else, a pull request without a label included,
+   the patch
 
 ### Design Principles
 

@@ -438,6 +438,7 @@ mod tests {
             model: Some("Ultra".into()),
             vendor: Some("SanDisk".into()),
             serial: None,
+            volumes: Vec::new(),
         }
     }
 

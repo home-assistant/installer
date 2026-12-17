@@ -29,6 +29,10 @@ pub struct BlockDevice {
     pub vendor: Option<String>,
     /// Hardware serial, when reported by the device (not a filesystem UUID).
     pub serial: Option<String>,
+    /// Names of the drive's mounted volumes, as the file manager shows them
+    /// (e.g. "T7 Shield"). Only to help the user recognize the drive: they
+    /// change when it is reformatted, so they are not part of its identity.
+    pub volumes: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -643,6 +647,7 @@ mod tests {
             model: Some("Ultra Fit".into()),
             vendor: Some("SanDisk".into()),
             serial: Some("STICK-A".into()),
+            volumes: vec!["STICK".into()],
         };
         let expected = ExpectedDevice {
             size: Some(device.size),
@@ -654,6 +659,11 @@ mod tests {
         assert!(expected.matches(&device));
         assert!(expected.matches(&BlockDevice {
             serial: None,
+            ..device.clone()
+        }));
+        // Formatting renames the volumes, but it is still the same drive
+        assert!(expected.matches(&BlockDevice {
+            volumes: vec!["hassos-boot".into()],
             ..device.clone()
         }));
         for changed in [
@@ -695,6 +705,7 @@ mod tests {
             model: Some("SNV3S500G".into()),
             vendor: Some("KINGSTON".into()),
             serial: serial.map(Into::into),
+            volumes: Vec::new(),
         }
     }
 

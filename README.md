@@ -71,9 +71,7 @@ Opt-in reporting will be reconsidered after the first beta, as described in the 
 
 ### Prerequisites
 
-- [Rust](https://rustup.rs/) (via rustup)
-- [Node.js](https://nodejs.org/), the version in `.nvmrc`
-- [pnpm](https://pnpm.io/installation), the version in `packageManager` in `package.json`
+- [mise](https://mise.jdx.dev/getting-started.html), which installs Rust, Node.js and pnpm at the versions in `mise.toml`
 - Platform-specific [Tauri dependencies](https://tauri.app/start/prerequisites/)
 
 ### Setup
@@ -83,7 +81,8 @@ Opt-in reporting will be reconsidered after the first beta, as described in the 
 git clone https://github.com/home-assistant/installer.git
 cd installer
 
-# Install dependencies
+# Install the tools and dependencies
+mise install
 pnpm install
 
 # Start development server

@@ -230,6 +230,7 @@ export function storeDriveSelection(
     driveVendor: identity.vendor,
     driveSerial: identity.serial,
     driveSerialUnique: serialIsUnique(drive, attached),
+    driveVolumes: drive.volumes,
     driveType: drive.device_type,
   });
 }
@@ -243,6 +244,7 @@ export function clearDriveSelection() {
     driveVendor: undefined,
     driveSerial: undefined,
     driveSerialUnique: undefined,
+    driveVolumes: undefined,
     driveType: undefined,
   });
 }

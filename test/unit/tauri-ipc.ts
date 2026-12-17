@@ -45,7 +45,7 @@ export function mockTauriIpc(
 export function captureOpenedUrls(): string[] {
   const opened: string[] = [];
   mockTauriIpc((cmd, args) => {
-    if (cmd !== "plugin:opener|open_url") {
+    if (cmd !== "open_url") {
       throw new Error(`Unexpected IPC command: ${cmd}`);
     }
     opened.push((args as { url: string }).url);

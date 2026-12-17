@@ -146,6 +146,34 @@ describe("info-dialog", () => {
     expect(secondaryButton!.textContent!.trim()).to.equal("Cancel");
   });
 
+  it("offers a second way to go on when given a label for it", async () => {
+    const el = await fixture<InfoDialog>(html`
+      <info-dialog
+        open
+        secondary-label="Go back"
+        alternative-label="Reinstall"
+        primary-label="Install"
+      ></info-dialog>
+    `);
+    const buttons = [...el.shadowRoot!.querySelectorAll("wa-button")];
+    expect(buttons.map((button) => button.textContent!.trim())).to.deep.equal([
+      "Go back",
+      "Reinstall",
+      "Install",
+    ]);
+    const events: string[] = [];
+    for (const type of [
+      "dialog-primary",
+      "dialog-alternative",
+      "dialog-secondary",
+    ]) {
+      el.addEventListener(type, () => events.push(type));
+    }
+    buttons[1].click();
+    expect(events).to.deep.equal(["dialog-alternative"]);
+    expect(el.open).to.equal(false);
+  });
+
   it("dispatches dialog-primary event when primary button is clicked", async () => {
     const el = await fixture<InfoDialog>(html`
       <info-dialog open></info-dialog>

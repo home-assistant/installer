@@ -129,7 +129,7 @@ fn keyfile(wifi: &WifiConfig) -> String {
          [wifi-security]\nkey-mgmt=wpa-psk\npsk={psk}\n\n\
          [ipv4]\nmethod=auto\n\n\
          [ipv6]\nmethod=auto\n\n\
-         [user]\nio.home-assistant.import=supervisor\n",
+         [user]\nio.home-assistant.source=installer\nio.home-assistant.import=supervisor\n",
         id = escape(&wifi.ssid),
         psk = escape(&wifi.password),
     )
@@ -205,7 +205,9 @@ mod tests {
     fn keyfile_marks_the_profile_for_the_supervisor() {
         let keyfile = keyfile(&wifi("Home", "12345678"));
         assert!(
-            keyfile.ends_with("\n[user]\nio.home-assistant.import=supervisor\n"),
+            keyfile.ends_with(
+                "\n[user]\nio.home-assistant.source=installer\nio.home-assistant.import=supervisor\n"
+            ),
             "{keyfile}"
         );
     }
