@@ -210,13 +210,13 @@ describe("install-progress", () => {
         { timeout: 3000 }
       );
       expect(region().textContent?.trim()).to.equal(
-        "The download has almost stopped. Select Cancel, then Try again: a new download is usually much faster."
+        "The download has almost stopped. A new download is often faster: select Cancel and Stop installation, then Try again."
       );
 
       // Going again clears it
       offset += 1000;
       el.bytesProcessed = 100_000_000;
-      await el.updateComplete;
+      // It looks before rendering, so the same update clears it
       await el.updateComplete;
       expect(region().textContent?.trim()).to.equal("");
 
@@ -225,10 +225,39 @@ describe("install-progress", () => {
       el.warning = "Home Assistant can't reach the internet.";
       el.bytesProcessed = 100_000_001;
       await el.updateComplete;
-      await el.updateComplete;
       expect(region().textContent?.trim()).to.equal(
         "Home Assistant can't reach the internet."
       );
+    } finally {
+      Date.now = realNow;
+    }
+  });
+
+  it("doesn't say the download stopped before its first bytes come", async () => {
+    // Linux reports the download at 0 bytes, then asks for a password while
+    // the image is cached: a prompt left open is no stuck download
+    const realNow = Date.now;
+    let offset = 0;
+    Date.now = () => realNow.call(Date) + offset;
+    try {
+      const el = await fixture<InstallProgress>(
+        html`<install-progress
+          stage="downloading"
+          .bytesProcessed=${0}
+          .totalBytes=${1_000_000_000}
+          .stageStartTime=${Date.now()}
+        ></install-progress>`
+      );
+      const region = () => el.shadowRoot!.querySelector(".warning")!;
+      await waitUntil(() => region(), "no warning region", { timeout: 3000 });
+
+      offset += 2 * 61 * 1000;
+      el.requestUpdate();
+      await el.updateComplete;
+      offset += 61 * 1000;
+      el.requestUpdate();
+      await el.updateComplete;
+      expect(region().textContent?.trim()).to.equal("");
     } finally {
       Date.now = realNow;
     }

@@ -38,12 +38,9 @@ export class InstallProgress extends LitElement {
   private readonly _status = new LiveStatus(this);
   /** A download that has nearly stopped, which a fresh one usually fixes */
   private readonly _stall = new DownloadStallWatch(this, () => ({
-    downloading:
-      this.stage === "downloading" &&
-      this.totalBytes > 0 &&
-      !this.error &&
-      !this.stopping,
+    downloading: this.stage === "downloading" && !this.error && !this.stopping,
     bytes: this.bytesProcessed,
+    totalBytes: this.totalBytes,
   }));
 
   static styles = [
