@@ -54,10 +54,16 @@ export function driveDescription(
 
 /**
  * Whether the text has the words of the part in it, whatever their case and
- * spacing.
+ * spacing, or is the part with its spaces left out, as Windows names some
+ * drives "GenericSTORAGEDEVICEMultiCardReaderUSB".
  */
 function saysAlready(text: string | undefined, part: string): boolean {
+  if (!text) return false;
   const normalized = (words: string) =>
     ` ${words.trim().replace(/\s+/g, " ").toLowerCase()} `;
-  return !!text && normalized(text).includes(normalized(part));
+  const unspaced = (words: string) => words.replace(/\s+/g, "").toLowerCase();
+  return (
+    normalized(text).includes(normalized(part)) ||
+    unspaced(text) === unspaced(part)
+  );
 }

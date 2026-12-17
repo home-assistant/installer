@@ -312,6 +312,12 @@ describe("drive-card", () => {
       ["Kingston Kingston DataTraveler", "Kingston", "Kingston DataTraveler"],
       // Windows takes the vendor from inside the friendly name
       ["ADATA USB Flash Drive", "USB", "Flash Drive"],
+      // Windows leaves the spaces out of some names
+      [
+        "GenericSTORAGEDEVICEMultiCardReaderUSB",
+        "Generic",
+        "STORAGEDEVICEMultiCardReaderUSB",
+      ],
     ]) {
       const el = await fixture<DriveCard>(html`
         <drive-card
