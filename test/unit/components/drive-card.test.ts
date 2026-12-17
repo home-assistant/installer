@@ -302,6 +302,51 @@ describe("drive-card", () => {
     }
   });
 
+  // Windows and Linux often name a drive after its vendor and model
+  it("shows the drive's kind instead of repeating a name made of its vendor and model", async () => {
+    for (const [name, vendor, model] of [
+      ["Generic USB Flash Disk", "Generic", "USB Flash Disk"],
+      ["Linux File-Stor Gadget", "Linux", "File-Stor Gadget"],
+      ["generic  usb flash disk", "Generic", "USB Flash Disk"],
+      // Linux names it vendor and model, the label drops the repeated vendor
+      ["Kingston Kingston DataTraveler", "Kingston", "Kingston DataTraveler"],
+      // Windows takes the vendor from inside the friendly name
+      ["ADATA USB Flash Drive", "USB", "Flash Drive"],
+      // Windows leaves the spaces out of some names
+      [
+        "GenericSTORAGEDEVICEMultiCardReaderUSB",
+        "Generic",
+        "STORAGEDEVICEMultiCardReaderUSB",
+      ],
+    ]) {
+      const el = await fixture<DriveCard>(html`
+        <drive-card
+          name=${name}
+          vendor=${vendor}
+          model=${model}
+          device-type="usb_drive"
+        ></drive-card>
+      `);
+
+      const details = el.shadowRoot!.querySelector(".details");
+      expect(details!.textContent!.trim(), name).to.equal("USB drive");
+    }
+  });
+
+  it("still shows the vendor and model when the name only shares part of a word with them", async () => {
+    const el = await fixture<DriveCard>(html`
+      <drive-card
+        name="SanDiskette"
+        vendor="SanDisk"
+        model=""
+        device-type="usb_drive"
+      ></drive-card>
+    `);
+
+    const details = el.shadowRoot!.querySelector(".details");
+    expect(details!.textContent).to.contain("SanDisk");
+  });
+
   it("displays type label when vendor/model not provided", async () => {
     const el = await fixture<DriveCard>(html`
       <drive-card name="Test" device-type="usb_drive"></drive-card>
