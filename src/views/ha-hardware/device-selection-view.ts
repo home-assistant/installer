@@ -13,8 +13,8 @@ import { renderExternalLink } from "../../utils/external-link.js";
 import {
   BACKUP_GUIDE_URL,
   BLUE_PRODUCT_URL,
-  GREEN_PRODUCT_URL,
-  YELLOW_PRODUCT_URL,
+  GREEN_SUPPORT_URL,
+  YELLOW_SUPPORT_URL,
 } from "../../utils/urls.js";
 import { mdiOpenInNew } from "../../utils/icons.js";
 import {
@@ -290,12 +290,12 @@ export class HaHardwareDeviceSelectionView extends LitElement {
     `;
   }
 
-  /** The device's page on home-assistant.io, at the start of the footer */
+  /** Where to read more about the device, at the start of the footer */
   private _renderProductLink(hardware: HaHardware) {
     const [url, label] =
       hardware.deviceId === YELLOW_DEVICE_ID
         ? [
-            YELLOW_PRODUCT_URL,
+            YELLOW_SUPPORT_URL,
             localize(
               "views.ha_hardware.device_selection_view.learn_more_yellow"
             ),
@@ -308,7 +308,7 @@ export class HaHardwareDeviceSelectionView extends LitElement {
               ),
             ]
           : [
-              GREEN_PRODUCT_URL,
+              GREEN_SUPPORT_URL,
               localize(
                 "views.ha_hardware.device_selection_view.learn_more_green"
               ),

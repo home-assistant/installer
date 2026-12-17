@@ -98,7 +98,7 @@ describe("Home Assistant hardware views", () => {
     });
 
     // Going back stands out where the device is ready to use as it is
-    for (const [id, name, heading, action, note, emphasis, product] of [
+    for (const [id, name, heading, action, note, emphasis, device, more] of [
       [
         "green",
         "Home Assistant Green",
@@ -106,7 +106,8 @@ describe("Home Assistant hardware views", () => {
         "Reinstall",
         "Reinstall to reset or recover it",
         "secondary",
-        "green",
+        "Green",
+        "https://support.nabucasa.com/hc/en-us/categories/24638797677853",
       ],
       [
         "blue",
@@ -115,7 +116,8 @@ describe("Home Assistant hardware views", () => {
         "Reinstall",
         "Reinstall to reset or recover it",
         "secondary",
-        "blue",
+        "Blue",
+        "https://www.home-assistant.io/blue/",
       ],
       [
         "yellow-cm4",
@@ -124,7 +126,8 @@ describe("Home Assistant hardware views", () => {
         "Install",
         "set up a compute module of your own",
         "primary",
-        "yellow",
+        "Yellow",
+        "https://support.nabucasa.com/hc/en-us/categories/24734575925149-Home-Assistant-Yellow",
       ],
     ] as const) {
       it(`asks before reinstalling the ${id}`, async () => {
@@ -148,16 +151,12 @@ describe("Home Assistant hardware views", () => {
         expect(backup.href).to.equal(
           "https://www.home-assistant.io/common-tasks/general/backups/"
         );
-        // The product page, in the footer apart from the buttons
-        const productLink = dialog.querySelector(
+        // Where to read more, in the footer apart from the buttons
+        const moreLink = dialog.querySelector(
           '[slot="footer-start"] a'
         ) as HTMLAnchorElement;
-        expect(productLink.textContent).to.contain(
-          `Learn more about ${product[0].toUpperCase()}${product.slice(1)}`
-        );
-        expect(productLink.href).to.equal(
-          `https://www.home-assistant.io/${product}/`
-        );
+        expect(moreLink.textContent).to.contain(`Learn more about ${device}`);
+        expect(moreLink.href).to.equal(more);
         expect(dialog.primaryLabel).to.equal(action);
         expect(dialog.emphasis).to.equal(emphasis);
         expect(dialog.textContent).to.contain(note);
