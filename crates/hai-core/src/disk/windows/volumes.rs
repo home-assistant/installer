@@ -1,6 +1,8 @@
-//! Hold every target volume's lock until the raw disk transaction finishes.
+//! Hold every target volume's lock until the raw disk transaction finishes,
+//! and name each disk's volumes for the drive list.
 
 use super::super::*;
+use std::collections::HashMap;
 use std::ffi::{OsStr, OsString};
 use std::fs::{File, OpenOptions};
 use std::io;
@@ -9,11 +11,15 @@ use std::os::windows::{ffi::OsStringExt, fs::OpenOptionsExt, io::AsRawHandle};
 use windows_sys::Win32::Foundation::{
     ERROR_ACCESS_DENIED, ERROR_FILE_NOT_FOUND, ERROR_INVALID_FUNCTION, ERROR_MORE_DATA,
     ERROR_NO_MORE_FILES, ERROR_PATH_NOT_FOUND, ERROR_SHARING_VIOLATION, HANDLE,
-    INVALID_HANDLE_VALUE,
+    INVALID_HANDLE_VALUE, MAX_PATH,
 };
 use windows_sys::Win32::Storage::FileSystem::{
-    FindFirstVolumeW, FindNextVolumeW, FindVolumeClose, GetDriveTypeW, FILE_SHARE_READ,
-    FILE_SHARE_WRITE, IOCTL_VOLUME_GET_VOLUME_DISK_EXTENTS,
+    FindFirstVolumeW, FindNextVolumeW, FindVolumeClose, GetDriveTypeW, GetVolumeInformationW,
+    GetVolumePathNamesForVolumeNameW, FILE_SHARE_READ, FILE_SHARE_WRITE,
+    IOCTL_VOLUME_GET_VOLUME_DISK_EXTENTS,
+};
+use windows_sys::Win32::System::Diagnostics::Debug::{
+    SetThreadErrorMode, SEM_FAILCRITICALERRORS, THREAD_ERROR_MODE,
 };
 use windows_sys::Win32::System::Ioctl::{
     DISK_EXTENT, DISK_GEOMETRY, FSCTL_DISMOUNT_VOLUME, FSCTL_LOCK_VOLUME, GET_LENGTH_INFORMATION,
@@ -32,36 +38,194 @@ impl Drop for VolumeSearch {
     }
 }
 
-pub(super) fn lock_disk_volumes(disk_number: u32) -> Result<Vec<File>> {
+/// Call `visit` with the NUL-terminated name of every volume Windows lists,
+/// like `\\?\Volume{…}\`.
+fn for_each_volume(mut visit: impl FnMut(&[u16]) -> Result<()>) -> Result<()> {
     let mut name = [0u16; 1024];
     // SAFETY: name is writable for the provided number of UTF-16 characters.
     let handle = unsafe { FindFirstVolumeW(name.as_mut_ptr(), name.len() as u32) };
     if handle == INVALID_HANDLE_VALUE {
         let error = io::Error::last_os_error();
         return if error.raw_os_error() == Some(ERROR_NO_MORE_FILES as i32) {
-            Ok(Vec::new())
+            Ok(())
         } else {
             Err(listing_error(error))
         };
     }
     let search = VolumeSearch(handle);
-    let mut volumes = Vec::new();
     loop {
-        if let Some(volume) = target_volume(&name, disk_number)? {
-            volumes.push(volume);
-        }
+        visit(&name)?;
         // SAFETY: search owns the handle and name is a writable UTF-16 buffer.
         if unsafe { FindNextVolumeW(search.0, name.as_mut_ptr(), name.len() as u32) } == 0 {
             let error = io::Error::last_os_error();
             if error.raw_os_error() != Some(ERROR_NO_MORE_FILES as i32) {
                 return Err(listing_error(error));
             }
-            break;
+            return Ok(());
         }
     }
+}
+
+pub(super) fn lock_disk_volumes(disk_number: u32) -> Result<Vec<File>> {
+    let mut volumes = Vec::new();
+    for_each_volume(|name| {
+        if let Some(volume) = target_volume(name, disk_number)? {
+            volumes.push(volume);
+        }
+        Ok(())
+    })?;
     lock_and_dismount(volumes, control, || {
         std::thread::sleep(std::time::Duration::from_millis(100));
     })
+}
+
+/// The labels of each disk's mounted volumes, by disk number, as Explorer
+/// names them (e.g. "T7 Shield"). Like Finder, it shows only the mounted
+/// ones: those with a drive letter or a folder to open them at. The names
+/// only help people recognize a drive, so a volume that can't be read is
+/// left out rather than failing the drive list.
+pub(super) fn volume_names() -> HashMap<u32, Vec<String>> {
+    let _no_disk_prompts = FailCriticalErrors::new();
+    let mut volumes = Vec::new();
+    let listed = for_each_volume(|name| {
+        if let Some(volume) = named_volume(name) {
+            volumes.push(volume);
+        }
+        Ok(())
+    });
+    if let Err(error) = listed {
+        eprintln!("Could not list the volume names: {error}");
+    }
+    names_by_disk(volumes)
+}
+
+/// Keeps Windows from asking on this thread to insert a disk. An empty card
+/// reader keeps its drive letter, and reading its label would otherwise
+/// block the drive list on a "There is no disk in the drive" dialog until
+/// someone clicks it. Restores the thread's previous mode on drop.
+struct FailCriticalErrors(Option<THREAD_ERROR_MODE>);
+
+impl FailCriticalErrors {
+    fn new() -> Self {
+        let mut previous = 0;
+        // SAFETY: previous is a valid place for the old mode.
+        let ok = unsafe { SetThreadErrorMode(SEM_FAILCRITICALERRORS, &mut previous) };
+        Self((ok != 0).then_some(previous))
+    }
+}
+
+impl Drop for FailCriticalErrors {
+    fn drop(&mut self) {
+        if let Some(previous) = self.0 {
+            // SAFETY: the old mode is not requested.
+            unsafe { SetThreadErrorMode(previous, std::ptr::null_mut()) };
+        }
+    }
+}
+
+/// The label and disk extents of the enumerated volume `name`, if it is
+/// mounted and labeled.
+fn named_volume(name: &[u16]) -> Option<(String, Vec<Extent>)> {
+    // SAFETY: successful enumeration returned a NUL-terminated name.
+    let drive_type = unsafe { GetDriveTypeW(name.as_ptr()) };
+    if matches!(drive_type, DRIVE_REMOTE | DRIVE_CDROM | DRIVE_RAMDISK) || !is_mounted(name) {
+        return None;
+    }
+
+    let mut label = [0u16; MAX_PATH as usize + 1];
+    // SAFETY: name ends in a backslash and NUL, as this call requires; label
+    // is writable for its length, and the other outputs are not requested.
+    let ok = unsafe {
+        GetVolumeInformationW(
+            name.as_ptr(),
+            label.as_mut_ptr(),
+            label.len() as u32,
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+            0,
+        )
+    };
+    if ok == 0 {
+        return None;
+    }
+    let label = wide_string(&label);
+    let label = label.trim();
+    if label.is_empty() {
+        return None;
+    }
+
+    // The volume's own device, without the trailing backslash
+    let length = name.iter().position(|&c| c == 0)?;
+    let path = OsString::from_wide(name[..length].strip_suffix(&[b'\\' as u16])?);
+    let volume = OpenOptions::new()
+        .access_mode(0)
+        .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE)
+        .open(path)
+        .ok()?;
+    Some((label.to_string(), volume_extents(&volume).ok()?))
+}
+
+/// Whether the volume has a drive letter or a folder it is mounted at.
+fn is_mounted(name: &[u16]) -> bool {
+    let mut paths = vec![0u16; 64];
+    loop {
+        let mut needed = 0;
+        // SAFETY: name is NUL-terminated and paths is writable for its length.
+        let ok = unsafe {
+            GetVolumePathNamesForVolumeNameW(
+                name.as_ptr(),
+                paths.as_mut_ptr(),
+                paths.len() as u32,
+                &mut needed,
+            )
+        };
+        if ok != 0 {
+            // A list of strings, each ending in NUL, then a final NUL
+            return paths.first().is_some_and(|&c| c != 0);
+        }
+        let error = io::Error::last_os_error();
+        if error.raw_os_error() != Some(ERROR_MORE_DATA as i32) || needed as usize <= paths.len() {
+            return false;
+        }
+        paths = vec![0u16; needed as usize];
+    }
+}
+
+fn wide_string(buffer: &[u16]) -> String {
+    let length = buffer.iter().position(|&c| c == 0).unwrap_or(buffer.len());
+    String::from_utf16_lossy(&buffer[..length])
+}
+
+/// Each disk's volume names, in the order the volumes sit on it. A volume
+/// that spans disks is named on each of them, and a name is listed once.
+fn names_by_disk(volumes: Vec<(String, Vec<Extent>)>) -> HashMap<u32, Vec<String>> {
+    let mut placed: Vec<(u32, i64, String)> = Vec::new();
+    for (label, extents) in volumes {
+        let mut disks: Vec<Extent> = Vec::new();
+        for &(number, offset) in &extents {
+            match disks.iter_mut().find(|(disk, _)| *disk == number) {
+                Some((_, start)) => *start = (*start).min(offset),
+                None => disks.push((number, offset)),
+            }
+        }
+        placed.extend(
+            disks
+                .into_iter()
+                .map(|(disk, start)| (disk, start, label.clone())),
+        );
+    }
+    placed.sort_by_key(|&(disk, start, _)| (disk, start));
+
+    let mut names: HashMap<u32, Vec<String>> = HashMap::new();
+    for (disk, _, label) in placed {
+        let disk_names = names.entry(disk).or_default();
+        if !disk_names.contains(&label) {
+            disk_names.push(label);
+        }
+    }
+    names
 }
 
 /// The log tells a failed volume listing apart from a failed write.
@@ -217,7 +381,17 @@ fn invalid_extents() -> io::Error {
 }
 
 fn volume_disks(volume: &File) -> io::Result<Vec<u32>> {
-    read_volume_disks(|buffer, size, returned| {
+    Ok(volume_extents(volume)?
+        .into_iter()
+        .map(|(disk, _)| disk)
+        .collect())
+}
+
+/// Where a volume extent starts: its disk number and byte offset there.
+type Extent = (u32, i64);
+
+fn volume_extents(volume: &File) -> io::Result<Vec<Extent>> {
+    read_volume_extents(|buffer, size, returned| {
         // SAFETY: the handle is live, the output buffer is aligned, initialized,
         // and at least size bytes long; this ioctl has no input buffer.
         let ok = unsafe {
@@ -240,9 +414,9 @@ fn volume_disks(volume: &File) -> io::Result<Vec<u32>> {
     })
 }
 
-fn read_volume_disks(
+fn read_volume_extents(
     mut query: impl FnMut(&mut [u64], usize, &mut u32) -> io::Result<()>,
-) -> io::Result<Vec<u32>> {
+) -> io::Result<Vec<Extent>> {
     let header = offset_of!(VOLUME_DISK_EXTENTS, Extents);
     // u64 storage provides the native struct alignment. Bound driver-reported
     // counts before allocating, and validate the returned byte count.
@@ -289,7 +463,10 @@ fn read_volume_disks(
                 actual_count,
             )
         };
-        return Ok(extents.iter().map(|extent| extent.DiskNumber).collect());
+        return Ok(extents
+            .iter()
+            .map(|extent| (extent.DiskNumber, extent.StartingOffset))
+            .collect());
     }
 }
 
@@ -438,6 +615,34 @@ mod tests {
     }
 
     #[test]
+    fn names_volumes_by_disk_in_the_order_they_sit_on_it() {
+        let names = names_by_disk(vec![
+            ("Backup".into(), vec![(2, 4 << 30)]),
+            ("T7 Shield".into(), vec![(2, 1 << 20)]),
+            // A second volume with the same label is named once
+            ("T7 Shield".into(), vec![(2, 8 << 30)]),
+            // A spanned volume is named on each of its disks, by where it starts there
+            ("Pool".into(), vec![(3, 9 << 30), (4, 0), (3, 1 << 20)]),
+            ("Data".into(), vec![(3, 2 << 30)]),
+        ]);
+        assert_eq!(names[&2], ["T7 Shield", "Backup"]);
+        assert_eq!(names[&3], ["Pool", "Data"]);
+        assert_eq!(names[&4], ["Pool"]);
+        assert!(!names.contains_key(&1));
+    }
+
+    #[test]
+    fn reads_a_label_up_to_its_terminator() {
+        let mut buffer = [0u16; 8];
+        for (slot, c) in buffer.iter_mut().zip("NO NAME".encode_utf16()) {
+            *slot = c;
+        }
+        assert_eq!(wide_string(&buffer), "NO NAME");
+        assert_eq!(wide_string(&[0, b'x' as u16]), "");
+        assert_eq!(wide_string(&[b'x' as u16]), "x");
+    }
+
+    #[test]
     fn selects_only_target_and_rejects_unknown_or_spanning_ownership() {
         assert!(belongs_to_disk(&[12, 12], 12).unwrap());
         assert!(!belongs_to_disk(&[1, 2], 12).unwrap());
@@ -461,7 +666,7 @@ mod tests {
     fn unknown_volume_errors_do_not_blame_the_target() {
         for code in [19, 21, 1167] {
             let error =
-                read_volume_disks(|_, _, _| Err(io::Error::from_raw_os_error(code))).unwrap_err();
+                read_volume_extents(|_, _, _| Err(io::Error::from_raw_os_error(code))).unwrap_err();
             assert_eq!(error.raw_os_error(), Some(code));
             let native_message = error.to_string();
             let error = query_error(OsStr::new("unknown volume"), error);
@@ -502,7 +707,7 @@ mod tests {
             (1, 0, false),
             (1, 32, true),
         ] {
-            let error = read_volume_disks(|buffer, _, bytes_returned| {
+            let error = read_volume_extents(|buffer, _, bytes_returned| {
                 buffer[0] = count;
                 *bytes_returned = returned;
                 if more {
