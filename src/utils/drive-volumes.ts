@@ -35,8 +35,11 @@ export function driveTitleText(
  * What the drive is, below its title. Under its volumes' names that is the
  * device's name, which would otherwise not show; under the device's name it
  * is its vendor and model, which are often what it is named from. When the
- * name is just those, as "Generic USB Flash Disk" often is, there is nothing
- * more to say, so it is empty rather than the name again.
+ * name already says those, as "Generic USB Flash Disk" often does, there is
+ * nothing more to say, so it is empty rather than the name again. The name
+ * may say more than the label: Linux names a drive "Kingston Kingston
+ * DataTraveler" where the label drops the repeated vendor, and Windows can
+ * split "ADATA USB Flash Drive" into vendor "USB" and model "Flash Drive".
  */
 export function driveDescription(
   name: string | undefined,
@@ -46,12 +49,15 @@ export function driveDescription(
 ): string {
   const label = driveModelLabel(vendor, model);
   if (volumes?.length) return name || label;
-  return sameText(label, name) ? "" : label;
+  return saysAlready(name, label) ? "" : label;
 }
 
-/** Whether two texts read the same, whatever their case and spacing. */
-function sameText(a: string, b: string | undefined): boolean {
-  const normalized = (text: string) =>
-    text.trim().replace(/\s+/g, " ").toLowerCase();
-  return !!b && normalized(a) === normalized(b);
+/**
+ * Whether the text has the words of the part in it, whatever their case and
+ * spacing.
+ */
+function saysAlready(text: string | undefined, part: string): boolean {
+  const normalized = (words: string) =>
+    ` ${words.trim().replace(/\s+/g, " ").toLowerCase()} `;
+  return !!text && normalized(text).includes(normalized(part));
 }

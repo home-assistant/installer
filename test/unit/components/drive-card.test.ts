@@ -308,6 +308,10 @@ describe("drive-card", () => {
       ["Generic USB Flash Disk", "Generic", "USB Flash Disk"],
       ["Linux File-Stor Gadget", "Linux", "File-Stor Gadget"],
       ["generic  usb flash disk", "Generic", "USB Flash Disk"],
+      // Linux names it vendor and model, the label drops the repeated vendor
+      ["Kingston Kingston DataTraveler", "Kingston", "Kingston DataTraveler"],
+      // Windows takes the vendor from inside the friendly name
+      ["ADATA USB Flash Drive", "USB", "Flash Drive"],
     ]) {
       const el = await fixture<DriveCard>(html`
         <drive-card
@@ -321,6 +325,20 @@ describe("drive-card", () => {
       const details = el.shadowRoot!.querySelector(".details");
       expect(details!.textContent!.trim(), name).to.equal("USB drive");
     }
+  });
+
+  it("still shows the vendor and model when the name only shares part of a word with them", async () => {
+    const el = await fixture<DriveCard>(html`
+      <drive-card
+        name="SanDiskette"
+        vendor="SanDisk"
+        model=""
+        device-type="usb_drive"
+      ></drive-card>
+    `);
+
+    const details = el.shadowRoot!.querySelector(".details");
+    expect(details!.textContent).to.contain("SanDisk");
   });
 
   it("displays type label when vendor/model not provided", async () => {
