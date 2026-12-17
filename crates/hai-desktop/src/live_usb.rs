@@ -317,11 +317,15 @@ async fn run_save_live_iso<P: ProgressCallback>(
             hai_core::live_usb::write_iso(&contents, &out_dir, stop)
         })
         .await?;
-        // It holds the Wi-Fi password, so it's for this user only
+        // It holds the Wi-Fi password, so it's for this user only where the folder allows
+        // that. SMB shares and drives mounted for another user refuse the change.
         #[cfg(unix)]
         if wifi.is_some() {
             use std::os::unix::fs::PermissionsExt;
-            std::fs::set_permissions(&built, std::fs::Permissions::from_mode(0o600))?;
+            let owner_only = std::fs::Permissions::from_mode(0o600);
+            if std::fs::set_permissions(&built, owner_only).is_err() {
+                crate::diagnostics::warning("iso_kept_folder_permissions");
+            }
         }
         // hai-core picks its own name; building in a temporary folder means an existing
         // file with that name next to the target is never overwritten.
