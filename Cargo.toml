@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/hai-core", "crates/hai-desktop", "crates/hai-live"]
+members = ["crates/hai-core", "crates/hai-desktop", "crates/hai-live", "crates/haos-boot"]
 
 [workspace.package]
 version = "0.0.0"
@@ -11,6 +11,7 @@ edition = "2021"
 [workspace.dependencies]
 # Internal crates
 hai-core = { path = "crates/hai-core" }
+haos-boot = { path = "crates/haos-boot" }
 
 # Async runtime
 tokio = { version = "=1.54.2", features = ["time", "fs", "io-util", "rt", "macros"] }

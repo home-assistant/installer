@@ -10,6 +10,7 @@ import { renderStepHeading } from "../../utils/step-styles.js";
 import { isoTargetPath } from "./live-usb-paths.js";
 import { driveDescription, driveTitleText } from "../../utils/drive-volumes.js";
 import { liveUsbStyles } from "./live-usb-styles.js";
+import { selectedWifi } from "../../utils/wifi.js";
 import "../../components/inline-notice.js";
 
 /** What is about to happen, before anything is downloaded or written. */
@@ -69,6 +70,7 @@ export class LiveUsbSummaryView extends LitElement {
   render() {
     const { selections } = this._wizardState;
     const usb = selections.liveMedia !== "iso";
+    const wifi = selectedWifi(selections);
     const version =
       this._version ??
       (this._versionUnknown
@@ -134,6 +136,14 @@ export class LiveUsbSummaryView extends LitElement {
                         : ""
                     }
                   </dd>`
+          }
+          ${
+            wifi
+              ? html`<dt>
+                    ${localize("views.live_usb.live_usb_summary_view.wifi")}
+                  </dt>
+                  <dd>${wifi.ssid}</dd>`
+              : ""
           }
         </dl>
       </div>
