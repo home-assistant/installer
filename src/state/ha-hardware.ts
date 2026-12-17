@@ -103,23 +103,29 @@ export function usesRpiboot(id: HaHardwareId | undefined): boolean {
 }
 
 /**
- * Whether a step says what the install needs and erases before it starts:
- * where a drive becomes the installer, or the device is reinstalled from
- * its own storage. A module written with rpiboot has its own connect step.
+ * Whether a step says what the install needs and erases before anything is
+ * connected. A module written with rpiboot says that on its Connect step,
+ * with the steps that connect it.
  */
 export function hasBeforeYouStart(id: HaHardwareId | undefined): boolean {
   return id === "green" || id === "yellow-cm4" || id === "blue";
 }
 
+/** Whether this is the Yellow's CM4, new or used before. */
+export function isYellowCm4(id: HaHardwareId | undefined): boolean {
+  return id === "yellow-cm4" || id === "yellow-cm4-rpiboot";
+}
+
 /**
- * Whether the module step offers this module: a CM4 is prepared one way when
- * it is new and another when it was used before, so only one of the two shows.
+ * Whether the module step's CM4 has two ways to go: the catalog offers a new
+ * CM4's USB installer and a used one's rpiboot write, so asking whether it
+ * was used before decides the way.
  */
-export function offersYellowModule(
-  id: YellowModuleId,
-  reinstall: boolean | undefined
+export function asksIfCm4WasUsed(
+  modules: readonly { id: YellowModuleId }[] | undefined
 ): boolean {
-  return id !== (reinstall ? "yellow-cm4" : "yellow-cm4-rpiboot");
+  const ids = (modules ?? []).map(({ id }) => id);
+  return ids.includes("yellow-cm4") && ids.includes("yellow-cm4-rpiboot");
 }
 
 /** Name on the device step, where the Yellow has no compute module yet. */

@@ -183,7 +183,7 @@ describe("wizard-state", () => {
     }
   });
 
-  it("says what reinstalling takes where a drive or the device's own storage is written", () => {
+  it("says what reinstalling takes where nothing has to be opened first", () => {
     const ids = () => wizardState.getState().steps.map((step) => step.id);
     wizardState.startFlow("ha-hardware");
     expect(ids()).not.to.include("before");
@@ -191,6 +191,7 @@ describe("wizard-state", () => {
       ["green", true],
       ["blue", true],
       ["yellow-cm4", true],
+      // Their Connect step says what they take
       ["yellow-cm4-rpiboot", false],
       ["yellow-cm5", false],
     ] as const) {

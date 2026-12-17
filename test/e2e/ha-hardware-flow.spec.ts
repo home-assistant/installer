@@ -25,14 +25,15 @@ const reinstallDialog = (page: Page) =>
 const beforeYouStart = (page: Page) =>
   page.locator("ha-hardware-before-you-start-view");
 
-/**
- * Picks the Yellow, going on past the dialog it opens: Install for a new
- * compute module, Reinstall for one used before.
- */
-async function pickDevice(page: Page, device: string, action = "Install") {
+/** Picks a device, which goes on: the Yellow to its compute module. */
+async function pickDevice(page: Page, device: string) {
   await page.locator(`device-card[value="${device}"]`).click();
-  await reinstallDialog(page)
-    .getByRole("button", { name: action, exact: true })
+}
+
+/** Says whether the Yellow's CM4 was used before, which goes on. */
+async function pickUsed(page: Page, id: string) {
+  await page
+    .locator(`ha-hardware-cm4-used-view option-card[value="${id}"]`)
     .click();
 }
 
@@ -174,66 +175,47 @@ test.describe("Home Assistant hardware flow", () => {
     await expect(page.locator("welcome-view")).toBeVisible();
   });
 
-  test("the Yellow asks for its compute module after the dialog", async ({
+  test("the Yellow asks for its compute module, then whether a CM4 was used, without a dialog", async ({
     page,
   }) => {
     await openHaHardware(page);
-    await page.locator('device-card[value="ha-yellow"]').click();
-    await expect(page.locator("step-indicator")).toContainText("Select module");
-    await reinstallDialog(page)
-      .getByRole("button", { name: "Install", exact: true })
-      .click();
+    await pickDevice(page, "ha-yellow");
+    await expect(reinstallDialog(page)).toHaveCount(0);
 
     const modules = page.locator("ha-hardware-module-selection-view");
     await expect(modules).toContainText("Select your compute module");
     await expect(modules.locator("option-card")).toHaveCount(2);
     await expect(next(page)).toHaveCount(0);
-    await pickModule(page, "yellow-cm4");
-    // A new module starts the installer from a USB flash drive
+    await pickModule(page, "cm4");
+
+    const used = page.locator("ha-hardware-cm4-used-view");
+    await expect(used).toContainText("been used before?");
+    await expect(used.locator("option-card")).toHaveCount(2);
+    await expect(next(page)).toHaveCount(0);
+    await pickUsed(page, "yellow-cm4");
+    // A new module starts the installer from a USB drive
     await expect(beforeYouStart(page)).toContainText("free USB port");
     await next(page).click();
     await expect(page.locator("drive-selection-view")).toBeVisible();
   });
 
-  test("a Yellow with a CM4 that was used before is connected over USB-C", async ({
+  test("a Yellow with a CM4 that was used before is warned and connected over USB-C on one step", async ({
     page,
   }) => {
     await openHaHardware(page);
-    await page.locator('device-card[value="ha-yellow"]').click();
-    // Two ways to go on, so the close button is the way back
-    await expect(
-      reinstallDialog(page).getByRole("button", {
-        name: "Install",
-        exact: true,
-      })
-    ).toBeVisible();
-    await expect(
-      reinstallDialog(page).getByRole("button", { name: "Go back" })
-    ).toHaveCount(0);
-    await reinstallDialog(page)
-      .getByRole("button", { name: "Reinstall", exact: true })
-      .click();
+    await pickDevice(page, "ha-yellow");
+    await pickModule(page, "cm4");
+    await pickUsed(page, "yellow-cm4-rpiboot");
 
-    const modules = page.locator("ha-hardware-module-selection-view");
-    await expect(modules.locator("option-card")).toHaveCount(2);
-    await expect(
-      modules.locator('option-card[value="yellow-cm4-rpiboot"]')
-    ).toContainText("over USB-C");
-    await pickModule(page, "yellow-cm4-rpiboot");
+    const connect = page.locator("ha-hardware-connect-view");
+    await expect(connect.locator("inline-notice")).toContainText(
+      "advanced installation process"
+    );
+    await expect(connect).toContainText("A USB-C cable that carries data");
     await expect(
       page.locator("ha-hardware-connect-instructions")
     ).toContainText("Set jumper JP1 to USB");
-
-    // A new module starts the installer from a USB flash drive instead
-    await back(page).click();
-    await back(page).click();
-    await pickDevice(page, "ha-yellow", "Install");
-    await expect(
-      modules.locator('option-card[value="yellow-cm4"]')
-    ).toContainText("USB flash drive");
-    await expect(
-      modules.locator('option-card[value="yellow-cm4-rpiboot"]')
-    ).toHaveCount(0);
+    await expect(beforeYouStart(page)).toHaveCount(0);
   });
 
   test("the Yellow with a CM5 lists the module's eMMC first, without picking it", async ({
@@ -242,8 +224,21 @@ test.describe("Home Assistant hardware flow", () => {
     await openHaHardware(page);
     await addRpibootEmmc(page);
     await pickDevice(page, "ha-yellow");
-    await pickModule(page, "yellow-cm5");
-    await expect(page.locator("ha-hardware-connect-view")).toBeVisible();
+    await expect(
+      page.locator("ha-hardware-module-selection-view option-card").first()
+    ).toBeVisible();
+    await pickModule(page, "cm5");
+    // An advanced install, with Nabu Casa's guide for seating a new kit's CM5
+    const connect = page.locator("ha-hardware-connect-view");
+    await expect(connect.locator("inline-notice")).toContainText(
+      "far easier to use a Compute Module 4"
+    );
+    await expect(
+      connect.getByRole("link", { name: /Nabu Casa's guide/ })
+    ).toHaveAttribute(
+      "href",
+      "https://support.nabucasa.com/hc/en-us/articles/25606333033501"
+    );
     await next(page).click();
 
     const drives = page.locator("drive-selection-view").getByRole("radio");
@@ -254,44 +249,32 @@ test.describe("Home Assistant hardware flow", () => {
 
   // Each device and Yellow module all the way to done, for the flow
   // screenshots on the release. The Green has its own test above.
-  for (const { flow, device, action, module } of [
+  for (const { flow, device, module, used } of [
     { flow: "ha-blue", device: "ha-blue" },
     {
       flow: "ha-yellow-cm4",
       device: "ha-yellow",
-      action: "Install",
-      module: "yellow-cm4",
+      module: "cm4",
+      used: "yellow-cm4",
     },
     {
       flow: "ha-yellow-cm4-reinstall",
       device: "ha-yellow",
-      action: "Reinstall",
-      module: "yellow-cm4-rpiboot",
+      module: "cm4",
+      used: "yellow-cm4-rpiboot",
     },
-    {
-      flow: "ha-yellow-cm5",
-      device: "ha-yellow",
-      action: "Install",
-      module: "yellow-cm5",
-    },
+    { flow: "ha-yellow-cm5", device: "ha-yellow", module: "cm5" },
   ]) {
     test(`${flow} installs through to the done step`, async ({ page }) => {
       test.setTimeout(60000);
       const shot = (step: string) => flowScreenshot(page, flow, step);
+      // Only the new CM4 starts from a USB drive; the rest write the eMMC
+      const usbInstaller = used === "yellow-cm4";
       await openHaHardware(page);
-      if (module && module !== "yellow-cm4") await addRpibootEmmc(page);
+      if (module && !usbInstaller) await addRpibootEmmc(page);
       await shot("device");
 
-      await page.locator(`device-card[value="${device}"]`).click();
-      // Only the Yellow asks whether it is a new install
-      if (action) {
-        await expect(reinstallDialog(page)).toBeVisible();
-        await shot("dialog");
-        await reinstallDialog(page)
-          .getByRole("button", { name: action, exact: true })
-          .click();
-      }
-
+      await pickDevice(page, device);
       if (module) {
         await expect(
           page.locator("ha-hardware-module-selection-view option-card").first()
@@ -299,17 +282,22 @@ test.describe("Home Assistant hardware flow", () => {
         await shot("module");
         await pickModule(page, module);
       }
+      if (used) {
+        await expect(
+          page.locator("ha-hardware-cm4-used-view option-card").first()
+        ).toBeVisible();
+        await shot("used");
+        await pickUsed(page, used);
+      }
       // The Blue and a new CM4 say what reinstalling takes first
-      if (device === "ha-blue" || module === "yellow-cm4") {
+      if (device === "ha-blue" || usbInstaller) {
         await expect(beforeYouStart(page)).toBeVisible();
         await shot("before-you-start");
         await next(page).click();
       }
-      // Some boards need setting up before this computer sees their storage
-      await expect(
-        page.locator("ha-hardware-connect-view, drive-selection-view").first()
-      ).toBeVisible();
-      if ((await page.locator("ha-hardware-connect-view").count()) > 0) {
+      // The rest are connected over USB-C before this computer sees the eMMC
+      if (module && !usbInstaller) {
+        await expect(page.locator("ha-hardware-connect-view")).toBeVisible();
         await shot("connect");
         await next(page).click();
       }
@@ -322,24 +310,24 @@ test.describe("Home Assistant hardware flow", () => {
   test("Back keeps the device and Cancel leaves the flow", async ({ page }) => {
     await openHaHardware(page);
     await pickDevice(page, "ha-yellow");
-    await pickModule(page, "yellow-cm5");
+    await pickModule(page, "cm4");
+    await pickUsed(page, "yellow-cm4-rpiboot");
     await expect(
       page.locator("ha-hardware-connect-instructions")
     ).toContainText("Set jumper JP1 to USB");
 
     await back(page).click();
-    await expect(
-      page.locator("ha-hardware-module-selection-view")
-    ).toBeVisible();
+    await expect(page.locator("ha-hardware-cm4-used-view")).toBeVisible();
 
-    // Another module is prepared differently, so its instructions follow.
-    await pickModule(page, "yellow-cm4");
+    // A new module is prepared differently, so its instructions follow.
+    await pickUsed(page, "yellow-cm4");
     await expect(beforeYouStart(page)).toContainText("One USB drive");
     await next(page).click();
     await expect(
       page.locator("ha-hardware-connect-instructions")
     ).toContainText("USB flash drive");
 
+    await back(page).click();
     await back(page).click();
     await back(page).click();
     await back(page).click();

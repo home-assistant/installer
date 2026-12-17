@@ -348,15 +348,19 @@ for (const colorScheme of ["light", "dark"] as const) {
       await start(page, "Home Assistant hardware");
       const devices = page.locator("ha-hardware-device-selection-view");
       await devices.locator('device-card[value="ha-yellow"]').click();
-      await devices
-        .locator("info-dialog")
-        .getByRole("button", { name: "Install", exact: true })
-        .click();
-      await expectAccessible(
-        page,
-        page.locator("ha-hardware-module-selection-view"),
-        "compute module"
-      );
+      const modules = page.locator("ha-hardware-module-selection-view");
+      await expect(modules.locator("option-card").first()).toBeVisible();
+      await expectAccessible(page, modules, "compute module");
+      // Whether a CM4 was used before
+      await modules.locator('option-card[value="cm4"]').click();
+      const used = page.locator("ha-hardware-cm4-used-view");
+      await expect(used.locator("option-card").first()).toBeVisible();
+      await expectAccessible(page, used, "CM4 used before");
+      // The warning, what it needs and the steps, on one step
+      await used.locator('option-card[value="yellow-cm4-rpiboot"]').click();
+      const connect = page.locator("ha-hardware-connect-view");
+      await expect(connect.locator("inline-notice")).toBeVisible();
+      await expectAccessible(page, connect, "connect a used CM4");
     });
 
     test("mini PC flow", async ({ page }) => {

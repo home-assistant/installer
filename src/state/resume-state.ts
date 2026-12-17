@@ -77,7 +77,6 @@ const SELECTIONS: { [K in keyof WizardSelections]?: Validator } = {
       const { id, config } = module as Record<string, unknown>;
       return isYellow(findHaHardware(id)?.id) && isConfig(config);
     }),
-  yellowReinstall: (value) => typeof value === "boolean",
   installMethod: (value) => value === "direct" || value === "usb-boot",
   liveMedia: (value) => value === "usb" || value === "iso",
 };

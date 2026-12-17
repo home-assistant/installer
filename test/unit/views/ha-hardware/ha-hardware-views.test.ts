@@ -8,6 +8,8 @@ import {
 } from "@open-wc/testing";
 import "../../../../src/views/ha-hardware/device-selection-view.js";
 import "../../../../src/views/ha-hardware/module-selection-view.js";
+import "../../../../src/views/ha-hardware/cm4-used-view.js";
+import { selectYellowModule } from "../../../../src/views/ha-hardware/module-selection-view.js";
 import "../../../../src/views/ha-hardware/connect-instructions.js";
 import "../../../../src/views/ha-hardware/before-you-start-view.js";
 import "../../../../src/views/ha-hardware/connect-view.js";
@@ -36,7 +38,6 @@ import {
   isEligibleFlashTarget,
   storeDriveSelection,
 } from "../../../../src/utils/drive-selection.js";
-import { fireEvent } from "../../../../src/utils/fire-event.js";
 import { deferred, mockTauriIpc, restoreTauriIpc } from "../../tauri-ipc.js";
 import { expectThemeLink } from "../../helpers/link-style.js";
 
@@ -98,93 +99,25 @@ describe("Home Assistant hardware views", () => {
       ]);
     });
 
-    it("asks whether the Yellow's compute module is new", async () => {
-      select("yellow-cm4", "Home Assistant Yellow with CM4");
-      const el = await fixture<HaHardwareDeviceSelectionView>(
-        html`<ha-hardware-device-selection-view></ha-hardware-device-selection-view>`
-      );
-      await waitUntil(() => el.shadowRoot!.querySelector("device-card"));
-      const dialog = el.shadowRoot!.querySelector("info-dialog")!;
-      expect(dialog.open).to.equal(false);
-
-      const declined = el.confirmReinstall();
-      await el.updateComplete;
-      expect(dialog.open).to.equal(true);
-      expect(dialog.heading).to.equal("Your Yellow may be ready to use");
-      const [host, backup] = dialog.querySelectorAll("a");
-      // It may still run the Home Assistant OS it shipped with, on its port
-      expect(host.textContent).to.equal("homeassistant.local:8123");
-      expect(host.href).to.equal("http://homeassistant.local:8123/");
-      // Before anything is decided, so a backup can still be made
-      expect(backup.textContent).to.contain("How to back up your data");
-      expect(backup.href).to.equal(
-        "https://www.home-assistant.io/common-tasks/general/backups/"
-      );
-      expect(dialog.primaryLabel).to.equal("Install");
-      expect(dialog.emphasis).to.equal("primary");
-      expect(dialog.textContent).to.contain(
-        "set up a compute module of your own"
-      );
-      fireEvent(dialog, "dialog-secondary");
-      expect(await declined).to.equal(false);
-      await el.updateComplete;
-      expect(dialog.open).to.equal(false);
-    });
-
-    // The step after says what reinstalling takes, so they don't ask
-    for (const [id, name] of [
-      ["green", "Home Assistant Green"],
-      ["blue", "Home Assistant Blue"],
-    ] as const) {
-      it(`goes on from the ${id} without asking`, async () => {
+    // Each goes on to its Before you start step, or the Yellow's to its
+    // module, which decides the way
+    it("has no question of its own for any device", async () => {
+      for (const [id, name] of [
+        ["green", "Home Assistant Green"],
+        ["yellow-cm4", "Home Assistant Yellow with CM4"],
+        ["blue", "Home Assistant Blue"],
+      ] as const) {
         select(id, name);
         const el = await fixture<HaHardwareDeviceSelectionView>(
           html`<ha-hardware-device-selection-view></ha-hardware-device-selection-view>`
         );
         await waitUntil(() => el.shadowRoot!.querySelector("device-card"));
-        expect(await el.confirmReinstall()).to.equal(true);
-        await el.updateComplete;
-        expect(el.shadowRoot!.querySelector("info-dialog")).to.equal(null);
-      });
-    }
-
-    // A CM4 only starts the installer from USB while nothing is on it
-    for (const [event, label, reinstall] of [
-      ["dialog-primary", "Install", false],
-      ["dialog-alternative", "Reinstall", true],
-    ] as const) {
-      it(`${label} in the Yellow's dialog says whether its module was used`, async () => {
-        select("yellow-cm4", "Home Assistant Yellow with CM4");
-        const el = await fixture<HaHardwareDeviceSelectionView>(
-          html`<ha-hardware-device-selection-view></ha-hardware-device-selection-view>`
+        expect(el.shadowRoot!.querySelector("info-dialog"), id).to.equal(null);
+        expect(wizardStep("ha-hardware", "device")?.beforeNext).to.equal(
+          undefined
         );
-        await waitUntil(() => el.shadowRoot!.querySelector("device-card"));
-        const dialog = el.shadowRoot!.querySelector("info-dialog")!;
-        const answer = el.confirmReinstall();
-        await el.updateComplete;
-        expect(dialog.primaryLabel).to.equal("Install");
-        expect(dialog.alternativeLabel).to.equal("Reinstall");
-        // Its close button goes back, so two buttons are enough
-        expect(dialog.secondaryLabel).to.equal("");
-        expect(dialog.textContent).to.contain("has never been used");
-        expect(dialog.textContent).to.contain("Used before?");
-        fireEvent(dialog, event);
-        expect(await answer).to.equal(true);
-        expect(wizardState.getState().selections.yellowReinstall).to.equal(
-          reinstall
-        );
-      });
-    }
-
-    it("declines the reinstall question when the step goes away", async () => {
-      select("yellow-cm4", "Home Assistant Yellow with CM4");
-      const el = await fixture<HaHardwareDeviceSelectionView>(
-        html`<ha-hardware-device-selection-view></ha-hardware-device-selection-view>`
-      );
-      await waitUntil(() => el.shadowRoot!.querySelector("device-card"));
-      const answer = el.confirmReinstall();
-      el.remove();
-      expect(await answer).to.equal(false);
+        fixtureCleanup();
+      }
     });
 
     for (const [value, id, board] of [
@@ -378,10 +311,21 @@ describe("Home Assistant hardware views", () => {
         expect(text(root)).to.contain(erases);
         expect(text(root)).to.contain(backUp);
         if (id === "yellow-cm4") {
-          // The Yellow's dialog just said one that came with its module is
-          // ready, and asked whether this one is new
+          // The step before just asked whether this one was used before
           expect(root.querySelector(".subtitle")).to.equal(null);
           expect(root.querySelector(".note")).to.equal(null);
+          // A new kit seats its CM4 as Nabu Casa's guide shows, up to the
+          // install, which this installer does
+          expect(text(root)).to.contain(
+            'up to "Reassembling your Home Assistant Yellow"'
+          );
+          expect(
+            [...root.querySelectorAll<HTMLAnchorElement>(".content > p a")].map(
+              (a) => a.href
+            )
+          ).to.deep.equal([
+            "https://support.nabucasa.com/hc/en-us/articles/25298668266269",
+          ]);
         } else {
           // It ships with Home Assistant, which the subtitle says first
           expect(root.querySelector(".subtitle")!.textContent).to.match(
@@ -430,13 +374,25 @@ describe("Home Assistant hardware views", () => {
       });
     }
 
-    it("shows nothing for hardware that connects on its own step", async () => {
-      const root = await render("yellow-cm5", "Home Assistant Yellow with CM5");
-      expect(root.querySelector("h2")).to.equal(null);
+    it("shows nothing for a module written with rpiboot, which its Connect step covers", async () => {
+      for (const [id, name] of [
+        ["yellow-cm4-rpiboot", "Home Assistant Yellow with CM4"],
+        ["yellow-cm5", "Home Assistant Yellow with CM5"],
+      ] as const) {
+        const root = await render(id, name);
+        expect(root.querySelector("h2"), id).to.equal(null);
+        fixtureCleanup();
+      }
     });
   });
 
   describe("compute module selection", () => {
+    /** Selections as the module step leaves them for `id`. */
+    function selectModule(id: HaHardwareId) {
+      wizardState.setSelection("haHardware", id);
+      wizardState.setSelection("deviceConfig", configFor(id));
+    }
+
     /** Selections as the device step leaves them for the Yellow. */
     function pickYellow() {
       wizardState.startFlow("ha-hardware");
@@ -444,107 +400,162 @@ describe("Home Assistant hardware views", () => {
       wizardState.setSelection("deviceName", "Home Assistant Yellow");
       wizardState.setSelection("yellowModules", [
         { id: "yellow-cm4", config: configFor("yellow-cm4") },
+        { id: "yellow-cm4-rpiboot", config: configFor("yellow-cm4-rpiboot") },
         { id: "yellow-cm5", config: configFor("yellow-cm5") },
       ]);
     }
 
-    it("offers the compute modules the device step handed on", async () => {
+    it("offers one card per module, as the doc's CM4 or CM5", async () => {
       pickYellow();
-      const el = await fixture(
-        html`<ha-hardware-module-selection-view></ha-hardware-module-selection-view>`
-      );
-      const cards = el.shadowRoot!.querySelectorAll<OptionCard>("option-card");
-      expect([...cards].map((card) => card.value)).to.deep.equal([
-        "yellow-cm4",
-        "yellow-cm5",
-      ]);
-      expect([...cards].map((card) => card.heading)).to.deep.equal([
-        "Compute Module 4",
-        "Compute Module 5",
-      ]);
-      expect(text(el.shadowRoot!)).to.contain("4 or 5 inside");
-    });
-
-    it("offers a used CM4 to write over USB-C, not the USB installer", async () => {
-      pickYellow();
-      wizardState.setSelection("yellowModules", [
-        { id: "yellow-cm4", config: configFor("yellow-cm4") },
-        { id: "yellow-cm4-rpiboot", config: configFor("yellow-cm4-rpiboot") },
-        { id: "yellow-cm5", config: configFor("yellow-cm5") },
-      ]);
-      wizardState.setSelection("yellowReinstall", true);
       const el = await fixture(
         html`<ha-hardware-module-selection-view></ha-hardware-module-selection-view>`
       );
       const cards = [
         ...el.shadowRoot!.querySelectorAll<OptionCard>("option-card"),
       ];
-      expect(cards.map((card) => card.value)).to.deep.equal([
-        "yellow-cm4-rpiboot",
-        "yellow-cm5",
-      ]);
+      expect(cards.map((card) => card.value)).to.deep.equal(["cm4", "cm5"]);
       expect(cards.map((card) => card.heading)).to.deep.equal([
         "Compute Module 4",
         "Compute Module 5",
       ]);
-      expect(cards[0].description).to.contain("over USB-C");
-
-      pick(el, "yellow-cm4-rpiboot");
-      const { selections, steps } = wizardState.getState();
-      expect(selections.deviceName).to.equal("Home Assistant Yellow with CM4");
-      expect(selections.deviceConfig!.board).to.equal("yellow");
-      expect(steps.map((step) => step.id)).to.include("connect");
+      expect(text(el.shadowRoot!)).to.contain("4 or 5 inside");
     });
 
-    it("drops a CM4 picked before the dialog was answered the other way", async () => {
-      pickYellow();
-      wizardState.setSelection("haHardware", "yellow-cm4");
-      wizardState.setSelection("deviceConfig", configFor("yellow-cm4"));
-      wizardState.setSelection("yellowReinstall", true);
-      await fixture(
-        html`<ha-hardware-module-selection-view></ha-hardware-module-selection-view>`
-      );
-      const { selections } = wizardState.getState();
-      expect(selections.haHardware).to.equal(undefined);
-      expect(selections.deviceConfig).to.equal(undefined);
-    });
-
-    for (const [id, name, board] of [
-      ["yellow-cm4", "Home Assistant Yellow with CM4", "yellow-installer"],
-      // The installer only boots on a CM4; a CM5 gets Home Assistant OS
-      ["yellow-cm5", "Home Assistant Yellow with CM5", "yellow"],
+    for (const [card, id, next, connects] of [
+      // Until the next step says it is new, the way that works for any
+      ["cm4", "yellow-cm4-rpiboot", "used", true],
+      ["cm5", "yellow-cm5", "connect", true],
     ] as const) {
-      it(`selecting ${id} stores the ${board} board`, async () => {
+      it(`goes on from the ${card} card to ${next}`, async () => {
         pickYellow();
         const el = await fixture(
           html`<ha-hardware-module-selection-view></ha-hardware-module-selection-view>`
         );
         let wentOn = 0;
         el.addEventListener("wizard-next", () => wentOn++);
-        pick(el, id);
+        pick(el, card);
         expect(wentOn).to.equal(1);
-        const selections = wizardState.getState().selections;
-        expect(selections.device).to.equal("ha-yellow");
+        const { selections, steps } = wizardState.getState();
         expect(selections.haHardware).to.equal(id);
-        expect(selections.deviceName).to.equal(name);
-        expect(selections.deviceConfig!.board).to.equal(board);
+        expect(selections.deviceConfig!.board).to.equal("yellow");
+        const ids = steps.map((step) => step.id);
+        expect(ids[ids.indexOf("module") + 1]).to.equal(next);
+        expect(ids.includes("connect")).to.equal(connects);
       });
     }
 
-    it("forgets the drive when switching to another compute module", async () => {
+    it("offers only the modules the catalog has", async () => {
+      pickYellow();
+      wizardState.setSelection("yellowModules", [
+        { id: "yellow-cm4", config: configFor("yellow-cm4") },
+      ]);
+      const cm4Only = await fixture(
+        html`<ha-hardware-module-selection-view></ha-hardware-module-selection-view>`
+      );
+      expect(cardsOf(cm4Only).map((card) => card.value)).to.deep.equal(["cm4"]);
+      fixtureCleanup();
+
+      wizardState.setSelection("yellowModules", undefined);
+      const none = await fixture(
+        html`<ha-hardware-module-selection-view></ha-hardware-module-selection-view>`
+      );
+      expect(cardsOf(none)).to.deep.equal([]);
+    });
+
+    it("keeps the module when the catalog lacks the one asked for", () => {
+      pickYellow();
+      wizardState.setSelection("yellowModules", [
+        { id: "yellow-cm4", config: configFor("yellow-cm4") },
+      ]);
+      selectModule("yellow-cm4");
+      expect(selectYellowModule("yellow-cm5")).to.equal(false);
+      expect(wizardState.getState().selections.haHardware).to.equal(
+        "yellow-cm4"
+      );
+    });
+
+    it("keeps a CM4's answer when picked again from the next step", async () => {
+      pickYellow();
+      wizardState.setSelection("haHardware", "yellow-cm4");
+      wizardState.setSelection("deviceConfig", configFor("yellow-cm4"));
+      const el = await fixture(
+        html`<ha-hardware-module-selection-view></ha-hardware-module-selection-view>`
+      );
+      pick(el, "cm4");
+      expect(wizardState.getState().selections.haHardware).to.equal(
+        "yellow-cm4"
+      );
+    });
+
+    it("skips the used-before question when the catalog has one way for a CM4", async () => {
+      pickYellow();
+      wizardState.setSelection("yellowModules", [
+        { id: "yellow-cm4", config: configFor("yellow-cm4") },
+      ]);
+      const el = await fixture(
+        html`<ha-hardware-module-selection-view></ha-hardware-module-selection-view>`
+      );
+      pick(el, "cm4");
+      const ids = wizardState.getState().steps.map((step) => step.id);
+      expect(wizardState.getState().selections.haHardware).to.equal(
+        "yellow-cm4"
+      );
+      expect(ids).not.to.include("used");
+      expect(ids).to.include("before");
+    });
+
+    for (const [value, id, name, board, next] of [
+      [
+        "yellow-cm4",
+        "yellow-cm4",
+        "Home Assistant Yellow with CM4",
+        "yellow-installer",
+        "before",
+      ],
+      [
+        "yellow-cm4-rpiboot",
+        "yellow-cm4-rpiboot",
+        "Home Assistant Yellow with CM4",
+        "yellow",
+        "connect",
+      ],
+    ] as const) {
+      it(`the used-before step's ${value} card stores the ${board} board and goes on to ${next}`, async () => {
+        pickYellow();
+        selectModule("yellow-cm4-rpiboot");
+        const el = await fixture(
+          html`<ha-hardware-cm4-used-view></ha-hardware-cm4-used-view>`
+        );
+        expect(el.shadowRoot!.querySelector("h2")!.textContent).to.equal(
+          "Has this Compute Module 4 been used before?"
+        );
+        let wentOn = 0;
+        el.addEventListener("wizard-next", () => wentOn++);
+        pick(el, value);
+        expect(wentOn).to.equal(1);
+        const { selections, steps } = wizardState.getState();
+        expect(selections.haHardware).to.equal(id);
+        expect(selections.deviceName).to.equal(name);
+        expect(selections.deviceConfig!.board).to.equal(board);
+        const ids = steps.map((step) => step.id);
+        expect(ids[ids.indexOf("used") + 1]).to.equal(next);
+      });
+    }
+
+    it("forgets the drive when the way to write the module changes", async () => {
       pickYellow();
       const el = await fixture(
         html`<ha-hardware-module-selection-view></ha-hardware-module-selection-view>`
       );
-      pick(el, "yellow-cm4");
+      pick(el, "cm4");
       storeDriveSelection(MOCK_BLOCK_DEVICES[2]);
 
-      pick(el, "yellow-cm4");
+      pick(el, "cm4");
       expect(wizardState.getState().selections.drive).to.equal(
         MOCK_BLOCK_DEVICES[2].id
       );
 
-      pick(el, "yellow-cm5");
+      pick(el, "cm5");
       expect(wizardState.getState().selections.drive).to.equal(undefined);
     });
 
@@ -688,7 +699,7 @@ describe("Home Assistant hardware views", () => {
         });
         const el = await fixture<HaHardwareConnectInstructions>(
           html`<ha-hardware-connect-instructions
-            .hardware=${"yellow-cm5"}
+            .hardware=${"yellow-cm4-rpiboot"}
           ></ha-hardware-connect-instructions>`
         );
         const codes = [...el.shadowRoot!.querySelectorAll("code")].map(
@@ -707,7 +718,7 @@ describe("Home Assistant hardware views", () => {
     it("links rpiboot", async () => {
       const el = await fixture<HaHardwareConnectInstructions>(
         html`<ha-hardware-connect-instructions
-          .hardware=${"yellow-cm5"}
+          .hardware=${"yellow-cm4-rpiboot"}
         ></ha-hardware-connect-instructions>`
       );
       expect(el.shadowRoot!.querySelector("a")!.href).to.equal(
@@ -754,9 +765,9 @@ describe("Home Assistant hardware views", () => {
     );
   });
 
-  // Setting up the CM5 is a step of its own, so the drive step only lists drives
-  it("connects the CM5 on a step before the drive step", async () => {
-    select("yellow-cm5", "Home Assistant Yellow with CM5");
+  // Connecting a used CM4 is a step of its own, so the drive step only lists drives
+  it("connects a used CM4 on a step before the drive step", async () => {
+    select("yellow-cm4-rpiboot", "Home Assistant Yellow with CM4");
     const ids = wizardState.getState().steps.map(({ id }) => id);
     expect(ids.indexOf("connect")).to.equal(ids.indexOf("drive") - 1);
 
@@ -769,7 +780,7 @@ describe("Home Assistant hardware views", () => {
     const instructions = connect.shadowRoot!.querySelector(
       "ha-hardware-connect-instructions"
     )!;
-    expect(instructions.hardware).to.equal("yellow-cm5");
+    expect(instructions.hardware).to.equal("yellow-cm4-rpiboot");
     expect(instructions.standalone).to.equal(true);
 
     const drive = await fixture(
@@ -779,6 +790,64 @@ describe("Home Assistant hardware views", () => {
       .to.not.exist;
     expect(text(drive.shadowRoot!)).to.contain("marked Compute Module eMMC");
   });
+
+  // The CM5's steps are the used CM4's, on a step of its own too
+  it("connects a CM5 on its own step, so the drive step only lists drives", async () => {
+    select("yellow-cm5", "Home Assistant Yellow with CM5");
+    const ids = wizardState.getState().steps.map(({ id }) => id);
+    expect(ids.indexOf("connect")).to.equal(ids.indexOf("drive") - 1);
+    const drive = await fixture(
+      html`<drive-selection-view></drive-selection-view>`
+    );
+    expect(drive.shadowRoot!.querySelector("ha-hardware-connect-instructions"))
+      .to.not.exist;
+  });
+
+  // A new kit's guide shows seating its module first
+  for (const [id, name, warning, kitGuide] of [
+    [
+      "yellow-cm4-rpiboot",
+      "Home Assistant Yellow with CM4",
+      "This installer writes a Compute Module 4 that was used before over USB-C",
+      "https://support.nabucasa.com/hc/en-us/articles/25298668266269",
+    ],
+    [
+      "yellow-cm5",
+      "Home Assistant Yellow with CM5",
+      "far easier to use a Compute Module 4",
+      "https://support.nabucasa.com/hc/en-us/articles/25606333033501",
+    ],
+  ] as const) {
+    it(`warns, says what ${id} needs, then how to connect it, on one step`, async () => {
+      select(id, name);
+      const connect = await fixture(
+        html`<ha-hardware-connect-view></ha-hardware-connect-view>`
+      );
+      const root = connect.shadowRoot!;
+      expect(root.querySelector("inline-notice")!.textContent).to.contain(
+        warning
+      );
+      expect(
+        [...root.querySelectorAll("li")]
+          .slice(0, 2)
+          .map((li) => li.textContent!.trim())
+      ).to.deep.equal([
+        "A USB-C cable that carries data",
+        "A free USB port on this system",
+      ]);
+      expect(text(root)).to.contain(
+        "Ensure you back up your Home Assistant Yellow"
+      );
+      expect(text(root)).to.contain("Setting up a new kit?");
+      const links = [...root.querySelectorAll<HTMLAnchorElement>("a")].map(
+        (a) => a.href
+      );
+      expect(links).to.include(kitGuide);
+      expect(
+        root.querySelector("ha-hardware-connect-instructions")!.hardware
+      ).to.equal(id);
+    });
+  }
 
   it("other devices get no connect step", async () => {
     select("blue", "Home Assistant Blue");
@@ -928,7 +997,7 @@ describe("Home Assistant hardware views", () => {
         [
           "Unplug every USB device",
           "blinks fast while it writes",
-          "start over and choose Reinstall",
+          "start over and choose Used before, or not sure",
           "When only the red LED is on",
           "remove the USB flash drive",
           "connect power again",
