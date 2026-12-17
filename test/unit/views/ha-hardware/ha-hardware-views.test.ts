@@ -368,15 +368,6 @@ describe("Home Assistant hardware views", () => {
         expect(root.querySelector("h2")!.textContent).to.equal(
           "Before you start"
         );
-        // It ships with Home Assistant, which the subtitle says first
-        expect(root.querySelector(".subtitle")!.textContent).to.match(
-          /Home Assistant( OS)? installed|preinstalled/
-        );
-        // and the note when to go on anyway
-        const note = root
-          .querySelector(".note")!
-          .textContent!.replace(/\s+/g, " ")
-          .trim();
         const items = [...root.querySelectorAll("li")].map((li) =>
           li.textContent!.trim()
         );
@@ -386,14 +377,26 @@ describe("Home Assistant hardware views", () => {
         );
         expect(text(root)).to.contain(erases);
         expect(text(root)).to.contain(backUp);
-        // A new one only needs plugging in, where it ships ready to use
-        const host = root.querySelector<HTMLAnchorElement>(".note a");
         if (id === "yellow-cm4") {
-          expect(note).to.match(
-            /^This sets up a Compute Module 4 that has never been used\. .* choose Reinstall\.$/
-          );
-          expect(host).to.equal(null);
+          // The Yellow's dialog just said one that came with its module is
+          // ready, and asked whether this one is new
+          expect(root.querySelector(".subtitle")).to.equal(null);
+          expect(root.querySelector(".note")).to.equal(null);
         } else {
+          // It ships with Home Assistant, which the subtitle says first
+          expect(root.querySelector(".subtitle")!.textContent).to.match(
+            /Home Assistant( OS)? installed|preinstalled/
+          );
+          // and the note when to go on anyway, and that going on erases it
+          const note = root
+            .querySelector(".note")!
+            .textContent!.replace(/\s+/g, " ")
+            .trim();
+          expect(note).to.contain(
+            `fresh start, as it erases everything on the ${id === "green" ? "Green" : "Blue"}.`
+          );
+          // A new one only needs plugging in, where it ships ready to use
+          const host = root.querySelector<HTMLAnchorElement>(".note a");
           // Either may still run the Home Assistant OS it shipped with,
           // which only answers on its port
           const address = "homeassistant.local:8123";
@@ -409,7 +412,7 @@ describe("Home Assistant hardware views", () => {
           const reset = root.querySelectorAll<HTMLAnchorElement>(".note a")[1];
           if (id === "green") {
             expect(note).to.match(
-              /Only reinstall if .* fresh start\. Try a reset first: /
+              /Only reinstall if .* fresh start, .*\. Try a reset first: /
             );
             expect(reset.textContent).to.contain("How to reset your Green");
             expect(reset.href).to.equal(

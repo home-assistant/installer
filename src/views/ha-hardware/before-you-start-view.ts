@@ -17,9 +17,9 @@ import { renderStepHeading, stepStyles } from "../../utils/step-styles.js";
 /** What one device's install needs, and what it erases. */
 interface BeforeYouStart {
   /** It ships with Home Assistant, the first thing to know */
-  subtitle: string;
+  subtitle?: string;
   /** So say when reinstalling is worth it; localized content for Lit */
-  note: unknown;
+  note?: unknown;
   requirements: string[];
   howItWorks: string;
   /** Back up first, with a link to how; localized content for Lit */
@@ -101,16 +101,22 @@ export class HaHardwareBeforeYouStartView extends LitElement {
     const content = hardware && this._content(hardware);
     // The step only shows for hardware it has content for
     if (!hardware || !content) return nothing;
+    const title = localize("views.ha_hardware.before_you_start_view.title");
     return html`
-      ${renderStepHeading(
-        localize("views.ha_hardware.before_you_start_view.title"),
+      ${
         content.subtitle
-      )}
+          ? renderStepHeading(title, content.subtitle)
+          : html`<h2>${title}</h2>`
+      }
       <div class="content">
-        <div class="note">
-          ${renderIcon(mdiInformation)}
-          <p>${content.note}</p>
-        </div>
+        ${
+          content.note
+            ? html`<div class="note">
+                ${renderIcon(mdiInformation)}
+                <p>${content.note}</p>
+              </div>`
+            : nothing
+        }
 
         <section>
           <h3 class="section-label">
@@ -169,14 +175,10 @@ export class HaHardwareBeforeYouStartView extends LitElement {
           ),
         };
       case "yellow-cm4":
+        // The Yellow's dialog just said that one which came with its module
+        // is ready to use, and asked whether this one is new, so only what
+        // the install takes is left to say
         return {
-          subtitle: localize(
-            "views.ha_hardware.before_you_start_view.yellow_cm4_subtitle"
-          ),
-          note: localize(
-            "views.ha_hardware.before_you_start_view.yellow_cm4_note"
-          ),
-          // The Yellow's dialog already said how to open one that came ready
           requirements: [
             localize(
               "views.ha_hardware.before_you_start_view.yellow_cm4_drive"

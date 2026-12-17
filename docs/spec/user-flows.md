@@ -312,17 +312,17 @@ step indicator shows it as soon as the Yellow is picked.
 ### Step 3: Before you start (Green, Blue and a new CM4)
 
 Official hardware ships with Home Assistant, so before anything is connected
-this step says whether reinstalling is needed at all and what it takes. The
-subtitle says the device comes with Home Assistant installed. A blue info box,
-in the theme's primary color with the info icon rather than the orange of a
-warning, says when to go on: for the Green and Blue, that a new one only needs
-Ethernet, then power, then homeassistant.local, and to reinstall only for
-issues or a fresh start. The Green's adds to try a reset first, linking Nabu
-Casa's article, which says when its button reset works; there is none for the
-Blue. Their links, and the one in the Yellow's dialog, add port 8123, since
-those may still run a Home Assistant OS too old to answer without it; for a new
-CM4, that this sets up a module that has never been used, and that one with
-anything on it is reinstalled from the Yellow's dialog on the device step.
+this step says whether reinstalling is needed at all and what it takes. For the
+Green and Blue, the subtitle says the device comes with Home Assistant
+installed. A blue info box, in the theme's primary color with the info icon
+rather than the orange of a warning, says that a new one only needs Ethernet,
+then power, then homeassistant.local, and to reinstall only for issues or a
+fresh start, as it erases everything on the device. The Green's adds to try a
+reset first, linking Nabu Casa's article, which says when its button reset
+works; there is none for the Blue. Their links, and the one in the Yellow's
+dialog, add port 8123, since those may still run a Home Assistant OS too old to
+answer without it. A new CM4 has no subtitle or box: the Yellow's dialog has
+just said one that came with its module is ready and asked whether it is new.
 
 Under it, Requirements lists what to have at hand (a microSD card and a reader
 if the computer has no slot for the Green, a USB drive and a free USB port for
