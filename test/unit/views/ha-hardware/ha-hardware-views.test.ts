@@ -570,15 +570,21 @@ describe("Home Assistant hardware views", () => {
         "macos",
         "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)",
         "sudo ./rpiboot -d mass-storage-gadget64",
-        ["In Terminal", "Rosetta", "choose Ignore"],
-        ["Start menu", "format"],
+        [
+          "Build rpiboot",
+          "README",
+          "in Terminal in its folder",
+          "Rosetta",
+          "choose Ignore",
+        ],
+        ["Start menu", "format", "Device Manager"],
       ],
       [
         "linux",
         "Mozilla/5.0 (X11; Linux x86_64)",
         "sudo ./rpiboot -d mass-storage-gadget64",
         ["Build rpiboot", "README", "in a terminal in its folder"],
-        ["Rosetta", "Start menu", "Ignore", "format"],
+        ["Rosetta", "Start menu", "Ignore", "format", "Device Manager"],
       ],
       [
         "windows",
@@ -586,8 +592,9 @@ describe("Home Assistant hardware views", () => {
         "rpiboot - Mass Storage Gadget",
         [
           "Install rpiboot",
-          "latest release",
+          "latest Windows installer",
           "publisher is unknown",
+          "BCM2711 Boot under Other devices",
           "Start menu",
           "choose Cancel",
         ],
@@ -641,7 +648,7 @@ describe("Home Assistant hardware views", () => {
         ></ha-hardware-connect-instructions>`
       );
       expect(el.shadowRoot!.querySelector("a")!.href).to.equal(
-        "https://github.com/raspberrypi/usbboot/releases/latest"
+        "https://github.com/raspberrypi/usbboot/releases"
       );
     });
 
@@ -690,7 +697,7 @@ describe("Home Assistant hardware views", () => {
     );
     expect(drive.shadowRoot!.querySelector("ha-hardware-connect-instructions"))
       .to.not.exist;
-    expect(text(drive.shadowRoot!)).to.contain("often named RPi-MSD");
+    expect(text(drive.shadowRoot!)).to.contain("marked Compute Module eMMC");
   });
 
   it("other devices get no connect step", async () => {

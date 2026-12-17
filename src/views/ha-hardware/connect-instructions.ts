@@ -182,14 +182,17 @@ export class HaHardwareConnectInstructions extends LitElement {
         ];
       case "windows":
         return [
-          localizeContent(
+          html`${localizeContent(
             "views.ha_hardware.connect_instructions.yellow_cm5_rpiboot_windows",
             {
               // Windows takes the installer from a release, not the source
               rpiboot: renderExternalLink(RPIBOOT_RELEASES_URL, "rpiboot"),
               shortcut,
             }
-          ),
+          )}
+          ${localize(
+            "views.ha_hardware.connect_instructions.yellow_cm5_rpiboot_windows_driver"
+          )}`,
           localize(
             "views.ha_hardware.connect_instructions.yellow_cm5_drive_prompt_windows"
           ),

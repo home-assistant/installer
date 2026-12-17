@@ -42,7 +42,7 @@ export const YELLOW_CM5_GUIDE_URL =
 
 export const RPIBOOT_URL = "https://github.com/raspberrypi/usbboot";
 export const RPIBOOT_RELEASES_URL =
-  "https://github.com/raspberrypi/usbboot/releases/latest";
+  "https://github.com/raspberrypi/usbboot/releases";
 export const PROXMOX_DIRECTORY_STORAGE_URL =
   "https://pve.proxmox.com/pve-docs/pve-admin-guide.html#storage_directory";
 
