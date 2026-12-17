@@ -313,7 +313,7 @@ fn devices_from_list(
                 hidden.push((
                     disk.device_identifier,
                     HiddenDrive::NoSerial {
-                        size: disk_info.size,
+                        size: Some(disk_info.size).filter(|&size| size > 0),
                         model,
                         vendor,
                     },
@@ -634,7 +634,7 @@ mod tests {
                 assert!(matches!(
                     &hidden[0].1,
                     HiddenDrive::NoSerial {
-                        size: 500_000_000_000,
+                        size: Some(500_000_000_000),
                         ..
                     }
                 ));

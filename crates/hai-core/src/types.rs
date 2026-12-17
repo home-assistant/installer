@@ -59,7 +59,8 @@ pub enum HiddenDrive {
     /// plugged in: it may be the twin of any drive of the same size, model
     /// and vendor.
     NoSerial {
-        size: u64,
+        /// None when the system doesn't say, or says 0: any size then.
+        size: Option<u64>,
         model: Option<String>,
         vendor: Option<String>,
     },
@@ -83,10 +84,21 @@ impl HiddenDrive {
                 size: hidden_size,
                 model: hidden_model,
                 vendor: hidden_vendor,
-            } => *hidden_size == size && hidden_model == model && hidden_vendor == vendor,
+            } => {
+                hidden_size.is_none_or(|hidden_size| hidden_size == size)
+                    && hidden_model == model
+                    && hidden_vendor == vendor
+            }
             Self::Unknown => true,
         }
     }
+}
+
+/// Whether `serial` can tell a drive apart to follow it to another path.
+/// Some card readers report `[` for every card they hold: it still tells one
+/// reader from another at the same path, but not one card from another.
+fn identifies(serial: &str) -> bool {
+    serial.chars().any(|c| c.is_ascii_alphanumeric())
 }
 
 impl ListedDrive {
@@ -100,16 +112,18 @@ impl ListedDrive {
             .iter()
             .map(|device| {
                 device.serial.as_ref().is_some_and(|serial| {
-                    !hidden.iter().any(|drive| {
-                        drive.may_share(serial, device.size, &device.model, &device.vendor)
-                    }) && !devices.iter().any(|other| {
-                        other.id != device.id
-                            && (other.serial.as_ref() == Some(serial)
-                                || (other.serial.is_none()
-                                    && other.size == device.size
-                                    && other.model == device.model
-                                    && other.vendor == device.vendor))
-                    })
+                    identifies(serial)
+                        && !hidden.iter().any(|drive| {
+                            drive.may_share(serial, device.size, &device.model, &device.vendor)
+                        })
+                        && !devices.iter().any(|other| {
+                            other.id != device.id
+                                && (other.serial.as_ref() == Some(serial)
+                                    || (other.serial.is_none()
+                                        && other.size == device.size
+                                        && other.model == device.model
+                                        && other.vendor == device.vendor))
+                        })
                 })
             })
             .collect();
@@ -379,7 +393,10 @@ impl ExpectedDevice {
         {
             return Some(device);
         }
-        let serial = self.serial.as_ref().filter(|_| self.serial_unique)?;
+        let serial = self
+            .serial
+            .as_ref()
+            .filter(|serial| self.serial_unique && identifies(serial))?;
         let size = self.size?;
         if hidden
             .iter()
@@ -865,12 +882,23 @@ mod tests {
             vendor: a.vendor.clone(),
         };
         assert_eq!(
-            flags(std::slice::from_ref(&a), &[unread_hidden(a.size)]),
+            flags(std::slice::from_ref(&a), &[unread_hidden(Some(a.size))]),
             [("a".into(), false)]
         );
         assert_eq!(
-            flags(std::slice::from_ref(&a), &[unread_hidden(1)]),
+            flags(std::slice::from_ref(&a), &[unread_hidden(Some(1))]),
             [("a".into(), true)]
+        );
+        // Without a known size it may be a twin of any size
+        assert_eq!(
+            flags(std::slice::from_ref(&a), &[unread_hidden(None)]),
+            [("a".into(), false)]
+        );
+        // A serial that names no drive, as a card reader's `[`, is never
+        // unique, however many drives report it
+        assert_eq!(
+            flags(&[stick("reader", Some("["))], &[]),
+            [("reader".into(), false)]
         );
         assert_eq!(
             flags(std::slice::from_ref(&a), &[HiddenDrive::Unknown]),
@@ -1025,9 +1053,29 @@ mod tests {
             model: drive.model.clone(),
             vendor: drive.vendor.clone(),
         };
-        assert_eq!(find_with(unread_hidden(drive.size)), None);
+        assert_eq!(find_with(unread_hidden(Some(drive.size))), None);
+        assert_eq!(find_with(unread_hidden(None)), None);
         assert_eq!(find_with(HiddenDrive::Unknown), None);
-        assert_eq!(find_with(unread_hidden(1)), Some("/dev/sdc".into()));
+        assert_eq!(find_with(unread_hidden(Some(1))), Some("/dev/sdc".into()));
+    }
+
+    #[test]
+    fn follows_a_card_reader_only_at_its_path() {
+        // A generic card reader reports `[` whichever card it holds
+        let reader = stick("/dev/sdb", Some("["));
+        let expected = selected(&reader);
+        // At its path it is still told from another reader of the same kind
+        assert_eq!(
+            found(&expected, std::slice::from_ref(&reader), "/dev/sdb"),
+            Some("/dev/sdb")
+        );
+        let other_reader = stick("/dev/sdb", Some("READER-B"));
+        assert!(!expected.matches(&other_reader));
+        // But a card in it can't be followed to another path by that serial
+        assert_eq!(
+            found(&expected, &[stick("/dev/sdc", Some("["))], "/dev/sdb"),
+            None
+        );
     }
 
     #[test]

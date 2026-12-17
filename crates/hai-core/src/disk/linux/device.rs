@@ -304,7 +304,7 @@ fn hidden_in(lsblk: &LsblkOutput) -> Vec<HiddenDrive> {
         .map(|dev| match normalize_serial(dev.serial.as_deref()) {
             Some(serial) => HiddenDrive::Serial(serial),
             None => HiddenDrive::NoSerial {
-                size: dev.size.unwrap_or(0),
+                size: dev.size.filter(|&size| size > 0),
                 model: trimmed(dev.model.clone()),
                 vendor: trimmed(dev.vendor.clone()),
             },
@@ -703,7 +703,7 @@ mod tests {
                 HiddenDrive::Serial("LOCKED".into()),
                 HiddenDrive::Serial("SYSTEM".into()),
                 HiddenDrive::NoSerial {
-                    size: 8000,
+                    size: Some(8000),
                     model: Some("Ultra".into()),
                     vendor: Some("SanDisk".into()),
                 },

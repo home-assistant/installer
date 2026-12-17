@@ -79,7 +79,7 @@ fn hidden_drive(disk: &PowerShellDisk, serial: Option<String>) -> HiddenDrive {
         None => {
             let (vendor, model) = parse_friendly_name(&friendly_name(disk));
             HiddenDrive::NoSerial {
-                size: disk.size.unwrap_or(0),
+                size: disk.size.filter(|&size| size > 0),
                 model,
                 vendor,
             }

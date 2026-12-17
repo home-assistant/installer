@@ -163,13 +163,10 @@ impl Seek for ImageReader {
     }
 }
 
-/// The device's serial, trimmed. One without a letter or digit identifies
-/// nothing: some card readers report `[` for every card they hold, and a
-/// moved drive must never be followed by it.
 pub(super) fn normalize_serial(serial: Option<&str>) -> Option<String> {
     serial
         .map(str::trim)
-        .filter(|s| s.chars().any(|c| c.is_ascii_alphanumeric()))
+        .filter(|s| !s.is_empty())
         .map(str::to_owned)
 }
 
