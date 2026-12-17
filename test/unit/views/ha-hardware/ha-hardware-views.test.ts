@@ -625,6 +625,11 @@ describe("Home Assistant hardware views", () => {
           "micro-USB OTG",
           "Exit to shell",
           "ums /dev/mmcblk0",
+          "carries data",
+          "keyboards don't work in Petitboot",
+          "shell instead of its menu",
+          "prints nothing",
+          "Linux File-Stor Gadget",
         ],
       ],
     ] as const) {
@@ -645,21 +650,34 @@ describe("Home Assistant hardware views", () => {
         "macos",
         "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)",
         "sudo ./rpiboot -d mass-storage-gadget64",
-        ["In Terminal", "Rosetta", "choose Ignore"],
-        ["Start menu", "format"],
+        [
+          "Build rpiboot",
+          "README",
+          "in Terminal in its folder",
+          "Rosetta",
+          "choose Ignore",
+        ],
+        ["Start menu", "format", "Device Manager"],
       ],
       [
         "linux",
         "Mozilla/5.0 (X11; Linux x86_64)",
         "sudo ./rpiboot -d mass-storage-gadget64",
-        ["In a terminal"],
-        ["Rosetta", "Start menu", "Ignore", "format"],
+        ["Build rpiboot", "README", "in a terminal in its folder"],
+        ["Rosetta", "Start menu", "Ignore", "format", "Device Manager"],
       ],
       [
         "windows",
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
-        "rpiboot-CM4-CM5 - Mass Storage Gadget",
-        ["Install rpiboot", "Start menu", "choose Cancel"],
+        "rpiboot - Mass Storage Gadget",
+        [
+          "Install rpiboot",
+          "latest Windows installer",
+          "publisher is unknown",
+          "BCM2711 Boot under Other devices",
+          "Start menu",
+          "choose Cancel",
+        ],
         ["sudo", "Rosetta", "Ignore"],
       ],
     ] as const) {
@@ -697,6 +715,21 @@ describe("Home Assistant hardware views", () => {
       );
       expectThemeLink(el.shadowRoot!.querySelector("a")!);
       expect(el.shadowRoot!.querySelector("ol")).to.exist;
+    });
+
+    it("links Windows users to rpiboot's installer", async () => {
+      Object.defineProperty(window.navigator, "userAgent", {
+        value: "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
+        configurable: true,
+      });
+      const el = await fixture<HaHardwareConnectInstructions>(
+        html`<ha-hardware-connect-instructions
+          .hardware=${"yellow-cm5"}
+        ></ha-hardware-connect-instructions>`
+      );
+      expect(el.shadowRoot!.querySelector("a")!.href).to.equal(
+        "https://github.com/raspberrypi/usbboot/releases"
+      );
     });
 
     it("renders nothing without a device", async () => {
@@ -744,7 +777,7 @@ describe("Home Assistant hardware views", () => {
     );
     expect(drive.shadowRoot!.querySelector("ha-hardware-connect-instructions"))
       .to.not.exist;
-    expect(text(drive.shadowRoot!)).to.contain("often named RPi-MSD");
+    expect(text(drive.shadowRoot!)).to.contain("marked Compute Module eMMC");
   });
 
   it("other devices get no connect step", async () => {
