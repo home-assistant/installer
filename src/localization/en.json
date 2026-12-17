@@ -565,7 +565,7 @@
   "views.ha_hardware.connect_view.cable": "A USB-C cable that carries data",
   "views.ha_hardware.connect_view.port": "A free USB port on this system",
   "views.ha_hardware.connect_view.back_up": "Ensure you back up your Home Assistant Yellow before you get started. {link}.",
-  "views.ha_hardware.connect_view.backup_guide": "Learn more here",
+  "views.ha_hardware.connect_view.backup_guide": "How to back up your data",
   "views.ha_hardware.connect_view.cm5_new_kit": "Setting up a new kit? First seat the Compute Module 5 and its heat sink as {guide} shows, then follow the steps below.",
   "views.ha_hardware.connect_view.cm4_new_kit": "Setting up a new kit? First seat the Compute Module 4 and its heat sink as {guide} shows, then follow the steps below.",
   "views.ha_hardware.connect_view.kit_guide": "Nabu Casa's guide",
