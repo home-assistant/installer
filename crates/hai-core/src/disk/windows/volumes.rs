@@ -18,6 +18,9 @@ use windows_sys::Win32::Storage::FileSystem::{
     GetVolumePathNamesForVolumeNameW, FILE_SHARE_READ, FILE_SHARE_WRITE,
     IOCTL_VOLUME_GET_VOLUME_DISK_EXTENTS,
 };
+use windows_sys::Win32::System::Diagnostics::Debug::{
+    SetThreadErrorMode, SEM_FAILCRITICALERRORS, THREAD_ERROR_MODE,
+};
 use windows_sys::Win32::System::Ioctl::{
     DISK_EXTENT, DISK_GEOMETRY, FSCTL_DISMOUNT_VOLUME, FSCTL_LOCK_VOLUME, GET_LENGTH_INFORMATION,
     IOCTL_DISK_GET_DRIVE_GEOMETRY, IOCTL_DISK_GET_LENGTH_INFO, IOCTL_DISK_UPDATE_PROPERTIES,
@@ -82,6 +85,7 @@ pub(super) fn lock_disk_volumes(disk_number: u32) -> Result<Vec<File>> {
 /// only help people recognize a drive, so a volume that can't be read is
 /// left out rather than failing the drive list.
 pub(super) fn volume_names() -> HashMap<u32, Vec<String>> {
+    let _no_disk_prompts = FailCriticalErrors::new();
     let mut volumes = Vec::new();
     let listed = for_each_volume(|name| {
         if let Some(volume) = named_volume(name) {
@@ -93,6 +97,30 @@ pub(super) fn volume_names() -> HashMap<u32, Vec<String>> {
         eprintln!("Could not list the volume names: {error}");
     }
     names_by_disk(volumes)
+}
+
+/// Keeps Windows from asking on this thread to insert a disk. An empty card
+/// reader keeps its drive letter, and reading its label would otherwise
+/// block the drive list on a "There is no disk in the drive" dialog until
+/// someone clicks it. Restores the thread's previous mode on drop.
+struct FailCriticalErrors(Option<THREAD_ERROR_MODE>);
+
+impl FailCriticalErrors {
+    fn new() -> Self {
+        let mut previous = 0;
+        // SAFETY: previous is a valid place for the old mode.
+        let ok = unsafe { SetThreadErrorMode(SEM_FAILCRITICALERRORS, &mut previous) };
+        Self((ok != 0).then_some(previous))
+    }
+}
+
+impl Drop for FailCriticalErrors {
+    fn drop(&mut self) {
+        if let Some(previous) = self.0 {
+            // SAFETY: the old mode is not requested.
+            unsafe { SetThreadErrorMode(previous, std::ptr::null_mut()) };
+        }
+    }
 }
 
 /// The label and disk extents of the enumerated volume `name`, if it is
