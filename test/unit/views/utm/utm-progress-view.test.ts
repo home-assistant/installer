@@ -973,6 +973,56 @@ describe("utm-progress-view", () => {
     expect(calls).to.not.include("check_ha_updated");
   });
 
+  it("says the network gave no address when the running guest has none", async () => {
+    wizardState.setSelection("vmId", "existing-vm");
+    const realNow = Date.now;
+    let statusCalls = 0;
+    const logged: Record<string, unknown>[] = [];
+    mockTauriIpc(
+      (cmd, args) => {
+        switch (cmd) {
+          case "discard_utm_image":
+            return undefined;
+          case "log_frontend_event":
+            logged.push(args as Record<string, unknown>);
+            return undefined;
+          case "get_utm_vm_status":
+            if (++statusCalls === 2) {
+              Date.now = () => realNow() + 5 * 60 * 1000 + 1;
+            }
+            // The guest agent answered, with only link-local addresses
+            return {
+              status: "started",
+              ip_address: null,
+              no_network_address: statusCalls > 1,
+            };
+        }
+        throw new Error(`Unexpected IPC command: ${cmd}`);
+      },
+      { includeLogs: true }
+    );
+    try {
+      const el = mount();
+      const failed = await oneEvent(el, "install-error");
+      expect(failed.detail.retryable).to.be.true;
+      await el.updateComplete;
+      expect(errorText(el)).to.contain(
+        "didn't get an address from your network"
+      );
+      const failure = () =>
+        logged.find(
+          (event) => event.flow === "utm" && event.outcome === "failed"
+        );
+      await waitUntil(failure);
+      expect(failure()).to.include({
+        stage: "waiting",
+        error: "no_network_address",
+      });
+    } finally {
+      Date.now = realNow;
+    }
+  });
+
   // Their messages say "network" or "UTM", which must not decide the category
   for (const stage of ["waiting", "ready", "updating"] as const) {
     it(`logs running out of time while ${stage} as a timeout`, async () => {

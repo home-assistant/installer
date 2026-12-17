@@ -3,8 +3,11 @@ import { localize } from "../localization/localize.js";
 import { isValidUtmVmName } from "../state/vm-defaults.js";
 import type { WizardFlow, WizardSelections } from "../state/wizard-state.js";
 import { isValidWifi, selectedWifi } from "../utils/wifi.js";
-import { isYellow, writesInstaller } from "../state/ha-hardware.js";
-import type { HaHardwareDeviceSelectionView } from "../views/ha-hardware/device-selection-view.js";
+import {
+  isYellow,
+  isYellowCm4,
+  writesInstaller,
+} from "../state/ha-hardware.js";
 import type { LiveIsoLocationView } from "../views/live-usb/live-iso-location-view.js";
 import type { ProxmoxConfigureView } from "../views/proxmox/proxmox-configure-view.js";
 import type { ProxmoxConnectView } from "../views/proxmox/proxmox-connect-view.js";
@@ -19,6 +22,8 @@ import "../views/sbc/progress-view.js";
 import "../views/sbc/success-view.js";
 import "../views/ha-hardware/device-selection-view.js";
 import "../views/ha-hardware/module-selection-view.js";
+import "../views/ha-hardware/cm4-used-view.js";
+import "../views/ha-hardware/before-you-start-view.js";
 import "../views/ha-hardware/connect-view.js";
 import "../views/ha-hardware/success-view.js";
 import "../views/minipc/setup-method-view.js";
@@ -211,12 +216,6 @@ export const WIZARD_STEPS: Record<
         html`<ha-hardware-device-selection-view></ha-hardware-device-selection-view>`,
       ready: deviceChosen,
       pickToContinue: true,
-      // The hardware ships with Home Assistant, so reinstalling is the exception
-      beforeNext: {
-        run: (view) =>
-          (view as HaHardwareDeviceSelectionView).confirmReinstall(),
-        until: "flow",
-      },
     },
     // Only for the Yellow, which has a CM4 or CM5 inside
     module: {
@@ -225,6 +224,17 @@ export const WIZARD_STEPS: Record<
       ready: (selections) =>
         isYellow(selections.haHardware) && !!selections.deviceConfig,
       pickToContinue: true,
+    },
+    // Only for a CM4, where whether it was used decides the way
+    used: {
+      render: () =>
+        html`<ha-hardware-cm4-used-view></ha-hardware-cm4-used-view>`,
+      ready: (selections) => isYellowCm4(selections.haHardware),
+      pickToContinue: true,
+    },
+    before: {
+      render: () =>
+        html`<ha-hardware-before-you-start-view></ha-hardware-before-you-start-view>`,
     },
     connect: {
       render: () => html`<ha-hardware-connect-view></ha-hardware-connect-view>`,

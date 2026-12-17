@@ -145,6 +145,27 @@ describe("composed text", () => {
         .querySelector(".summary-detail")!;
       expect(line.textContent!.trim()).to.equal("32 GB");
     });
+
+    it("shows only the size when the drive is named after its model", async () => {
+      wizardState.startFlow("sbc");
+      storeDriveSelection(MOCK_BLOCK_DEVICES[0]);
+      wizardState.setSelections({
+        deviceConfig: MOCK_MANIFEST.devices[0].haos,
+        driveName: "Generic USB Flash Disk",
+        driveSize: 32 * 1000 * 1000 * 1000,
+        driveVendor: "Generic",
+        driveModel: "USB Flash Disk",
+        driveVolumes: undefined,
+      });
+      mockTauriIpc(() => MOCK_HAOS_RELEASE);
+      const view = fixtureSync(html`<confirmation-view></confirmation-view>`);
+      await settle();
+      const row = view.shadowRoot!.querySelectorAll(".summary-row")[1];
+      expect(
+        row.querySelector(".summary-detail")!.textContent!.trim()
+      ).to.equal("32 GB");
+      expect(row.textContent).to.contain("Generic USB Flash Disk");
+    });
   });
 
   describe("the storages Import was enabled on", () => {

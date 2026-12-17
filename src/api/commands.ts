@@ -614,6 +614,7 @@ export async function getUtmVmStatus(vmId: string): Promise<VmStatusInfo> {
     return {
       status: "started",
       ip_address: "192.168.1.100",
+      no_network_address: false,
     };
   }
   return invoke<VmStatusInfo>("get_utm_vm_status", { vmId });
@@ -956,6 +957,7 @@ export async function proxmoxGetVmStatus(
     return {
       status: "running",
       ip_address: "192.168.1.150",
+      no_network_address: false,
     };
   }
   return invoke<VmStatusInfo>("proxmox_get_vm_status", {
