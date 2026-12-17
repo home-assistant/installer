@@ -9,7 +9,9 @@ use std::sync::OnceLock;
 
 #[cfg(not(feature = "mock"))]
 use hai_core::DeviceBackend;
-use hai_core::{BlockDevice, ExpectedDevice, FlashProgress, FlashStage, ProgressCallback};
+use hai_core::{
+    BlockDevice, ExpectedDevice, FlashProgress, FlashStage, HiddenDrive, ProgressCallback,
+};
 use serde::Serialize;
 use tauri::ipc::Channel;
 
@@ -205,8 +207,8 @@ async fn write_to_usb<P: ProgressCallback>(
 ) -> Result<bool, CommandError> {
     Backend.check_write_privileges()?;
     let image_size = std::fs::metadata(image)?.len();
-    let (devices, hidden_serials) = Backend.scan_drives().await?;
-    let device = find_live_usb_target(&devices, &hidden_serials, device_id, expected, image_size)?;
+    let (devices, hidden) = Backend.scan_drives().await?;
+    let device = find_live_usb_target(&devices, &hidden, device_id, expected, image_size)?;
     Backend
         .write_image(
             &hai_core::disk::Image::new(image),
@@ -228,12 +230,12 @@ async fn write_to_usb<P: ProgressCallback>(
 #[cfg_attr(feature = "mock", allow(dead_code))]
 fn find_live_usb_target<'a>(
     devices: &'a [BlockDevice],
-    hidden_serials: &[String],
+    hidden: &[HiddenDrive],
     device_id: &str,
     expected: &ExpectedDevice,
     image_size: u64,
 ) -> Result<&'a BlockDevice, CommandError> {
-    let Some(device) = expected.find(devices, device_id, hidden_serials) else {
+    let Some(device) = expected.find(devices, device_id, hidden) else {
         if !devices.iter().any(|d| d.id == device_id) {
             return Err(hai_core::Error::DeviceNotFound(device_id.into()).into());
         }

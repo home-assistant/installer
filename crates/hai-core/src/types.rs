@@ -48,26 +48,68 @@ pub struct ListedDrive {
     pub serial_unique: bool,
 }
 
+/// An attached drive that the drive list leaves out, such as a read-only,
+/// offline or system disk. It still counts when deciding whether a serial is
+/// unique: a drive that moved can't be told from its twin.
+#[derive(Debug, Clone, PartialEq)]
+pub enum HiddenDrive {
+    /// It reports this hardware serial.
+    Serial(String),
+    /// Its serial can't be read, maybe only for now, as with a drive just
+    /// plugged in: it may be the twin of any drive of the same size, model
+    /// and vendor.
+    NoSerial {
+        size: u64,
+        model: Option<String>,
+        vendor: Option<String>,
+    },
+    /// It couldn't be inspected, so it may be the twin of any drive.
+    Unknown,
+}
+
+impl HiddenDrive {
+    /// Whether this may be a drive that reports `serial`, with this size,
+    /// model and vendor.
+    fn may_share(
+        &self,
+        serial: &str,
+        size: u64,
+        model: &Option<String>,
+        vendor: &Option<String>,
+    ) -> bool {
+        match self {
+            Self::Serial(hidden) => hidden == serial,
+            Self::NoSerial {
+                size: hidden_size,
+                model: hidden_model,
+                vendor: hidden_vendor,
+            } => *hidden_size == size && hidden_model == model && hidden_vendor == vendor,
+            Self::Unknown => true,
+        }
+    }
+}
+
 impl ListedDrive {
     /// `devices` with whether each one's serial is unique among them and
-    /// `hidden_serials`, the serials of attached drives `devices` leaves out.
-    /// A drive of the same size, model and vendor without a serial counts as
-    /// a twin: its serial may only be unreadable for now, as with a drive
-    /// just plugged in, and read by the time of the write.
-    pub fn list(devices: Vec<BlockDevice>, hidden_serials: &[String]) -> Vec<Self> {
+    /// `hidden`, the attached drives `devices` leaves out. A drive of the
+    /// same size, model and vendor without a serial counts as a twin: its
+    /// serial may only be unreadable for now, as with a drive just plugged
+    /// in, and read by the time of the write.
+    pub fn list(devices: Vec<BlockDevice>, hidden: &[HiddenDrive]) -> Vec<Self> {
         let unique: Vec<bool> = devices
             .iter()
             .map(|device| {
                 device.serial.as_ref().is_some_and(|serial| {
-                    !hidden_serials.contains(serial)
-                        && !devices.iter().any(|other| {
-                            other.id != device.id
-                                && (other.serial.as_ref() == Some(serial)
-                                    || (other.serial.is_none()
-                                        && other.size == device.size
-                                        && other.model == device.model
-                                        && other.vendor == device.vendor))
-                        })
+                    !hidden.iter().any(|drive| {
+                        drive.may_share(serial, device.size, &device.model, &device.vendor)
+                    }) && !devices.iter().any(|other| {
+                        other.id != device.id
+                            && (other.serial.as_ref() == Some(serial)
+                                || (other.serial.is_none()
+                                    && other.size == device.size
+                                    && other.model == device.model
+                                    && other.vendor == device.vendor))
+                    })
                 })
             })
             .collect();
@@ -320,13 +362,16 @@ impl ExpectedDevice {
     /// selected serial. Without a serial, with one that another drive also
     /// reported at selection time, or with several drives that report it now
     /// (whatever their size, model or vendor), a moved drive can't be told
-    /// apart, so there is none. `hidden_serials` are those of attached drives
-    /// that `devices` leaves out, such as read-only ones: they count too.
+    /// apart, so there is none. Nor while a drive of the selected size, model
+    /// and vendor reports no serial, at the old path too: its serial may only
+    /// be unreadable for now, so it may be the selected drive or its twin.
+    /// `hidden` are the attached drives that `devices` leaves out, such as
+    /// read-only ones: they count too.
     pub fn find<'a>(
         &self,
         devices: &'a [BlockDevice],
         device_id: &str,
-        hidden_serials: &[String],
+        hidden: &[HiddenDrive],
     ) -> Option<&'a BlockDevice> {
         if let Some(device) = devices
             .iter()
@@ -335,7 +380,19 @@ impl ExpectedDevice {
             return Some(device);
         }
         let serial = self.serial.as_ref().filter(|_| self.serial_unique)?;
-        if hidden_serials.contains(serial) {
+        let size = self.size?;
+        if hidden
+            .iter()
+            .any(|drive| drive.may_share(serial, size, &self.model, &self.vendor))
+        {
+            return None;
+        }
+        if devices.iter().any(|device| {
+            device.serial.is_none()
+                && device.size == size
+                && device.model == self.model
+                && device.vendor == self.vendor
+        }) {
             return None;
         }
         let mut same_serial = devices.iter().filter(|d| d.serial.as_ref() == Some(serial));
@@ -758,9 +815,8 @@ mod tests {
 
     #[test]
     fn a_listed_serial_is_unique_only_when_no_other_drive_reports_it() {
-        let flags = |devices: &[BlockDevice], hidden: &[&str]| {
-            let hidden: Vec<String> = hidden.iter().map(|s| s.to_string()).collect();
-            ListedDrive::list(devices.to_vec(), &hidden)
+        let flags = |devices: &[BlockDevice], hidden: &[HiddenDrive]| {
+            ListedDrive::list(devices.to_vec(), hidden)
                 .into_iter()
                 .map(|d| (d.device.id, d.serial_unique))
                 .collect::<Vec<_>>()
@@ -794,8 +850,31 @@ mod tests {
         );
         // A twin the list leaves out, such as a read-only or offline disk
         assert_eq!(
-            flags(&[a.clone(), b.clone()], &["SER-1"]),
+            flags(
+                &[a.clone(), b.clone()],
+                &[HiddenDrive::Serial("SER-1".into())]
+            ),
             [("a".into(), false), ("b".into(), true)]
+        );
+        // One left out whose serial can't be read is a twin of any drive of
+        // its size, model and vendor, and one that couldn't be inspected of
+        // any drive at all
+        let unread_hidden = |size| HiddenDrive::NoSerial {
+            size,
+            model: a.model.clone(),
+            vendor: a.vendor.clone(),
+        };
+        assert_eq!(
+            flags(std::slice::from_ref(&a), &[unread_hidden(a.size)]),
+            [("a".into(), false)]
+        );
+        assert_eq!(
+            flags(std::slice::from_ref(&a), &[unread_hidden(1)]),
+            [("a".into(), true)]
+        );
+        assert_eq!(
+            flags(std::slice::from_ref(&a), &[HiddenDrive::Unknown]),
+            [("a".into(), false)]
         );
         // A look-alike whose serial isn't read yet may be a twin. One that
         // differs in size, model or vendor can't be.
@@ -909,6 +988,49 @@ mod tests {
     }
 
     #[test]
+    fn never_follows_a_drive_while_a_look_alike_reports_no_serial() {
+        let drive = stick("/dev/sdb", Some("SER-1"));
+        let expected = selected(&drive);
+        let moved = stick("/dev/sdc", Some("SER-1"));
+        assert_eq!(
+            found(&expected, std::slice::from_ref(&moved), "/dev/sdb"),
+            Some("/dev/sdc")
+        );
+        // A look-alike without a readable serial, elsewhere or at the old
+        // path, may be the selected drive whose serial went unreadable, so
+        // the one reporting the serial may be its twin
+        for unread in ["/dev/sdb", "/dev/sdd"] {
+            assert_eq!(
+                found(&expected, &[moved.clone(), stick(unread, None)], "/dev/sdb"),
+                None
+            );
+        }
+        // One that differs in size, model or vendor is another drive
+        let other_model = BlockDevice {
+            model: Some("Other".into()),
+            ..stick("/dev/sdd", None)
+        };
+        assert_eq!(
+            found(&expected, &[moved.clone(), other_model], "/dev/sdb"),
+            Some("/dev/sdc")
+        );
+        // The same for the drives the list leaves out
+        let find_with = |hidden: HiddenDrive| {
+            expected
+                .find(std::slice::from_ref(&moved), "/dev/sdb", &[hidden])
+                .map(|d| d.id.clone())
+        };
+        let unread_hidden = |size| HiddenDrive::NoSerial {
+            size,
+            model: drive.model.clone(),
+            vendor: drive.vendor.clone(),
+        };
+        assert_eq!(find_with(unread_hidden(drive.size)), None);
+        assert_eq!(find_with(HiddenDrive::Unknown), None);
+        assert_eq!(find_with(unread_hidden(1)), Some("/dev/sdc".into()));
+    }
+
+    #[test]
     fn never_finds_a_drive_elsewhere_that_cant_be_told_apart() {
         let other = |id: &str, serial: Option<&str>| stick(id, serial);
         // No serial was known when it was selected: any stick of that model
@@ -970,7 +1092,7 @@ mod tests {
             .find(
                 &[other("/dev/sdc", Some("SER-1"))],
                 "/dev/sdb",
-                &["SER-1".to_string()]
+                &[HiddenDrive::Serial("SER-1".into())]
             )
             .is_none());
         assert_eq!(
@@ -978,7 +1100,7 @@ mod tests {
                 .find(
                     &[other("/dev/sdc", Some("SER-1"))],
                     "/dev/sdb",
-                    &["SER-2".to_string()]
+                    &[HiddenDrive::Serial("SER-2".into())]
                 )
                 .map(|d| d.id.as_str()),
             Some("/dev/sdc")

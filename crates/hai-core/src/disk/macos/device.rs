@@ -3,7 +3,7 @@
 use crate::disk::macos_safety::{self, DiskInfo as DiskUtilInfo};
 use crate::disk::{find_vendor, mentions_sd_card, normalize_serial};
 use crate::error::{Error, Result};
-use crate::types::{BlockDevice, DeviceType};
+use crate::types::{BlockDevice, DeviceType, HiddenDrive};
 use serde::Deserialize;
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
@@ -172,13 +172,13 @@ pub(super) fn list_devices_sync() -> Result<Vec<BlockDevice>> {
     Ok(scan()?.0)
 }
 
-/// The listed disks, and the serials of the disks left out, such as the
-/// system disk and fixed disks, from one scan.
-pub async fn scan_drives() -> Result<(Vec<BlockDevice>, Vec<String>)> {
+/// The listed disks, and the disks left out, such as the system disk and
+/// fixed disks, from one scan.
+pub async fn scan_drives() -> Result<(Vec<BlockDevice>, Vec<HiddenDrive>)> {
     scan()
 }
 
-fn scan() -> Result<(Vec<BlockDevice>, Vec<String>)> {
+fn scan() -> Result<(Vec<BlockDevice>, Vec<HiddenDrive>)> {
     let system_disks = system_disks()?;
     // Get list of all disks using diskutil
     let output = Command::new("diskutil")
@@ -206,8 +206,11 @@ fn scan() -> Result<(Vec<BlockDevice>, Vec<String>)> {
         device.serial = serials.get(device.id.trim_start_matches("/dev/")).cloned();
     }
     let hidden = hidden
-        .iter()
-        .filter_map(|disk| serials.get(disk).cloned())
+        .into_iter()
+        .map(|(disk, without_serial)| match serials.get(&disk) {
+            Some(serial) => HiddenDrive::Serial(serial.clone()),
+            None => without_serial,
+        })
         .collect();
     Ok((devices, hidden))
 }
@@ -284,11 +287,12 @@ fn collect_serials(
 /// still makes a serial shared. So does a disk that couldn't be inspected,
 /// since it may be one. APFS containers inherit the serial of the disk they
 /// live on, so they would make every APFS stick look shared with itself.
+/// Each left-out disk comes with what it counts as if it reports no serial.
 fn devices_from_list(
     disk_list: DiskUtilList,
     system_disks: &HashSet<String>,
     mut info: impl FnMut(&str) -> Result<DiskUtilInfo>,
-) -> (Vec<BlockDevice>, Vec<String>) {
+) -> (Vec<BlockDevice>, Vec<(String, HiddenDrive)>) {
     let mut devices = Vec::new();
     let mut volumes = volume_names(&disk_list.all_disks_and_partitions);
     let mut hidden = Vec::new();
@@ -298,13 +302,22 @@ fn devices_from_list(
         let disk_info = match info(&disk.device_identifier) {
             Ok(info) => info,
             Err(_) => {
-                hidden.push(disk.device_identifier);
+                hidden.push((disk.device_identifier, HiddenDrive::Unknown));
                 continue;
             }
         };
         if disk_info.validate_target(system_disks).is_err() {
             if disk_info.is_physical_whole_disk() {
-                hidden.push(disk.device_identifier);
+                let (vendor, model) =
+                    parse_media_name(&listed_name(&disk_info, &disk.device_identifier));
+                hidden.push((
+                    disk.device_identifier,
+                    HiddenDrive::NoSerial {
+                        size: disk_info.size,
+                        model,
+                        vendor,
+                    },
+                ));
             }
             continue;
         }
@@ -318,11 +331,7 @@ fn devices_from_list(
         let device_type = determine_device_type(&disk_info);
 
         // Build the device name
-        let name = disk_info
-            .media_name
-            .clone()
-            .or(disk_info.io_registry_entry_name.clone())
-            .unwrap_or_else(|| disk.device_identifier.clone());
+        let name = listed_name(&disk_info, &disk.device_identifier);
 
         // Extract vendor and model from media name if possible
         let (vendor, model) = parse_media_name(&name);
@@ -387,6 +396,15 @@ pub(super) fn determine_device_type(info: &DiskUtilInfo) -> DeviceType {
             }
         }
     }
+}
+
+/// The name a disk is listed under.
+fn listed_name(disk_info: &DiskUtilInfo, identifier: &str) -> String {
+    disk_info
+        .media_name
+        .clone()
+        .or(disk_info.io_registry_entry_name.clone())
+        .unwrap_or_else(|| identifier.to_string())
 }
 
 pub(crate) fn parse_media_name(name: &str) -> (Option<String>, Option<String>) {
@@ -489,6 +507,7 @@ mod tests {
         determine_device_type, devices_from_list, parse_media_name, validate_flash_target,
         volume_names, DiskUtilInfo, DiskUtilList,
     };
+    use crate::types::HiddenDrive;
 
     #[test]
     fn volume_names_are_the_mounted_ones_finder_shows() {
@@ -601,15 +620,27 @@ mod tests {
             });
             // The APFS container and the disk image are not physical disks,
             // so they aren't hidden. disk5 couldn't be inspected, so it is.
+            let hidden_ids: Vec<_> = hidden.iter().map(|(id, _)| id.as_str()).collect();
             if system_disks.is_empty() {
                 assert_eq!(devices.len(), 1);
                 assert_eq!(devices[0].id, "/dev/disk2");
                 assert_eq!(devices[0].volumes, ["Macintosh HD"]);
-                assert_eq!(hidden, ["disk5"]);
+                assert_eq!(hidden_ids, ["disk5"]);
             } else {
                 assert!(devices.is_empty());
-                assert_eq!(hidden, ["disk2", "disk5"]);
+                assert_eq!(hidden_ids, ["disk2", "disk5"]);
+                // Without a serial, the left-out disk2 is known by what it
+                // would be listed as
+                assert!(matches!(
+                    &hidden[0].1,
+                    HiddenDrive::NoSerial {
+                        size: 500_000_000_000,
+                        ..
+                    }
+                ));
             }
+            // disk5 couldn't be inspected, so it may be anything
+            assert_eq!(hidden.last().unwrap().1, HiddenDrive::Unknown);
         }
     }
 

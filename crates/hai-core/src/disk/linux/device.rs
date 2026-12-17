@@ -288,19 +288,35 @@ fn is_hidden(dev: &LsblkDevice) -> bool {
 
 /// The listed disks, and the serials of the attached disks left out, from
 /// one `lsblk` run.
-pub async fn scan_drives() -> Result<(Vec<BlockDevice>, Vec<String>)> {
+pub async fn scan_drives() -> Result<(Vec<BlockDevice>, Vec<HiddenDrive>)> {
     let lsblk = read_devices()?;
-    let hidden = hidden_serials_in(&lsblk);
+    let hidden = hidden_in(&lsblk);
     Ok((devices_in(lsblk), hidden))
 }
 
-fn hidden_serials_in(lsblk: &LsblkOutput) -> Vec<String> {
+/// The disks left out, by their serial, or without one by the size, model
+/// and vendor they would be listed with.
+fn hidden_in(lsblk: &LsblkOutput) -> Vec<HiddenDrive> {
     lsblk
         .blockdevices
         .iter()
         .filter(|dev| dev.device_type.as_deref() == Some("disk") && is_hidden(dev))
-        .filter_map(|dev| normalize_serial(dev.serial.as_deref()))
+        .map(|dev| match normalize_serial(dev.serial.as_deref()) {
+            Some(serial) => HiddenDrive::Serial(serial),
+            None => HiddenDrive::NoSerial {
+                size: dev.size.unwrap_or(0),
+                model: trimmed(dev.model.clone()),
+                vendor: trimmed(dev.vendor.clone()),
+            },
+        })
         .collect()
+}
+
+/// A model or vendor string without padding, if anything is left.
+fn trimmed(value: Option<String>) -> Option<String> {
+    value
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
 }
 
 pub async fn list_devices() -> Result<Vec<BlockDevice>> {
@@ -328,14 +344,8 @@ fn devices_in(lsblk: LsblkOutput) -> Vec<BlockDevice> {
         let device_type = determine_device_type(&dev);
 
         // Clean up model and vendor strings
-        let model = dev
-            .model
-            .map(|s| s.trim().to_string())
-            .filter(|s| !s.is_empty());
-        let vendor = dev
-            .vendor
-            .map(|s| s.trim().to_string())
-            .filter(|s| !s.is_empty());
+        let model = trimmed(dev.model);
+        let vendor = trimmed(dev.vendor);
 
         // Build human-readable name
         let name = build_device_name(&dev.name, &vendor, &model);
@@ -673,19 +683,32 @@ mod tests {
     }
 
     #[test]
-    fn lists_the_serials_of_disks_that_are_left_out() {
+    fn lists_the_disks_that_are_left_out() {
         let lsblk: LsblkOutput = serde_json::from_str(
             r#"{"blockdevices":[
                 {"name":"sda","type":"disk","ro":false,"serial":"WRITABLE","mountpoints":[],"maj:min":"8:0"},
                 {"name":"sdb","type":"disk","ro":true,"serial":" LOCKED ","mountpoints":[],"maj:min":"8:16"},
                 {"name":"sdc","type":"disk","ro":false,"serial":"SYSTEM","mountpoints":[],"maj:min":"8:32",
                  "children":[{"name":"sdc1","type":"part","mountpoints":["/"],"maj:min":"8:33"}]},
-                {"name":"sdd","type":"disk","ro":true,"serial":null,"mountpoints":[],"maj:min":"8:48"},
+                {"name":"sdd","type":"disk","ro":true,"serial":null,"mountpoints":[],"maj:min":"8:48",
+                 "size":8000,"model":" Ultra ","vendor":"SanDisk "},
                 {"name":"loop0","type":"loop","ro":true,"serial":"LOOP","mountpoints":[],"maj:min":"7:0"}
             ]}"#,
         )
         .unwrap();
-        assert_eq!(hidden_serials_in(&lsblk), ["LOCKED", "SYSTEM"]);
+        // One without a serial is known by what it would be listed as
+        assert_eq!(
+            hidden_in(&lsblk),
+            [
+                HiddenDrive::Serial("LOCKED".into()),
+                HiddenDrive::Serial("SYSTEM".into()),
+                HiddenDrive::NoSerial {
+                    size: 8000,
+                    model: Some("Ultra".into()),
+                    vendor: Some("SanDisk".into()),
+                },
+            ]
+        );
     }
 
     #[test]

@@ -13,10 +13,10 @@ use hai_core::disk::Image;
 use hai_core::keep_awake::KeepAwake;
 use hai_core::{
     BlockDevice, DeviceBackend, DeviceManifest, ExpectedDevice, FlashProgress, FlashRequest,
-    FlashResult, FlashStage, HaAnnouncement, HaSetupStatus, HaosRelease, HostBackend, ImageFormat,
-    ListedDrive, ProgressCallback, ProxmoxBackend, ProxmoxBridge, ProxmoxCredentials, ProxmoxNode,
-    ProxmoxSession, ProxmoxStorage, ProxmoxVmConfig, ProxmoxVmResult, ReleaseSource, SystemInfo,
-    UtmBackend, VmStatusInfo,
+    FlashResult, FlashStage, HaAnnouncement, HaSetupStatus, HaosRelease, HiddenDrive, HostBackend,
+    ImageFormat, ListedDrive, ProgressCallback, ProxmoxBackend, ProxmoxBridge, ProxmoxCredentials,
+    ProxmoxNode, ProxmoxSession, ProxmoxStorage, ProxmoxVmConfig, ProxmoxVmResult, ReleaseSource,
+    SystemInfo, UtmBackend, VmStatusInfo,
 };
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -164,12 +164,12 @@ pub fn relaunch_as_admin(
 /// another path is found there by its serial, and is written at that path.
 fn find_flash_target<'a>(
     devices: &'a [BlockDevice],
-    hidden_serials: &[String],
+    hidden: &[HiddenDrive],
     device_id: &str,
     expected: &ExpectedDevice,
     board: &str,
 ) -> Result<&'a BlockDevice, CommandError> {
-    let Some(device) = expected.find(devices, device_id, hidden_serials) else {
+    let Some(device) = expected.find(devices, device_id, hidden) else {
         if !devices.iter().any(|d| d.id == device_id) {
             return Err(hai_core::Error::DeviceNotFound(device_id.into()).into());
         }
@@ -2504,10 +2504,10 @@ mod mock_tests {
         assert_eq!(ids, mock.into_iter().map(|d| d.id).collect::<Vec<_>>());
     }
 
-    /// Lists `devices`, with `hidden` as the serials of drives it leaves out
+    /// Lists `devices`, with `hidden` as the drives it leaves out
     struct HiddenTwinBackend {
         devices: Vec<BlockDevice>,
-        hidden: Vec<String>,
+        hidden: Vec<HiddenDrive>,
     }
 
     impl DeviceBackend for HiddenTwinBackend {
@@ -2519,7 +2519,7 @@ mod mock_tests {
             Ok(self.devices.clone())
         }
 
-        async fn scan_drives(&self) -> hai_core::Result<(Vec<BlockDevice>, Vec<String>)> {
+        async fn scan_drives(&self) -> hai_core::Result<(Vec<BlockDevice>, Vec<HiddenDrive>)> {
             Ok((self.devices.clone(), self.hidden.clone()))
         }
 
@@ -2540,7 +2540,7 @@ mod mock_tests {
         let devices = BackendMock.list_devices().await.unwrap();
         let first = devices.iter().find(|d| d.serial.is_some()).unwrap().clone();
         let backend = HiddenTwinBackend {
-            hidden: vec![first.serial.clone().unwrap()],
+            hidden: vec![HiddenDrive::Serial(first.serial.clone().unwrap())],
             devices,
         };
         let listed = list_drives(&backend).await.unwrap();

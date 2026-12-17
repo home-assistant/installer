@@ -60,16 +60,37 @@ fn powershell() -> Result<PathBuf> {
     Ok(system.join(r"WindowsPowerShell\v1.0\powershell.exe"))
 }
 
-/// The listed disks, and the serials of the attached disks left out, from
-/// one Get-Disk run.
-pub async fn scan_drives() -> Result<(Vec<BlockDevice>, Vec<String>)> {
+/// The listed disks, and the attached disks left out, from one Get-Disk run.
+pub async fn scan_drives() -> Result<(Vec<BlockDevice>, Vec<HiddenDrive>)> {
     let (listed, hidden): (Vec<_>, Vec<_>) =
         read_disks()?.into_iter().partition(PowerShellDisk::listed);
     let hidden = hidden
         .iter()
-        .filter_map(|disk| disk_serial(&disk_path(disk.number)))
+        .map(|disk| hidden_drive(disk, disk_serial(&disk_path(disk.number))))
         .collect();
     Ok((devices_in(listed), hidden))
+}
+
+/// A disk left out of the list, by its serial, or without one by the size,
+/// model and vendor it would be listed with.
+fn hidden_drive(disk: &PowerShellDisk, serial: Option<String>) -> HiddenDrive {
+    match serial {
+        Some(serial) => HiddenDrive::Serial(serial),
+        None => {
+            let (vendor, model) = parse_friendly_name(&friendly_name(disk));
+            HiddenDrive::NoSerial {
+                size: disk.size.unwrap_or(0),
+                model,
+                vendor,
+            }
+        }
+    }
+}
+
+fn friendly_name(disk: &PowerShellDisk) -> String {
+    disk.friendly_name
+        .clone()
+        .unwrap_or_else(|| format!("Disk {}", disk.number))
 }
 
 fn disk_path(number: u32) -> String {
@@ -158,10 +179,7 @@ fn devices_in(disks: Vec<PowerShellDisk>) -> Vec<BlockDevice> {
         let device_type = determine_device_type(&disk);
 
         // Parse vendor and model from the friendly name
-        let friendly_name = disk
-            .friendly_name
-            .clone()
-            .unwrap_or_else(|| format!("Disk {}", disk.number));
+        let friendly_name = friendly_name(&disk);
         let (vendor, model) = parse_friendly_name(&friendly_name);
 
         let id = disk_path(disk.number);
