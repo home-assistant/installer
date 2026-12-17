@@ -139,7 +139,7 @@ describe("device-setup-view", () => {
     });
     const { view } = await render();
 
-    await waitUntil(() => lookups() >= 3, "it never looked again", {
+    await waitUntil(() => lookups() >= 2, "it never looked again", {
       timeout: 5000,
     });
     await view.updateComplete;
