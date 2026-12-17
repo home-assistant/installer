@@ -25,7 +25,7 @@ export class InfoDialog extends DialogBase {
     css`
       /* Takes the room the buttons leave, so it keeps to the start even on
          a line of its own */
-      slot[name="footer-start"] {
+      ::slotted([slot="footer-start"]) {
         flex-grow: 1;
         display: flex;
         align-items: center;
