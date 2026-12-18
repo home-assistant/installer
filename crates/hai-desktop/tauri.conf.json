@@ -44,7 +44,13 @@
     "macOS": {
       "entitlements": "macos/Entitlements.plist",
       "infoPlist": "macos/Info.plist",
-      "minimumSystemVersion": "14.5"
+      "minimumSystemVersion": "14.5",
+      "dmg": {
+        "background": "macos/dmg-background.tiff",
+        "windowSize": { "width": 660, "height": 400 },
+        "appPosition": { "x": 184, "y": 167 },
+        "applicationFolderPosition": { "x": 475, "y": 167 }
+      }
     },
     "windows": {
       "webviewInstallMode": {
