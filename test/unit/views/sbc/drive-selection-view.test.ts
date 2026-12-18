@@ -317,7 +317,7 @@ describe("drive-selection-view", () => {
   });
 
   it("keeps a selection whose drive is still connected", async () => {
-    storeDriveSelection(CONNECTED);
+    storeDriveSelection(CONNECTED, []);
 
     const el = await mountLoaded();
 
@@ -331,7 +331,7 @@ describe("drive-selection-view", () => {
     const withVolumes = MOCK_BLOCK_DEVICES.find(
       (drive) => drive.volumes.length > 0
     )!;
-    storeDriveSelection({ ...withVolumes, volumes: ["Old name"] });
+    storeDriveSelection({ ...withVolumes, volumes: ["Old name"] }, []);
 
     await mountLoaded();
 
@@ -341,7 +341,7 @@ describe("drive-selection-view", () => {
   });
 
   it("holds Next until a scan has checked the selection", async () => {
-    storeDriveSelection(CONNECTED);
+    storeDriveSelection(CONNECTED, []);
     const scanReady = () => wizardState.getState().selections.driveScanReady;
     let scan = holdDeviceScan();
     try {
@@ -398,7 +398,7 @@ describe("drive-selection-view", () => {
   });
 
   it("clears a selection whose path now names a different disk", async () => {
-    storeDriveSelection({ ...CONNECTED, model: "Some Older Card" });
+    storeDriveSelection({ ...CONNECTED, model: "Some Older Card" }, []);
 
     const el = await mountLoaded();
 
@@ -409,7 +409,7 @@ describe("drive-selection-view", () => {
   });
 
   it("clears a selection when an identical model has a different serial", async () => {
-    storeDriveSelection({ ...CONNECTED, serial: "ANOTHER-STICK" });
+    storeDriveSelection({ ...CONNECTED, serial: "ANOTHER-STICK" }, []);
     const el = await mountLoaded();
     expect(wizardState.getState().selections.drive).to.be.undefined;
     expect(wizardState.getState().selections.driveSerial).to.be.undefined;
@@ -425,7 +425,7 @@ describe("drive-selection-view", () => {
       // The user cancels and starts over before the scan returns.
       el.remove();
       wizardState.startFlow("sbc");
-      storeDriveSelection(CONNECTED);
+      storeDriveSelection(CONNECTED, []);
 
       scan.reject(new Error("scan failed"));
       await flush();
@@ -437,7 +437,7 @@ describe("drive-selection-view", () => {
   });
 
   it("announces a selection dropped on refresh through a live region", async () => {
-    storeDriveSelection(CONNECTED);
+    storeDriveSelection(CONNECTED, []);
     const el = await mountLoaded();
 
     // The region must already exist before the notice is inserted, or
@@ -486,7 +486,7 @@ describe("drive-selection-view", () => {
         (card) => (card as HTMLElement & { value: string }).value
       );
 
-    storeDriveSelection(kept);
+    storeDriveSelection(kept, []);
     let scan = holdDeviceScan();
     try {
       const el = await fixture<DriveSelectionView>(
@@ -511,6 +511,28 @@ describe("drive-selection-view", () => {
       expect(cardIds(el)).to.deep.equal(["plugged", "kept"]);
       expect(wizardState.getState().selections.drive).to.equal("kept");
       expect(selectedIds(el)).to.deep.equal(["kept"]);
+    } finally {
+      scan.restore();
+    }
+  });
+
+  it("records a serial another attached drive shares, even one that can't be picked", async () => {
+    // A fixed disk the picker doesn't list reports the same serial
+    const twin: BlockDevice = { ...CONNECTED, id: "twin", removable: false };
+    const scan = holdDeviceScan();
+    try {
+      const el = await fixture<DriveSelectionView>(
+        html`<drive-selection-view></drive-selection-view>`
+      );
+      scan.resolve([CONNECTED, twin]);
+      await waitUntil(
+        () => el.shadowRoot!.querySelectorAll("drive-card").length === 1
+      );
+      el.shadowRoot!.querySelector("drive-card")!.click();
+      await waitUntil(
+        () => wizardState.getState().selections.drive === CONNECTED.id
+      );
+      expect(wizardState.getState().selections.driveSerialUnique).to.be.false;
     } finally {
       scan.restore();
     }
@@ -660,7 +682,7 @@ describe("drive-selection-view", () => {
   });
 
   it("clears a restored selection that no longer meets the selected board minimum", async () => {
-    storeDriveSelection(CONNECTED);
+    storeDriveSelection(CONNECTED, []);
     wizardState.setSelection("deviceConfig", {
       ...config,
       minimum_storage_bytes: CONNECTED.size * 2,
@@ -807,7 +829,7 @@ describe("drive-selection-view", () => {
   });
 
   it("keeps the selection through a failed scan, and holds Next until one confirms it", async () => {
-    storeDriveSelection(CONNECTED);
+    storeDriveSelection(CONNECTED, []);
     const root = (el: DriveSelectionView) => el.shadowRoot!;
     let scan = holdDeviceScan();
     try {
@@ -840,7 +862,7 @@ describe("drive-selection-view", () => {
   });
 
   it("says a selection was cleared once a scan after a failure finds it gone", async () => {
-    storeDriveSelection(CONNECTED);
+    storeDriveSelection(CONNECTED, []);
     const root = (el: DriveSelectionView) => el.shadowRoot!;
     let scan = holdDeviceScan();
     try {
