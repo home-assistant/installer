@@ -50,7 +50,7 @@ import {
 import { driveDescription } from "../utils/drive-volumes.js";
 import { logFrontendError } from "../utils/diagnostics.js";
 import type { HAIEvent } from "../utils/fire-event.js";
-import type { ListedDrive } from "../api/types.js";
+import type { BlockDevice } from "../api/types.js";
 import { homeAssistantUrl } from "../utils/external-url.js";
 
 export type ViewName =
@@ -634,16 +634,14 @@ export class AppShell extends LitElement {
   private async _verifySelectedDrive(): Promise<boolean> {
     const started = wizardState.getState();
     const selection = readDriveSelection(started.selections);
-    let kept: ListedDrive | null = null;
+    let devices: BlockDevice[] = [];
+    let kept: BlockDevice | null = null;
 
     if (selection) {
       this._verifyingDrive = started.selections;
       try {
-        kept = findDrive(
-          await listBlockDevices(),
-          selection,
-          started.selections.deviceConfig
-        );
+        devices = await listBlockDevices();
+        kept = findDrive(devices, selection, started.selections.deviceConfig);
       } catch {
         // The scan failed, so the device cannot be confirmed. Treat that the
         // same as a device that is gone.
@@ -672,7 +670,7 @@ export class AppShell extends LitElement {
     }
     // A twin plugged in since the drive step makes the serial shared, so the
     // write must not follow the drive to another path either
-    distrustSharedSerial(selection, kept);
+    distrustSharedSerial(selection, kept, devices);
     return true;
   }
 

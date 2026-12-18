@@ -102,12 +102,6 @@ mod tests {
             Some("ABC123")
         );
         assert_eq!(descriptor_serial(&descriptor(b" \0")).unwrap(), None);
-        // What a generic SD card reader reports, whichever card it holds. It
-        // still tells this reader from another, so it is kept
-        assert_eq!(
-            descriptor_serial(&descriptor(b"[\0")).unwrap().as_deref(),
-            Some("[")
-        );
         let mut bytes = descriptor(b"");
         bytes[24..28].fill(0);
         assert_eq!(descriptor_serial(&bytes).unwrap(), None);

@@ -35,124 +35,6 @@ pub struct BlockDevice {
     pub volumes: Vec<String>,
 }
 
-/// A drive as the drive step lists it.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(test, derive(ts_rs::TS))]
-pub struct ListedDrive {
-    #[serde(flatten)]
-    pub device: BlockDevice,
-    /// No other attached drive reports this drive's serial, counting those
-    /// the list leaves out, such as read-only, offline or system disks, and
-    /// none could be its twin with a serial not read yet. Only then may a
-    /// write follow the drive to another path.
-    pub serial_unique: bool,
-}
-
-/// An attached drive that the drive list leaves out, such as a read-only,
-/// offline or system disk. It still counts when deciding whether a serial is
-/// unique: a drive that moved can't be told from its twin.
-#[derive(Debug, Clone, PartialEq)]
-pub enum HiddenDrive {
-    /// It reports this hardware serial.
-    Serial(String),
-    /// Its serial can't be read, maybe only for now, as with a drive just
-    /// plugged in: it may be the twin of any drive of the same size, model
-    /// and vendor.
-    NoSerial {
-        /// None when the system doesn't say, or says 0: any size then.
-        size: Option<u64>,
-        model: Option<String>,
-        vendor: Option<String>,
-    },
-    /// It couldn't be inspected, so it may be the twin of any drive.
-    Unknown,
-}
-
-/// Whether a drive without a readable serial may be the twin of another: the
-/// same model and vendor, and the same size unless either size is unknown.
-/// The systems report an unknown size as 0, so 0 is unknown too.
-fn may_be_twin(
-    (size, model, vendor): (Option<u64>, &Option<String>, &Option<String>),
-    (other_size, other_model, other_vendor): (Option<u64>, &Option<String>, &Option<String>),
-) -> bool {
-    let known = |size: Option<u64>| size.filter(|&size| size > 0);
-    let sizes_differ = matches!(
-        (known(size), known(other_size)),
-        (Some(a), Some(b)) if a != b
-    );
-    !sizes_differ && model == other_model && vendor == other_vendor
-}
-
-impl HiddenDrive {
-    /// Whether this may be a drive that reports `serial`, with this size,
-    /// model and vendor.
-    fn may_share(
-        &self,
-        serial: &str,
-        size: u64,
-        model: &Option<String>,
-        vendor: &Option<String>,
-    ) -> bool {
-        match self {
-            Self::Serial(hidden) => hidden == serial,
-            Self::NoSerial {
-                size: hidden_size,
-                model: hidden_model,
-                vendor: hidden_vendor,
-            } => may_be_twin(
-                (*hidden_size, hidden_model, hidden_vendor),
-                (Some(size), model, vendor),
-            ),
-            Self::Unknown => true,
-        }
-    }
-}
-
-/// Whether `serial` can tell a drive apart to follow it to another path.
-/// Some card readers report `[` for every card they hold: it still tells one
-/// reader from another at the same path, but not one card from another.
-fn identifies(serial: &str) -> bool {
-    serial.chars().any(|c| c.is_ascii_alphanumeric())
-}
-
-impl ListedDrive {
-    /// `devices` with whether each one's serial is unique among them and
-    /// `hidden`, the attached drives `devices` leaves out. A drive of the
-    /// same size, model and vendor without a serial counts as a twin: its
-    /// serial may only be unreadable for now, as with a drive just plugged
-    /// in, and read by the time of the write.
-    pub fn list(devices: Vec<BlockDevice>, hidden: &[HiddenDrive]) -> Vec<Self> {
-        let unique: Vec<bool> = devices
-            .iter()
-            .map(|device| {
-                device.serial.as_ref().is_some_and(|serial| {
-                    identifies(serial)
-                        && !hidden.iter().any(|drive| {
-                            drive.may_share(serial, device.size, &device.model, &device.vendor)
-                        })
-                        && !devices.iter().any(|other| {
-                            other.id != device.id
-                                && (other.serial.as_ref() == Some(serial)
-                                    || (other.serial.is_none()
-                                        && may_be_twin(
-                                            (Some(other.size), &other.model, &other.vendor),
-                                            (Some(device.size), &device.model, &device.vendor),
-                                        )))
-                        })
-                })
-            })
-            .collect();
-        devices
-            .into_iter()
-            .zip(unique)
-            .map(|(device, serial_unique)| Self {
-                device,
-                serial_unique,
-            })
-            .collect()
-    }
-}
-
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "snake_case")]
 #[cfg_attr(test, derive(ts_rs::TS))]
@@ -387,47 +269,19 @@ impl ExpectedDevice {
     /// The selected drive among `devices`: the one at `device_id` while it
     /// still matches. Otherwise the system may have given the drive another
     /// path, as Windows does with its disk number when a USB drive resets
-    /// during a long download; then it is the only other drive with the
-    /// selected serial. Without a serial, with one that another drive also
-    /// reported at selection time, or with several drives that report it now
-    /// (whatever their size, model or vendor), a moved drive can't be told
-    /// apart, so there is none. Nor while a drive of the selected size, model
-    /// and vendor reports no serial, at the old path too: its serial may only
-    /// be unreadable for now, so it may be the selected drive or its twin.
-    /// `hidden` are the attached drives that `devices` leaves out, such as
-    /// read-only ones: they count too.
-    pub fn find<'a>(
-        &self,
-        devices: &'a [BlockDevice],
-        device_id: &str,
-        hidden: &[HiddenDrive],
-    ) -> Option<&'a BlockDevice> {
+    /// during a long download; then it is the only listed drive with the
+    /// selected serial, size, model and vendor. Without a serial, with one
+    /// that another drive also reported at selection time, or with several
+    /// drives that report it now, a moved drive can't be told apart, so there
+    /// is none.
+    pub fn find<'a>(&self, devices: &'a [BlockDevice], device_id: &str) -> Option<&'a BlockDevice> {
         if let Some(device) = devices
             .iter()
             .find(|d| d.id == device_id && self.matches(d))
         {
             return Some(device);
         }
-        let serial = self
-            .serial
-            .as_ref()
-            .filter(|serial| self.serial_unique && identifies(serial))?;
-        let size = self.size?;
-        if hidden
-            .iter()
-            .any(|drive| drive.may_share(serial, size, &self.model, &self.vendor))
-        {
-            return None;
-        }
-        if devices.iter().any(|device| {
-            device.serial.is_none()
-                && may_be_twin(
-                    (Some(device.size), &device.model, &device.vendor),
-                    (Some(size), &self.model, &self.vendor),
-                )
-        }) {
-            return None;
-        }
+        let serial = self.serial.as_ref().filter(|_| self.serial_unique)?;
         let mut same_serial = devices.iter().filter(|d| d.serial.as_ref() == Some(serial));
         match (same_serial.next(), same_serial.next()) {
             (Some(device), None) if device.id != device_id && self.matches(device) => Some(device),
@@ -846,115 +700,6 @@ mod tests {
         }
     }
 
-    #[test]
-    fn a_listed_serial_is_unique_only_when_no_other_drive_reports_it() {
-        let flags = |devices: &[BlockDevice], hidden: &[HiddenDrive]| {
-            ListedDrive::list(devices.to_vec(), hidden)
-                .into_iter()
-                .map(|d| (d.device.id, d.serial_unique))
-                .collect::<Vec<_>>()
-        };
-        let a = stick("a", Some("SER-1"));
-        let b = stick("b", Some("SER-2"));
-        // Another kind of drive, which reports no serial
-        let none = BlockDevice {
-            model: Some("Other".into()),
-            ..stick("c", None)
-        };
-        assert_eq!(
-            flags(&[a.clone(), b.clone(), none.clone()], &[]),
-            [("a".into(), true), ("b".into(), true), ("c".into(), false)]
-        );
-        // A twin with the same serial, whatever its size, model or vendor
-        let twin = BlockDevice {
-            id: "twin".into(),
-            size: 1,
-            model: None,
-            vendor: None,
-            ..a.clone()
-        };
-        assert_eq!(
-            flags(&[a.clone(), b.clone(), twin], &[]),
-            [
-                ("a".into(), false),
-                ("b".into(), true),
-                ("twin".into(), false)
-            ]
-        );
-        // A twin the list leaves out, such as a read-only or offline disk
-        assert_eq!(
-            flags(
-                &[a.clone(), b.clone()],
-                &[HiddenDrive::Serial("SER-1".into())]
-            ),
-            [("a".into(), false), ("b".into(), true)]
-        );
-        // One left out whose serial can't be read is a twin of any drive of
-        // its size, model and vendor, and one that couldn't be inspected of
-        // any drive at all
-        let unread_hidden = |size| HiddenDrive::NoSerial {
-            size,
-            model: a.model.clone(),
-            vendor: a.vendor.clone(),
-        };
-        assert_eq!(
-            flags(std::slice::from_ref(&a), &[unread_hidden(Some(a.size))]),
-            [("a".into(), false)]
-        );
-        assert_eq!(
-            flags(std::slice::from_ref(&a), &[unread_hidden(Some(1))]),
-            [("a".into(), true)]
-        );
-        // Without a known size it may be a twin of any size
-        assert_eq!(
-            flags(std::slice::from_ref(&a), &[unread_hidden(None)]),
-            [("a".into(), false)]
-        );
-        // A serial that names no drive, as a card reader's `[`, is never
-        // unique, however many drives report it
-        assert_eq!(
-            flags(&[stick("reader", Some("["))], &[]),
-            [("reader".into(), false)]
-        );
-        assert_eq!(
-            flags(std::slice::from_ref(&a), &[HiddenDrive::Unknown]),
-            [("a".into(), false)]
-        );
-        // A look-alike whose serial isn't read yet may be a twin. One that
-        // differs in size, model or vendor can't be.
-        let unread = stick("unread", None);
-        assert_eq!(
-            flags(&[a.clone(), unread], &[]),
-            [("a".into(), false), ("unread".into(), false)]
-        );
-        let other_size = BlockDevice {
-            size: 1,
-            ..stick("other", None)
-        };
-        assert_eq!(
-            flags(&[a.clone(), other_size], &[]),
-            [("a".into(), true), ("other".into(), false)]
-        );
-        // One whose size isn't reported, as 0, may be a twin of any size
-        let unknown_size = BlockDevice {
-            size: 0,
-            ..stick("unsized", None)
-        };
-        assert_eq!(
-            flags(&[a, unknown_size], &[]),
-            [("a".into(), false), ("unsized".into(), false)]
-        );
-    }
-
-    #[test]
-    fn a_listed_drive_serializes_flat() {
-        let listed = &ListedDrive::list(vec![stick("a", Some("SER-1"))], &[])[0];
-        let json = serde_json::to_value(listed).unwrap();
-        assert_eq!(json["id"], "a");
-        assert_eq!(json["serial"], "SER-1");
-        assert_eq!(json["serial_unique"], true);
-    }
-
     /// Selected while no other attached drive reported its serial
     fn selected(device: &BlockDevice) -> ExpectedDevice {
         ExpectedDevice {
@@ -971,9 +716,7 @@ mod tests {
         devices: &'a [BlockDevice],
         id: &str,
     ) -> Option<&'a str> {
-        expected
-            .find(devices, id, &[])
-            .map(|device| device.id.as_str())
+        expected.find(devices, id).map(|device| device.id.as_str())
     }
 
     #[test]
@@ -1041,89 +784,14 @@ mod tests {
     }
 
     #[test]
-    fn never_follows_a_drive_while_a_look_alike_reports_no_serial() {
-        let drive = stick("/dev/sdb", Some("SER-1"));
-        let expected = selected(&drive);
-        let moved = stick("/dev/sdc", Some("SER-1"));
-        assert_eq!(
-            found(&expected, std::slice::from_ref(&moved), "/dev/sdb"),
-            Some("/dev/sdc")
-        );
-        // A look-alike without a readable serial, elsewhere or at the old
-        // path, may be the selected drive whose serial went unreadable, so
-        // the one reporting the serial may be its twin
-        for unread in ["/dev/sdb", "/dev/sdd"] {
-            assert_eq!(
-                found(&expected, &[moved.clone(), stick(unread, None)], "/dev/sdb"),
-                None
-            );
-        }
-        // Nor while its size isn't reported, as 0, at the old path too
-        for unread in ["/dev/sdb", "/dev/sdd"] {
-            let unsized_drive = BlockDevice {
-                size: 0,
-                ..stick(unread, None)
-            };
-            assert_eq!(
-                found(&expected, &[moved.clone(), unsized_drive], "/dev/sdb"),
-                None
-            );
-        }
-        // One that differs in size, model or vendor is another drive
-        let other_model = BlockDevice {
-            model: Some("Other".into()),
-            ..stick("/dev/sdd", None)
-        };
-        assert_eq!(
-            found(&expected, &[moved.clone(), other_model], "/dev/sdb"),
-            Some("/dev/sdc")
-        );
-        // The same for the drives the list leaves out
-        let find_with = |hidden: HiddenDrive| {
-            expected
-                .find(std::slice::from_ref(&moved), "/dev/sdb", &[hidden])
-                .map(|d| d.id.clone())
-        };
-        let unread_hidden = |size| HiddenDrive::NoSerial {
-            size,
-            model: drive.model.clone(),
-            vendor: drive.vendor.clone(),
-        };
-        assert_eq!(find_with(unread_hidden(Some(drive.size))), None);
-        assert_eq!(find_with(unread_hidden(None)), None);
-        assert_eq!(find_with(HiddenDrive::Unknown), None);
-        assert_eq!(find_with(unread_hidden(Some(1))), Some("/dev/sdc".into()));
-    }
-
-    #[test]
-    fn follows_a_card_reader_only_at_its_path() {
-        // A generic card reader reports `[` whichever card it holds
-        let reader = stick("/dev/sdb", Some("["));
-        let expected = selected(&reader);
-        // At its path it is still told from another reader of the same kind
-        assert_eq!(
-            found(&expected, std::slice::from_ref(&reader), "/dev/sdb"),
-            Some("/dev/sdb")
-        );
-        let other_reader = stick("/dev/sdb", Some("READER-B"));
-        assert!(!expected.matches(&other_reader));
-        // But a card in it can't be followed to another path by that serial
-        assert_eq!(
-            found(&expected, &[stick("/dev/sdc", Some("["))], "/dev/sdb"),
-            None
-        );
-    }
-
-    #[test]
     fn never_finds_a_drive_elsewhere_that_cant_be_told_apart() {
-        let other = |id: &str, serial: Option<&str>| stick(id, serial);
         // No serial was known when it was selected: any stick of that model
         // and size could be the one
         let no_serial = stick("/dev/sdb", None);
         assert_eq!(
             found(
                 &selected(&no_serial),
-                &[other("/dev/sdc", None)],
+                &[stick("/dev/sdc", None)],
                 "/dev/sdb"
             ),
             None
@@ -1131,7 +799,7 @@ mod tests {
         assert_eq!(
             found(
                 &selected(&no_serial),
-                &[other("/dev/sdc", Some("SER-1"))],
+                &[stick("/dev/sdc", Some("SER-1"))],
                 "/dev/sdb"
             ),
             None
@@ -1144,8 +812,8 @@ mod tests {
             found(
                 &expected,
                 &[
-                    other("/dev/sdc", Some("SER-1")),
-                    other("/dev/sdd", Some("SER-1"))
+                    stick("/dev/sdc", Some("SER-1")),
+                    stick("/dev/sdd", Some("SER-1"))
                 ],
                 "/dev/sdb"
             ),
@@ -1153,57 +821,38 @@ mod tests {
         );
         // A drive that reports the selected serial with another size, model or
         // vendor makes the serial ambiguous, wherever it is attached
-        let lookalike = BlockDevice {
+        let other_size = BlockDevice {
             size: 1,
-            ..other("/dev/sdd", Some("SER-1"))
+            ..stick("/dev/sdd", Some("SER-1"))
         };
         for devices in [
-            vec![other("/dev/sdc", Some("SER-1")), lookalike.clone()],
-            vec![lookalike.clone(), other("/dev/sdc", Some("SER-1"))],
+            vec![stick("/dev/sdc", Some("SER-1")), other_size.clone()],
+            vec![other_size.clone(), stick("/dev/sdc", Some("SER-1"))],
             vec![
                 BlockDevice {
                     size: 1,
-                    ..other("/dev/sdb", Some("SER-1"))
+                    ..stick("/dev/sdb", Some("SER-1"))
                 },
-                other("/dev/sdc", Some("SER-1")),
+                stick("/dev/sdc", Some("SER-1")),
             ],
         ] {
             assert_eq!(found(&expected, &devices, "/dev/sdb"), None);
         }
-        // A drive the list leaves out, a read-only one for example, that
-        // reports the selected serial makes it ambiguous as well
-        assert!(expected
-            .find(
-                &[other("/dev/sdc", Some("SER-1"))],
-                "/dev/sdb",
-                &[HiddenDrive::Serial("SER-1".into())]
-            )
-            .is_none());
-        assert_eq!(
-            expected
-                .find(
-                    &[other("/dev/sdc", Some("SER-1"))],
-                    "/dev/sdb",
-                    &[HiddenDrive::Serial("SER-2".into())]
-                )
-                .map(|d| d.id.as_str()),
-            Some("/dev/sdc")
-        );
         // Another serial, size, model or vendor is another drive
         for changed in [
-            other("/dev/sdc", Some("SER-2")),
-            other("/dev/sdc", None),
+            stick("/dev/sdc", Some("SER-2")),
+            stick("/dev/sdc", None),
             BlockDevice {
                 size: 1,
-                ..other("/dev/sdc", Some("SER-1"))
+                ..stick("/dev/sdc", Some("SER-1"))
             },
             BlockDevice {
                 model: None,
-                ..other("/dev/sdc", Some("SER-1"))
+                ..stick("/dev/sdc", Some("SER-1"))
             },
             BlockDevice {
                 vendor: Some("Other".into()),
-                ..other("/dev/sdc", Some("SER-1"))
+                ..stick("/dev/sdc", Some("SER-1"))
             },
         ] {
             assert_eq!(found(&expected, &[changed], "/dev/sdb"), None);

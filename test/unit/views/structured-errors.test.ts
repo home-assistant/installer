@@ -154,7 +154,7 @@ describe("structured IPC errors in views", () => {
         minimum_storage_bytes: 16_000_000_000,
         recommended_storage_bytes: 32_000_000_000,
       });
-      storeDriveSelection(MOCK_BLOCK_DEVICES[0]);
+      storeDriveSelection(MOCK_BLOCK_DEVICES[0], []);
       wizardState.goToStep(
         wizardState.getState().steps.findIndex((step) => step.id === "flash")
       );

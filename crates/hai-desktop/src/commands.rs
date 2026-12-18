@@ -13,10 +13,10 @@ use hai_core::disk::Image;
 use hai_core::keep_awake::KeepAwake;
 use hai_core::{
     BlockDevice, DeviceBackend, DeviceManifest, ExpectedDevice, FlashProgress, FlashRequest,
-    FlashResult, FlashStage, HaAnnouncement, HaSetupStatus, HaosRelease, HiddenDrive, HostBackend,
-    ImageFormat, ListedDrive, ProgressCallback, ProxmoxBackend, ProxmoxBridge, ProxmoxCredentials,
-    ProxmoxNode, ProxmoxSession, ProxmoxStorage, ProxmoxVmConfig, ProxmoxVmResult, ReleaseSource,
-    SystemInfo, UtmBackend, VmStatusInfo,
+    FlashResult, FlashStage, HaAnnouncement, HaSetupStatus, HaosRelease, HostBackend, ImageFormat,
+    ProgressCallback, ProxmoxBackend, ProxmoxBridge, ProxmoxCredentials, ProxmoxNode,
+    ProxmoxSession, ProxmoxStorage, ProxmoxVmConfig, ProxmoxVmResult, ReleaseSource, SystemInfo,
+    UtmBackend, VmStatusInfo,
 };
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -122,20 +122,18 @@ pub async fn check_connection() -> Result<(), CommandError> {
 
 /// List all block devices
 #[tauri::command]
-pub async fn list_block_devices() -> Result<Vec<ListedDrive>, CommandError> {
+pub async fn list_block_devices() -> Result<Vec<BlockDevice>, CommandError> {
     list_drives(&Backend).await
 }
 
 /// Refuses without write privileges, so the drive step says how to get them
 /// before anyone picks a drive. Not retryable: they last until a restart.
-/// Whether each serial is unique counts the drives the list leaves out.
-async fn list_drives(backend: &impl DeviceBackend) -> Result<Vec<ListedDrive>, CommandError> {
+async fn list_drives(backend: &impl DeviceBackend) -> Result<Vec<BlockDevice>, CommandError> {
     backend.check_write_privileges()?;
-    let (devices, hidden_serials) = backend
-        .scan_drives()
+    backend
+        .list_devices()
         .await
-        .map_err(CommandError::from_query)?;
-    Ok(ListedDrive::list(devices, &hidden_serials))
+        .map_err(CommandError::from_query)
 }
 
 /// Restarts the app as administrator, which the drive step offers when
@@ -164,12 +162,11 @@ pub fn relaunch_as_admin(
 /// another path is found there by its serial, and is written at that path.
 fn find_flash_target<'a>(
     devices: &'a [BlockDevice],
-    hidden: &[HiddenDrive],
     device_id: &str,
     expected: &ExpectedDevice,
     board: &str,
 ) -> Result<&'a BlockDevice, CommandError> {
-    let Some(device) = expected.find(devices, device_id, hidden) else {
+    let Some(device) = expected.find(devices, device_id) else {
         if !devices.iter().any(|d| d.id == device_id) {
             return Err(hai_core::Error::DeviceNotFound(device_id.into()).into());
         }
@@ -333,11 +330,10 @@ where
         .map_err(CommandError::from)?
         .len();
 
-    let (device_list, hidden_serials) = backend.scan_drives().await.map_err(CommandError::from)?;
+    let device_list = backend.list_devices().await.map_err(CommandError::from)?;
 
     let device = find_flash_target(
         &device_list,
-        &hidden_serials,
         &request.device_id,
         &request.expected_device,
         &request.board,
@@ -1662,7 +1658,7 @@ mod tests {
     #[test]
     fn test_find_flash_target_accepts_removable_device() {
         let devices = [flash_target("/dev/sdb", true)];
-        let device = find_flash_target(&devices, &[], "/dev/sdb", &expected(), "rpi5-64").unwrap();
+        let device = find_flash_target(&devices, "/dev/sdb", &expected(), "rpi5-64").unwrap();
         assert_eq!(device.id, "/dev/sdb");
     }
 
@@ -1670,11 +1666,9 @@ mod tests {
     fn test_find_flash_target_accepts_newly_discovered_serial() {
         let mut device = flash_target("/dev/sdb", true);
         device.serial = Some("STICK-A".into());
-        assert!(
-            find_flash_target(&[device.clone()], &[], "/dev/sdb", &expected(), "rpi5-64").is_ok()
-        );
+        assert!(find_flash_target(&[device.clone()], "/dev/sdb", &expected(), "rpi5-64").is_ok());
         device.model = Some("Different model".into());
-        assert!(find_flash_target(&[device], &[], "/dev/sdb", &expected(), "rpi5-64").is_err());
+        assert!(find_flash_target(&[device], "/dev/sdb", &expected(), "rpi5-64").is_err());
     }
 
     #[test]
@@ -1687,12 +1681,11 @@ mod tests {
         for serial in [None, Some("STICK-B".into())] {
             device.serial = serial;
             assert!(
-                find_flash_target(&[device.clone()], &[], "/dev/sdb", &expected, "rpi5-64")
-                    .is_err()
+                find_flash_target(&[device.clone()], "/dev/sdb", &expected, "rpi5-64").is_err()
             );
         }
         device.serial = expected.serial.clone();
-        assert!(find_flash_target(&[device], &[], "/dev/sdb", &expected, "rpi5-64").is_ok());
+        assert!(find_flash_target(&[device], "/dev/sdb", &expected, "rpi5-64").is_ok());
     }
 
     #[test]
@@ -1708,7 +1701,7 @@ mod tests {
         };
         let devices = [with_serial(r"\\.\PhysicalDrive2")];
         let device =
-            find_flash_target(&devices, &[], r"\\.\PhysicalDrive1", &selected, "rpi5-64").unwrap();
+            find_flash_target(&devices, r"\\.\PhysicalDrive1", &selected, "rpi5-64").unwrap();
         assert_eq!(device.id, r"\\.\PhysicalDrive2");
 
         // Not when another drive reported that serial at selection time: the
@@ -1717,8 +1710,8 @@ mod tests {
             serial_unique: false,
             ..selected.clone()
         };
-        let err = find_flash_target(&devices, &[], r"\\.\PhysicalDrive1", &shared, "rpi5-64")
-            .unwrap_err();
+        let err =
+            find_flash_target(&devices, r"\\.\PhysicalDrive1", &shared, "rpi5-64").unwrap_err();
         assert_eq!(err.code, "device_not_found");
 
         // The new path gets every other check too
@@ -1726,51 +1719,39 @@ mod tests {
             removable: false,
             ..with_serial(r"\\.\PhysicalDrive2")
         }];
-        let err = find_flash_target(&fixed, &[], r"\\.\PhysicalDrive1", &selected, "rpi5-64")
-            .unwrap_err();
+        let err =
+            find_flash_target(&fixed, r"\\.\PhysicalDrive1", &selected, "rpi5-64").unwrap_err();
         assert_eq!(err.code, "drive_in_system_use");
-        let err = find_flash_target(
-            &devices,
-            &[],
-            r"\\.\PhysicalDrive1",
-            &selected,
-            "unknown-board",
-        )
-        .unwrap_err();
+        let err = find_flash_target(&devices, r"\\.\PhysicalDrive1", &selected, "unknown-board")
+            .unwrap_err();
         assert_eq!(err.code, "invalid_config");
 
         // Without a serial, a drive elsewhere is never taken for the selected one
         let devices = [flash_target(r"\\.\PhysicalDrive2", true)];
-        let err = find_flash_target(&devices, &[], r"\\.\PhysicalDrive1", &expected(), "rpi5-64")
-            .unwrap_err();
+        let err =
+            find_flash_target(&devices, r"\\.\PhysicalDrive1", &expected(), "rpi5-64").unwrap_err();
         assert_eq!(err.code, "device_not_found");
     }
 
     #[test]
     fn test_find_flash_target_rejects_unknown_device() {
         let devices = [flash_target("/dev/sdb", true)];
-        let err = find_flash_target(&devices, &[], "/dev/sdz", &expected(), "rpi5-64").unwrap_err();
+        let err = find_flash_target(&devices, "/dev/sdz", &expected(), "rpi5-64").unwrap_err();
         assert_eq!(err.code, "device_not_found");
     }
 
     #[test]
     fn test_find_flash_target_rejects_non_removable_device() {
         let devices = [flash_target("\\\\.\\PhysicalDrive1", false)];
-        let err = find_flash_target(
-            &devices,
-            &[],
-            "\\\\.\\PhysicalDrive1",
-            &expected(),
-            "rpi5-64",
-        )
-        .unwrap_err();
+        let err = find_flash_target(&devices, "\\\\.\\PhysicalDrive1", &expected(), "rpi5-64")
+            .unwrap_err();
         assert_eq!(err.code, "drive_in_system_use");
     }
 
     #[test]
     fn test_find_flash_target_rejects_empty_device_id() {
         let devices = [flash_target("/dev/sdb", true)];
-        let err = find_flash_target(&devices, &[], "", &expected(), "rpi5-64").unwrap_err();
+        let err = find_flash_target(&devices, "", &expected(), "rpi5-64").unwrap_err();
         assert_eq!(err.code, "device_not_found");
     }
 
@@ -1778,8 +1759,7 @@ mod tests {
     fn test_find_flash_target_rejects_different_device_at_same_path() {
         let mut device = flash_target("/dev/sdb", true);
         device.model = Some("Extreme".to_string());
-        let err =
-            find_flash_target(&[device], &[], "/dev/sdb", &expected(), "rpi5-64").unwrap_err();
+        let err = find_flash_target(&[device], "/dev/sdb", &expected(), "rpi5-64").unwrap_err();
         assert!(
             err.message.contains("no longer the one you selected"),
             "{err}"
@@ -1790,7 +1770,7 @@ mod tests {
     fn test_find_flash_target_rejects_unknown_expected_size() {
         let devices = [flash_target("/dev/sdb", true)];
         let unknown = ExpectedDevice::default();
-        assert!(find_flash_target(&devices, &[], "/dev/sdb", &unknown, "rpi5-64").is_err());
+        assert!(find_flash_target(&devices, "/dev/sdb", &unknown, "rpi5-64").is_err());
     }
 
     #[test]
@@ -1810,7 +1790,7 @@ mod tests {
                 ..Default::default()
             };
             let devices = [device];
-            let result = find_flash_target(&devices, &[], "/dev/sdb", &expected, "rpi5-64");
+            let result = find_flash_target(&devices, "/dev/sdb", &expected, "rpi5-64");
             if size < 15_200_000_000 {
                 let error = result.unwrap_err();
                 assert_eq!(error.code, "drive_too_small");
@@ -1835,8 +1815,7 @@ mod tests {
                     size: Some(size),
                     ..Default::default()
                 };
-                let result =
-                    find_flash_target(&[device], &[], "/dev/sdb", &expected, board).map(|_| ());
+                let result = find_flash_target(&[device], "/dev/sdb", &expected, board).map(|_| ());
                 if accepted {
                     assert!(result.is_ok(), "{board} {size}: {result:?}");
                 } else {
@@ -1852,7 +1831,7 @@ mod tests {
     fn test_find_flash_target_rejects_missing_board_requirements() {
         let devices = [flash_target("/dev/sdb", true)];
         let error =
-            find_flash_target(&devices, &[], "/dev/sdb", &expected(), "unknown-board").unwrap_err();
+            find_flash_target(&devices, "/dev/sdb", &expected(), "unknown-board").unwrap_err();
         assert!(error.message.contains("No storage requirements"), "{error}");
     }
 
@@ -2495,68 +2474,11 @@ mod mock_tests {
 
     #[tokio::test]
     async fn list_block_devices_reports_the_device_backends_drives() {
-        let listed = list_block_devices().await.unwrap();
-        let ids = listed
-            .iter()
-            .map(|d| d.device.id.clone())
-            .collect::<Vec<_>>();
-        let mock = BackendMock.list_devices().await.unwrap();
-        assert_eq!(ids, mock.into_iter().map(|d| d.id).collect::<Vec<_>>());
-    }
-
-    /// Lists `devices`, with `hidden` as the drives it leaves out
-    struct HiddenTwinBackend {
-        devices: Vec<BlockDevice>,
-        hidden: Vec<HiddenDrive>,
-    }
-
-    impl DeviceBackend for HiddenTwinBackend {
-        fn check_write_privileges(&self) -> hai_core::Result<()> {
-            Ok(())
-        }
-
-        async fn list_devices(&self) -> hai_core::Result<Vec<BlockDevice>> {
-            Ok(self.devices.clone())
-        }
-
-        async fn scan_drives(&self) -> hai_core::Result<(Vec<BlockDevice>, Vec<HiddenDrive>)> {
-            Ok((self.devices.clone(), self.hidden.clone()))
-        }
-
-        async fn write_image<P: ProgressCallback>(
-            &self,
-            _: &Image,
-            _: &str,
-            _: &ExpectedDevice,
-            _: bool,
-            _: &P,
-        ) -> hai_core::Result<bool> {
-            unreachable!("listing never writes")
-        }
-    }
-
-    #[tokio::test]
-    async fn listed_serials_count_the_drives_the_list_leaves_out() {
-        let devices = BackendMock.list_devices().await.unwrap();
-        let first = devices.iter().find(|d| d.serial.is_some()).unwrap().clone();
-        let backend = HiddenTwinBackend {
-            hidden: vec![HiddenDrive::Serial(first.serial.clone().unwrap())],
-            devices,
-        };
-        let listed = list_drives(&backend).await.unwrap();
-        let flag = |id: &str| {
-            listed
-                .iter()
-                .find(|d| d.device.id == id)
-                .unwrap()
-                .serial_unique
-        };
-        assert!(!flag(&first.id));
-        // Every other drive with a serial of its own stays unique
-        assert!(listed
-            .iter()
-            .filter(|d| d.device.id != first.id && d.device.serial.is_some())
-            .all(|d| d.serial_unique));
+        let ids = |devices: Vec<BlockDevice>| devices.into_iter().map(|d| d.id).collect::<Vec<_>>();
+        assert_eq!(
+            ids(list_block_devices().await.unwrap()),
+            ids(BackendMock.list_devices().await.unwrap())
+        );
     }
 
     /// A request for `device_id` whose `expected_device` matches what the mock

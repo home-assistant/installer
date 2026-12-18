@@ -7,7 +7,7 @@
 use crate::error::{BusyReason, Error, Result};
 #[cfg(any(target_os = "linux", target_os = "windows"))]
 use crate::types::DeviceType;
-use crate::types::{BlockDevice, ExpectedDevice, FlashProgress, FlashStage, HiddenDrive};
+use crate::types::{BlockDevice, ExpectedDevice, FlashProgress, FlashStage};
 use crate::{Backend, DeviceBackend, ProgressCallback};
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
@@ -402,10 +402,6 @@ impl DeviceBackend for Backend {
 
     async fn list_devices(&self) -> Result<Vec<BlockDevice>> {
         list_devices().await
-    }
-
-    async fn scan_drives(&self) -> Result<(Vec<BlockDevice>, Vec<HiddenDrive>)> {
-        imp::scan_drives().await
     }
 
     async fn write_image<P: ProgressCallback>(

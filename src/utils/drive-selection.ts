@@ -1,9 +1,4 @@
-import type {
-  BlockDevice,
-  ExpectedDevice,
-  HaosConfig,
-  ListedDrive,
-} from "../api/types.js";
+import type { BlockDevice, ExpectedDevice, HaosConfig } from "../api/types.js";
 import { localize } from "../localization/localize.js";
 import { wizardState, type WizardSelections } from "../state/wizard-state.js";
 
@@ -73,15 +68,33 @@ export function driveIdentity(drive: BlockDevice): DriveIdentity {
 }
 
 /**
+ * Whether no other drive in `attached` reports `drive`'s serial. `attached`
+ * must be every drive the scan listed, those that can't be selected
+ * included: a twin is a twin whatever its size or whether it is removable.
+ */
+export function serialIsUnique(
+  drive: BlockDevice,
+  attached: BlockDevice[]
+): boolean {
+  return (
+    !!drive.serial &&
+    !attached.some(
+      (other) => other.id !== drive.id && other.serial === drive.serial
+    )
+  );
+}
+
+/**
  * Stop trusting the selected serial once a scan finds a twin beside `kept`,
  * the selected drive in that scan. It never becomes unique again, since the
  * twin may be the one still attached later.
  */
 export function distrustSharedSerial(
   selection: DriveIdentity,
-  kept: ListedDrive
+  kept: BlockDevice,
+  attached: BlockDevice[]
 ) {
-  if (selection.serialUnique && !kept.serial_unique) {
+  if (selection.serialUnique && !serialIsUnique(kept, attached)) {
     wizardState.setSelection("driveSerialUnique", false);
   }
 }
@@ -170,11 +183,11 @@ export function isEligibleFlashTarget(
  * The eligible drive in `drives` that is still the one described by
  * `identity`.
  */
-export function findDrive<T extends BlockDevice>(
-  drives: T[],
+export function findDrive(
+  drives: BlockDevice[],
   identity: DriveIdentity,
   config?: HaosConfig
-): T | null {
+): BlockDevice | null {
   return (
     drives
       .filter((drive) => isEligibleFlashTarget(drive, config))
@@ -201,10 +214,13 @@ export function readDriveSelection(
 }
 
 /**
- * Record the full identity, not just the path, so it can be re-checked later,
- * with whether the backend found its serial unique among every attached drive.
+ * Record the full identity, not just the path, so it can be re-checked later.
+ * `attached` is every drive the same scan listed.
  */
-export function storeDriveSelection(drive: ListedDrive) {
+export function storeDriveSelection(
+  drive: BlockDevice,
+  attached: BlockDevice[]
+) {
   const identity = driveIdentity(drive);
   wizardState.setSelections({
     drive: identity.id,
@@ -213,8 +229,8 @@ export function storeDriveSelection(drive: ListedDrive) {
     driveModel: identity.model,
     driveVendor: identity.vendor,
     driveSerial: identity.serial,
-    driveSerialUnique: drive.serial_unique,
     driveVolumes: drive.volumes,
+    driveSerialUnique: serialIsUnique(drive, attached),
     driveType: drive.device_type,
   });
 }
@@ -227,8 +243,8 @@ export function clearDriveSelection() {
     driveModel: undefined,
     driveVendor: undefined,
     driveSerial: undefined,
-    driveSerialUnique: undefined,
     driveVolumes: undefined,
+    driveSerialUnique: undefined,
     driveType: undefined,
   });
 }

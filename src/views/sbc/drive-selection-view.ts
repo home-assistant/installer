@@ -21,14 +21,12 @@ import {
   relaunchAsAdmin,
   type BlockDevice,
   type HaosConfig,
-  type ListedDrive,
 } from "../../api/index.js";
 import { formatBytes } from "../../utils/format.js";
 import { wizardState } from "../../state/wizard-state.js";
 import { encodeResumeState } from "../../state/resume-state.js";
 import {
   clearDriveSelection,
-  distrustSharedSerial,
   driveIdentity,
   findDrive,
   getDriveFit,
@@ -130,7 +128,9 @@ export class DriveSelectionView extends LitElement {
   ];
 
   @state()
-  private _drives: ListedDrive[] = [];
+  private _drives: BlockDevice[] = [];
+  /** Every drive the last scan listed, fixed ones included. */
+  private _attached: BlockDevice[] = [];
 
   @state()
   private _loading = true;
@@ -179,18 +179,20 @@ export class DriveSelectionView extends LitElement {
       wizardState.setSelection("driveScanReady", false);
     }
 
-    let drives: ListedDrive[];
+    let attached: BlockDevice[];
+    let drives: BlockDevice[];
     let error: InstallerError | null = null;
     let scanError: unknown;
     try {
-      // Whether a serial is unique already counts the drives left out here
-      drives = (await listBlockDevices()).filter((drive) => drive.removable);
+      attached = await listBlockDevices();
+      drives = attached.filter((drive) => drive.removable);
     } catch (err) {
       scanError = err;
       error = installerError(
         err,
         localize("views.sbc.drive_selection_view.failed_to_load_drives")
       );
+      attached = [];
       drives = [];
     }
 
@@ -202,6 +204,7 @@ export class DriveSelectionView extends LitElement {
 
     const explained = this._noUsableDrive();
     this._drives = drives;
+    this._attached = attached;
     this._error = error;
     if (error) recordFailure("flash", scanError);
     this._loading = false;
@@ -293,20 +296,18 @@ export class DriveSelectionView extends LitElement {
       return;
     }
 
-    const found = findDrive(
+    const kept = findDrive(
       this._drives,
       selection,
       wizardState.getState().selections.deviceConfig
     );
-    if (found) {
-      // A twin plugged in since it was selected makes the serial shared
-      distrustSharedSerial(selection, found);
+    if (kept) {
       this._selectedDriveId = selection.id;
       this._selectionLost = false;
       // Volumes come and go without the drive changing, as the system mounts them
       const volumes = wizardState.getState().selections.driveVolumes ?? [];
-      if (volumes.join("\n") !== found.volumes.join("\n")) {
-        wizardState.setSelection("driveVolumes", found.volumes);
+      if (volumes.join("\n") !== kept.volumes.join("\n")) {
+        wizardState.setSelection("driveVolumes", kept.volumes);
       }
       return;
     }
@@ -623,10 +624,10 @@ export class DriveSelectionView extends LitElement {
     }
   }
 
-  private _onSelectDrive(drive: ListedDrive) {
+  private _onSelectDrive(drive: BlockDevice) {
     this._selectedDriveId = drive.id;
     this._selectionLost = false;
-    storeDriveSelection(drive);
+    storeDriveSelection(drive, this._attached);
   }
 }
 
