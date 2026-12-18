@@ -763,7 +763,7 @@ describe("app-shell", () => {
       await goToStep(el, "module");
       expect(shellOf(el).hideNext).to.equal(true);
 
-      card('option-card[value="yellow-cm5"]').click();
+      card('option-card[value="cm5"]').click();
       await el.updateComplete;
 
       // The CM5 takes setting up before its eMMC shows up as a drive
@@ -773,28 +773,32 @@ describe("app-shell", () => {
       );
     });
 
-    // Each on a fresh pick: picked again while the question still animates
-    // out, the question that closed would close the new one too
-    for (const [answer, step] of [
-      ["dialog-secondary", "device"],
-      ["dialog-primary", "drive"],
-    ] as const) {
-      it(`asks before reinstalling the hardware picked, and ${answer === "dialog-primary" ? "goes on on Reinstall" : "stays on Go back"}`, async () => {
-        await enterSbcFlow(el);
-        wizardState.startFlow("ha-hardware");
-        await el.updateComplete;
-        await waitUntil(() => view().shadowRoot?.querySelector("device-card"));
-        // Rendered once a device is chosen
-        const question = () =>
-          view().shadowRoot!.querySelector<InfoDialog>("info-dialog");
+    it("goes on from the Yellow to its compute module, without asking", async () => {
+      await enterSbcFlow(el);
+      wizardState.startFlow("ha-hardware");
+      await el.updateComplete;
+      await waitUntil(() => view().shadowRoot?.querySelector("device-card"));
 
-        card('device-card[value="ha-green"]').click();
-        await waitUntil(() => question()?.open, "never asked");
-        fireEvent(question()!, answer);
-        await settle();
-        expect(wizardState.currentStep!.id).to.equal(step);
-      });
-    }
+      card('device-card[value="ha-yellow"]').click();
+      await waitUntil(
+        () => wizardState.currentStep?.id === "module",
+        "never went on"
+      );
+      expect(view().shadowRoot?.querySelector("info-dialog")).to.not.exist;
+    });
+
+    it("goes on from the Green to what reinstalling it takes, without asking", async () => {
+      await enterSbcFlow(el);
+      wizardState.startFlow("ha-hardware");
+      await el.updateComplete;
+      await waitUntil(() => view().shadowRoot?.querySelector("device-card"));
+
+      card('device-card[value="ha-green"]').click();
+      await waitUntil(
+        () => wizardState.currentStep?.id === "before",
+        "never went on"
+      );
+    });
   });
 
   describe("selected drive check before erasing", () => {

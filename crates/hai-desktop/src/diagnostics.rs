@@ -297,6 +297,17 @@ pub fn setup_status(status: &hai_core::HaSetupStatus) {
 /// The lookup outcome last recorded, as the success step looks every few seconds.
 static LAST_LOOKUP: Mutex<Option<String>> = Mutex::new(None);
 
+/// Record what kind of network UTM bridges a new VM over, never its name.
+/// Some Wi-Fi networks give a bridged VM no address.
+pub fn utm_bridge(over_wifi: Option<bool>) {
+    let kind = match over_wifi {
+        Some(true) => "wifi",
+        Some(false) => "wired",
+        None => "unknown",
+    };
+    record(log::Level::Info, format!("rust utm_bridge {kind}"));
+}
+
 /// Record how a lookup of Home Assistant on the network went, when that
 /// changes. Only how many answered reaches the log, never who or where.
 pub fn lookup<E: Categorized>(result: &Result<Vec<hai_core::HaAnnouncement>, E>) {
@@ -501,6 +512,8 @@ pub enum ErrorCategory {
     DiskServiceUnavailable,
     ImageTooLarge,
     Timeout,
+    /// The VM started, but got no address from the network
+    NoNetworkAddress,
     #[serde(alias = "network")]
     NetworkError,
     DownloadFailed,

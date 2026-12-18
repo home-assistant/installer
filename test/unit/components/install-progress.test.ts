@@ -183,6 +183,86 @@ describe("install-progress", () => {
     expect(region.textContent?.trim()).to.equal("");
   });
 
+  it("says to try again when the download has almost stopped", async () => {
+    const realNow = Date.now;
+    let offset = 0;
+    Date.now = () => realNow.call(Date) + offset;
+    try {
+      const el = await fixture<InstallProgress>(
+        html`<install-progress
+          stage="downloading"
+          .bytesProcessed=${1000}
+          .totalBytes=${1_000_000_000}
+          .stageStartTime=${Date.now()}
+        ></install-progress>`
+      );
+      const region = () => el.shadowRoot!.querySelector(".warning")!;
+      // Its live region must be watched before the text comes
+      await waitUntil(() => region(), "no warning region", { timeout: 3000 });
+      expect(region().textContent?.trim()).to.equal("");
+
+      // A minute later, it has hardly moved
+      offset += 61 * 1000;
+      el.bytesProcessed = 2000;
+      await waitUntil(
+        () => region().textContent?.includes("almost stopped"),
+        "it never said the download had stopped",
+        { timeout: 3000 }
+      );
+      expect(region().textContent?.trim()).to.equal(
+        "The download has almost stopped. A new download is often faster: select Cancel and Stop installation, then Try again."
+      );
+
+      // Going again clears it
+      offset += 1000;
+      el.bytesProcessed = 100_000_000;
+      // It looks before rendering, so the same update clears it
+      await el.updateComplete;
+      expect(region().textContent?.trim()).to.equal("");
+
+      // A view's own warning comes first
+      offset += 61 * 1000;
+      el.warning = "Home Assistant can't reach the internet.";
+      el.bytesProcessed = 100_000_001;
+      await el.updateComplete;
+      expect(region().textContent?.trim()).to.equal(
+        "Home Assistant can't reach the internet."
+      );
+    } finally {
+      Date.now = realNow;
+    }
+  });
+
+  it("doesn't say the download stopped before its first bytes come", async () => {
+    // Linux reports the download at 0 bytes, then asks for a password while
+    // the image is cached: a prompt left open is no stuck download
+    const realNow = Date.now;
+    let offset = 0;
+    Date.now = () => realNow.call(Date) + offset;
+    try {
+      const el = await fixture<InstallProgress>(
+        html`<install-progress
+          stage="downloading"
+          .bytesProcessed=${0}
+          .totalBytes=${1_000_000_000}
+          .stageStartTime=${Date.now()}
+        ></install-progress>`
+      );
+      const region = () => el.shadowRoot!.querySelector(".warning")!;
+      await waitUntil(() => region(), "no warning region", { timeout: 3000 });
+
+      offset += 2 * 61 * 1000;
+      el.requestUpdate();
+      await el.updateComplete;
+      offset += 61 * 1000;
+      el.requestUpdate();
+      await el.updateComplete;
+      expect(region().textContent?.trim()).to.equal("");
+    } finally {
+      Date.now = realNow;
+    }
+  });
+
   it("announces a problem in a warning region that is mounted empty first", async () => {
     // Set from the start, as a view could
     const el = fixtureSync<InstallProgress>(
@@ -514,6 +594,26 @@ describe("install-progress", () => {
     await el.updateComplete;
     expect(el.shadowRoot!.querySelector("casita-mascot")).to.equal(casita);
     expect(casita.mood).to.equal("problem");
+  });
+
+  it("says a custom error heading in the message the focus reads out", async () => {
+    const el = await fixture<InstallProgress>(
+      html`<install-progress
+        .error=${"Nothing was written to the drive."}
+        .errorHeading=${"Installation stopped"}
+      ></install-progress>`
+    );
+    const alert = el.shadowRoot!.querySelector("[data-focus-alert]")!;
+    expect(alert.textContent).to.equal(
+      "Installation stopped. Nothing was written to the drive."
+    );
+    // Seen once, in the heading, not again over the message
+    expect(alert.querySelector(".sr-only")!.textContent).to.equal(
+      "Installation stopped. "
+    );
+    expect(el.shadowRoot!.querySelector("h2")!.textContent!.trim()).to.equal(
+      "Installation stopped"
+    );
   });
 
   it("shows error text safely while leaving retry to the owning flow's footer", async () => {

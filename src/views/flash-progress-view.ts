@@ -76,6 +76,7 @@ export abstract class FlashProgressView extends InstallProgressView {
         .measurable=${!!this._progress?.total_bytes || stage === "complete"}
         .showUnknownBytes=${true}
         .error=${this._error?.message ?? null}
+        .errorHeading=${this._errorHeading}
       ></install-progress>
     `;
   }

@@ -662,6 +662,7 @@ describe("proxmox-progress-view", () => {
     vmStatus: () => VmStatusInfo = () => ({
       status: "running",
       ip_address: "192.168.1.50",
+      no_network_address: false,
     })
   ) {
     let creates = 0;
@@ -744,7 +745,11 @@ describe("proxmox-progress-view", () => {
   it("says to start a VM whose start the expired session refused, after Reconnect", async () => {
     wizardState.setSelections({ proxmoxNode: "pve", proxmoxVmId: 105 });
     // Proxmox turned the start away, so the VM stays stopped
-    let vmStatus: VmStatusInfo = { status: "stopped", ip_address: null };
+    let vmStatus: VmStatusInfo = {
+      status: "stopped",
+      ip_address: null,
+      no_network_address: false,
+    };
     const ipc = failCreateAt(
       "starting_vm",
       ipcError("proxmox_session_expired", "Proxmox session expired."),
@@ -774,7 +779,11 @@ describe("proxmox-progress-view", () => {
     );
 
     // Started in Proxmox by the user, trying again finds its address
-    vmStatus = { status: "running", ip_address: "192.168.1.50" };
+    vmStatus = {
+      status: "running",
+      ip_address: "192.168.1.50",
+      no_network_address: false,
+    };
     const completed = oneEvent(el, "install-complete");
     el.retry();
     await completed;

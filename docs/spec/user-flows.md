@@ -288,30 +288,59 @@ Then continues to drive selection (same as SBC flow).
 ```
 
 Picking a device goes on, as it does on the other device and architecture steps,
-but first opens a dialog saying the device is ready to use: the Green and Blue,
-and a Yellow bought with its compute module, come with Home Assistant installed
-and only need power and Ethernet. A second paragraph says that reinstalling, to
-reset or recover it, erases everything on it. Reinstall goes on; Go back stays
-on the step.
-
-The Yellow's dialog has two ways to go on, since a kit may need a compute module
-of the user's own set up: Install for a module that has never been used, and
-Reinstall for one that had Home Assistant or anything else on it. The answer
-decides how a CM4 is prepared on the next step, and is asked again each time the
-Yellow is picked. With two ways to go on, this dialog has no Go back button; its
-close button and Escape stay on the step.
+without a dialog: the Green and Blue to Before you start, the Yellow to its
+compute module.
 
 ### Step 2: Select Module (Yellow only)
 
 The Yellow has a Raspberry Pi Compute Module 4 or 5 inside, and each is prepared
-differently: a new CM4 boots a USB flash drive that installs Home Assistant, the
-CM5 is written directly over USB-C with rpiboot. A CM4 only starts from the USB
-flash drive while its eMMC is empty, so after Reinstall in the dialog it is
-written with rpiboot too, with the same Connect step as the CM5. The next steps
-of the USB installer say to start over with Reinstall if the Yellow starts a
-previous system instead. So only the Yellow gets this step, after the dialog,
-offering the modules the catalog has (the CM5 needs the `yellow` board). The
-step indicator shows it as soon as the Yellow is picked.
+differently, so it gets one card per module the catalog has (the CM5 needs the
+`yellow` board). The step indicator shows this step as soon as the Yellow is
+picked.
+
+### Step 2b: Used before? (CM4 only)
+
+A CM4 only starts the USB installer while its eMMC is empty, so whether it was
+used before decides the way. Never used goes on to Before you start and the USB
+installer. Used before, or not sure, is written over USB-C with rpiboot, which
+works either way, and goes on to its Connect step. The step is left out when
+the catalog has only one way for a CM4. The next steps of the USB installer say
+to start over and choose Used before, or not sure, if the Yellow starts a
+previous system instead.
+
+### Step 3: Before you start
+
+Official hardware ships with Home Assistant, so before anything is connected
+this step says whether reinstalling is needed at all and what it takes. For the
+Green and Blue, the subtitle says the device comes with Home Assistant
+installed. A blue info box, in the theme's primary color with the info icon
+rather than the orange of a warning, says that a new one only needs Ethernet,
+then power, then homeassistant.local, and to reinstall only for issues or a
+fresh start, as it erases everything on the device. The Green's adds to try a
+reset first, linking Nabu Casa's article, which says when its button reset
+works; there is none for the Blue. Their links add port 8123, since they may
+still run a Home Assistant OS too old to answer without it. A new CM4 has no
+subtitle or box: the step before has just asked whether it was used before.
+
+Under it, Requirements lists what to have at hand (a microSD card and a reader
+if the computer has no slot for the Green, a USB drive and a free USB port for
+the CM4, a No. 2 hex key and an eMMC adapter or Petitboot setup for the Blue),
+and How it works says what the install writes and erases, with a reminder to
+back up first.
+
+A used CM4 and the CM5 skip this step: their Connect step says it all in one
+place, since both take opening the case. An orange warning says the installer
+writes the module over USB-C, which is an advanced installation (for the CM5,
+that a CM4 is far easier), then come what it
+needs (a USB-C cable that carries data and a free USB port), a reminder to back
+up first, and the installer's own rpiboot steps. For a new kit, whose module
+and heat sink are seated first, a link opens Nabu Casa's Yellow Kit guide for
+that module (CM4 or CM5); the steps that follow in it are the ones on this
+step. A new CM4's Before you start links its kit guide the same way, up to
+reassembling the Yellow, since the installer does the rest.
+
+The Green's next steps call its microSD card the recovery tool, as this step
+does, and ask for a backup if none was made yet.
 
 Then continues to drive selection and flashing.
 

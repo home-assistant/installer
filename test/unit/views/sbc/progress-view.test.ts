@@ -273,6 +273,10 @@ describe("progress-view", () => {
         await settle();
         expect(showsError(el)).to.be.true;
         expect(errorMessage(el)).to.contain(message);
+        await layout.updateComplete;
+        expect(
+          layout.shadowRoot!.querySelector("h2")!.textContent!.trim()
+        ).to.equal("Installation stopped");
 
         // Stopped is not broken: the same install can start again, as a
         // new attempt that the old stop cannot reach

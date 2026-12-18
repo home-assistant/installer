@@ -528,6 +528,9 @@ pub struct UtmVmResult {
     pub name: String,
     /// Path to the VM bundle
     pub path: Option<String>,
+    /// Whether the VM's bridged network goes over Wi-Fi, where some networks
+    /// give it no address. `None` when macOS didn't say.
+    pub bridged_over_wifi: Option<bool>,
 }
 
 /// UTM application status
@@ -564,6 +567,9 @@ pub struct VmStatusInfo {
     pub status: String,
     /// The VM's IP address, if known.
     pub ip_address: Option<String>,
+    /// The guest is up and listed its addresses, but none other devices can
+    /// reach: it got no address from the network. Only UTM reports this.
+    pub no_network_address: bool,
 }
 
 /// What Supervisor reports, through the Home Assistant OS landing page, while

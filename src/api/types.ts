@@ -364,7 +364,12 @@ name: string,
 /**
  * Path to the VM bundle
  */
-path: string | null, };
+path: string | null,
+/**
+ * Whether the VM's bridged network goes over Wi-Fi, where some networks
+ * give it no address. `None` when macOS didn't say.
+ */
+bridged_over_wifi: boolean | null, };
 
 export type UtmStatus = {
 /**
@@ -398,7 +403,12 @@ status: string,
 /**
  * The VM's IP address, if known.
  */
-ip_address: string | null, };
+ip_address: string | null,
+/**
+ * The guest is up and listed its addresses, but none other devices can
+ * reach: it got no address from the network. Only UTM reports this.
+ */
+no_network_address: boolean, };
 
 export type HaSetupStatus = {
 /**

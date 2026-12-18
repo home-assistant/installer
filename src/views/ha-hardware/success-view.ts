@@ -67,7 +67,10 @@ export class HaHardwareSuccessView extends LitElement {
         .subtitle=${
           writesHaos
             ? localize("common.success.subtitle")
-            : localize("views.ha_hardware.success_view.subtitle")
+            : hardware === "green"
+              ? // Before you start calls the Green's card a recovery tool
+                localize("views.ha_hardware.success_view.green_subtitle")
+              : localize("views.ha_hardware.success_view.subtitle")
         }
         .formatWarning=${true}
         .ejected=${this._wizardState.selections.driveEjected ?? false}

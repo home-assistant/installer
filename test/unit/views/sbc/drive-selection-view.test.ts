@@ -80,7 +80,13 @@ describe("drive-selection-view", () => {
     // Making a stick to boot the mini PC from: a stick is what's missing
     ["minipc", "usb-boot", "Insert a USB stick"],
     ["ha-hardware", undefined, "as described above", "green"],
-    // The CM5's instructions are on the step before, not on this page
+    // A used CM4's instructions are on the step before, not on this page
+    [
+      "ha-hardware",
+      undefined,
+      "Go back to the Connect step",
+      "yellow-cm4-rpiboot",
+    ],
     ["ha-hardware", undefined, "Go back to the Connect step", "yellow-cm5"],
   ] as const) {
     it(`says what to connect when no drive is found (${haHardware ?? flow} ${installMethod ?? "drive"})`, async () => {

@@ -1,4 +1,5 @@
 import { LitElement, css, type PropertyValues } from "lit";
+import { localize } from "../localization/localize.js";
 import { state } from "lit/decorators.js";
 import { wizardState, type WizardState } from "../state/wizard-state.js";
 import { WizardStateController } from "../state/wizard-state-controller.js";
@@ -60,6 +61,10 @@ export abstract class InstallProgressView extends LitElement {
   @state()
   protected _stopping = false;
 
+  /** The error shown is the user's stop, not a failure */
+  @state()
+  private _stopped = false;
+
   /**
    * Names the running step that a stop can end, so a late stop can never hit
    * a retry. Empty while none runs.
@@ -91,6 +96,16 @@ export abstract class InstallProgressView extends LitElement {
 
   /** Ask the backend to stop the step that runs as `attempt` */
   protected abstract _cancel(attempt: string): Promise<void>;
+
+  /**
+   * The heading over the error: a stop the user asked for didn't fail, so it
+   * isn't headed as a failure. Null keeps the default.
+   */
+  protected get _errorHeading(): string | null {
+    return this._stopped
+      ? localize("views.install_progress_view.stopped_title")
+      : null;
+  }
 
   /** What a stop left behind, said instead of a generic "cancelled" */
   protected abstract _stoppedMessage(): string;
@@ -228,6 +243,7 @@ export abstract class InstallProgressView extends LitElement {
       const stopped =
         this._stopping && installerError(error).code === "cancelled";
       this._fail(error, stopped ? this._stoppedMessage() : undefined);
+      this._stopped = stopped;
     } finally {
       // A newer attempt may own the component by now (cancel, then retry)
       if (this._abortController === controller) {
@@ -267,6 +283,8 @@ export abstract class InstallProgressView extends LitElement {
     detail: Partial<HAIEvents["install-error"]> = {}
   ) {
     this._diagnostics?.fail(error);
+    // Only the stop's own failure is headed as a stop
+    this._stopped = false;
     const installer = this._installerError(error);
     this._error = message ? { ...installer, message } : installer;
     fireEvent(this, "install-error", {

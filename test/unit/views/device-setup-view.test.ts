@@ -129,11 +129,30 @@ describe("device-setup-view", () => {
     );
   });
 
+  // Putting the device back together and its first start take about that
+  it("doesn't call 7 minutes of looking longer than usual", async () => {
+    const { lookups } = device({
+      starts: false,
+      onLookup: (lookup) => {
+        if (lookup === 0) clockOffset += 7 * MINUTE;
+      },
+    });
+    const { view } = await render();
+
+    await waitUntil(() => lookups() >= 2, "it never looked again", {
+      timeout: 5000,
+    });
+    await view.updateComplete;
+    expect(helpText(view).trim()).to.equal(
+      "This usually takes a few minutes after you turn the device on."
+    );
+  });
+
   it("says what to check once looking takes longer than usual", async () => {
     device({
       starts: false,
       onLookup: (lookup) => {
-        if (lookup === 0) clockOffset += 6 * MINUTE;
+        if (lookup === 0) clockOffset += 9 * MINUTE;
       },
     });
     const { view } = await render();

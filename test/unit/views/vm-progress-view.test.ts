@@ -340,6 +340,22 @@ describe("vm-progress-view", () => {
       expect((await failed).detail.retryable).to.be.true;
       await el.updateComplete;
       expect(layoutOf(el).error).to.equal("Stopped. Nothing was built.");
+      // A stop the user asked for isn't headed as a failure
+      expect(layoutOf(el).errorHeading).to.equal("Installation stopped");
+    });
+
+    it("heads a failure after a stop was turned down as a failure", async () => {
+      const { el, steps, stops } = mockStops();
+      await el.updateComplete;
+
+      el.stop();
+      stops[0].reject(new Error("IPC unavailable"));
+      await el.updateComplete;
+      const failed = oneEvent(el, "install-error");
+      steps[0].reject(ipcError("network", "The network went away.", true));
+      await failed;
+      await el.updateComplete;
+      expect(layoutOf(el).errorHeading).to.be.null;
     });
 
     it("offers the stop again when the request fails", async () => {

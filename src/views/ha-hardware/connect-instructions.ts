@@ -4,7 +4,7 @@ import { customElement, property } from "lit/decorators.js";
 import { renderExternalLink } from "../../utils/external-link.js";
 import { linkStyles } from "../../utils/link-styles.js";
 import { getPlatform } from "../../utils/platform.js";
-import { RPIBOOT_URL } from "../../utils/urls.js";
+import { RPIBOOT_RELEASES_URL, RPIBOOT_URL } from "../../utils/urls.js";
 import type { HaHardwareId } from "../../state/ha-hardware.js";
 
 /**
@@ -168,7 +168,7 @@ export class HaHardwareConnectInstructions extends LitElement {
   private _rpibootPlatformSteps() {
     const rpiboot = renderExternalLink(RPIBOOT_URL, "rpiboot");
     const command = html`<code>sudo ./rpiboot -d mass-storage-gadget64</code>`;
-    const shortcut = html`<code>rpiboot-CM4-CM5 - Mass Storage Gadget</code>`;
+    const shortcut = html`<code>rpiboot - Mass Storage Gadget</code>`;
     switch (getPlatform()) {
       case "macos":
         return [
@@ -182,10 +182,17 @@ export class HaHardwareConnectInstructions extends LitElement {
         ];
       case "windows":
         return [
-          localizeContent(
+          html`${localizeContent(
             "views.ha_hardware.connect_instructions.yellow_cm5_rpiboot_windows",
-            { rpiboot, shortcut }
-          ),
+            {
+              // Windows takes the installer from a release, not the source
+              rpiboot: renderExternalLink(RPIBOOT_RELEASES_URL, "rpiboot"),
+              shortcut,
+            }
+          )}
+          ${localize(
+            "views.ha_hardware.connect_instructions.yellow_cm5_rpiboot_windows_driver"
+          )}`,
           localize(
             "views.ha_hardware.connect_instructions.yellow_cm5_drive_prompt_windows"
           ),
@@ -221,10 +228,12 @@ export class HaHardwareConnectInstructions extends LitElement {
         </li>
         <li>
           ${localize("views.ha_hardware.connect_instructions.blue_connect")}
+          ${localize("views.ha_hardware.connect_instructions.blue_keyboard")}
         </li>
         <li>
           ${localizeContent("views.ha_hardware.connect_instructions.blue_ums", {
             command: html`<code>ums /dev/mmcblk0</code>`,
+            driveName: html`<code>Linux File-Stor Gadget</code>`,
           })}
         </li>
       </ol>
