@@ -41,7 +41,8 @@ too; they are secrets so the IDs stay out of the logs. Only a run bound to the
 `release` environment gets an OIDC token Azure accepts. The endpoint, account,
 profile and expected publisher are not secret either and are set in the build
 job of [`ci.yml`](../.github/workflows/ci.yml). A missing secret fails the
-build; there is no unsigned fallback on `main`.
+build; there is no unsigned fallback, on `main` or for a release. A release
+waits for `sign-windows`, so while signing is broken no release goes out.
 
 The environment's deployment rule is what keeps other branches from signing:
 a workflow on another branch that selects `release` would get the same OIDC
@@ -112,14 +113,3 @@ publisher over releases and downloads, so the first signed releases may still
 warn; the warning then names the Open Home Foundation instead of an unknown
 publisher. A release can be submitted to Microsoft at
 <https://www.microsoft.com/wdsi/filesubmission> to speed that up.
-
-## Releasing without signing
-
-When signing is broken, a release can still go out: start the release run
-with **Sign the Windows installer** unchecked. The Windows build job then
-bundles the installer unsigned, as for a pull request, `sign-windows` is
-skipped, and the release job accepts that, warns about it and says in the
-release notes that the Windows installer is unsigned. The update is still
-signed with the update key, so installed copies update to it as usual.
-SmartScreen warns about the unsigned installer and names no publisher.
-Pushes to `main` always sign, so a broken signing setup still fails them.

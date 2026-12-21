@@ -54,7 +54,7 @@ body:
     attributes:
       label: Installer Version
       description: Which version of the installer? (shown in app or filename)
-      placeholder: "0.0.0-alpha.1"
+      placeholder: "1.0.0-beta.5"
     validations:
       required: true
 

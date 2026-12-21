@@ -13,9 +13,9 @@ test("the last stable version skips prereleases and sorts numerically", () => {
   );
 });
 
-test("the first alpha and beta are prereleases of 1.0.0", () => {
-  assert.deepEqual(next("alpha", []), {
-    version: "1.0.0-alpha.1",
+test("the first beta is a prerelease of 1.0.0", () => {
+  assert.deepEqual(next("beta", []), {
+    version: "1.0.0-beta.1",
     prerelease: true,
     previous: "",
   });
@@ -33,23 +33,25 @@ test("after the alphas of 0.0.0, prereleases are of 1.0.0", () => {
     prerelease: true,
     previous: "0.0.0-alpha.10",
   });
-  assert.equal(next("alpha", tags).version, "1.0.0-alpha.1");
 });
 
 test("prerelease numbers count up numerically, not as text", () => {
-  const tags = Array.from({ length: 10 }, (_, i) => `1.0.0-alpha.${i + 1}`);
-  assert.equal(next("alpha", tags).version, "1.0.0-alpha.11");
-  assert.equal(next("alpha", tags).previous, "1.0.0-alpha.10");
-  assert.equal(
-    next("beta", ["1.0.0-beta.9", "1.0.0-beta.10"]).version,
-    "1.0.0-beta.11"
+  const tags = Array.from({ length: 10 }, (_, i) => `1.0.0-beta.${i + 1}`);
+  assert.equal(next("beta", tags).version, "1.0.0-beta.11");
+  assert.equal(next("beta", tags).previous, "1.0.0-beta.10");
+});
+
+test("no alpha is released anymore", () => {
+  assert.throws(
+    () => next("alpha", ["1.0.0-beta.1"]),
+    /Unknown channel alpha, expected one of beta, stable/
   );
 });
 
-test("an alpha after a beta of the same version is refused", () => {
-  assert.throws(
-    () => next("alpha", ["1.0.0-alpha.3", "1.0.0-beta.1"]),
-    /1\.0\.0 already has a beta/
+test("an alpha tag sorts before a beta of the same version", () => {
+  assert.equal(
+    next("beta", ["1.1.0-beta.1", "1.1.0-alpha.3"]).previous,
+    "1.1.0-beta.1"
   );
 });
 
@@ -87,8 +89,8 @@ test("after a stable release, prereleases lead up to the bumped one", () => {
     prerelease: true,
     previous: "1.0.0",
   });
-  assert.equal(next("alpha", tags).version, "1.0.1-alpha.1");
-  assert.equal(next("alpha", tags, "major").version, "2.0.0-alpha.1");
+  assert.equal(next("beta", tags).version, "1.0.1-beta.1");
+  assert.equal(next("beta", tags, "major").version, "2.0.0-beta.1");
 });
 
 test("a smaller bump continues the prereleases of a higher version", () => {
@@ -103,13 +105,12 @@ test("a smaller bump continues the prereleases of a higher version", () => {
     prerelease: false,
     previous: "1.0.0",
   });
-  assert.throws(() => next("alpha", tags), /1\.1\.0 already has a beta/);
 });
 
 test("a larger bump moves on from the prereleases of a lower version", () => {
   const tags = ["1.0.0", "1.0.1-beta.3"];
-  assert.deepEqual(next("alpha", tags, "minor"), {
-    version: "1.1.0-alpha.1",
+  assert.deepEqual(next("beta", tags, "minor"), {
+    version: "1.1.0-beta.1",
     prerelease: true,
     previous: "1.0.1-beta.3",
   });
@@ -127,8 +128,8 @@ test("a stable release lists the changes since the previous stable one", () => {
 
 test("tags that aren't versions are ignored", () => {
   assert.equal(
-    next("alpha", ["v1.0.0", "latest", "1.0.0-rc.1", "1.0.0-alpha1"]).version,
-    "1.0.0-alpha.1"
+    next("beta", ["v1.0.0", "latest", "1.0.0-rc.1", "1.0.0-beta1"]).version,
+    "1.0.0-beta.1"
   );
 });
 
