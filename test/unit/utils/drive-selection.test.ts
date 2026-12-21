@@ -103,6 +103,7 @@ describe("drive-selection", () => {
   it("finds only drives the picker would offer", () => {
     for (const hidden of [
       makeDrive({ removable: false }),
+      makeDrive({ read_only: true }),
       makeDrive({ size: 15_200_000_000 - 1 }),
     ]) {
       expect(findDrive([hidden], driveIdentity(hidden), config)).to.be.null;

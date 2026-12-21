@@ -507,7 +507,9 @@ export class DriveSelectionView extends LitElement {
                   ? localize(
                       "views.sbc.drive_selection_view.drive_capacity_or_board_requirements_unavailable"
                     )
-                  : "";
+                  : drive.read_only
+                    ? localize("views.sbc.drive_selection_view.write_protected")
+                    : "";
 
             return html`
               <drive-card
@@ -586,24 +588,34 @@ export class DriveSelectionView extends LitElement {
       (drive) => getDriveFit(drive.size, config) === "too-small"
     ).length;
     const size = tooSmall ? formatBytes(config!.minimum_storage_bytes) : "";
+    // Unlocking a drive that is big enough is the quickest way on
+    const writeProtected = this._drives.some(
+      (drive) =>
+        drive.read_only &&
+        isEligibleFlashTarget({ ...drive, read_only: false }, config)
+    );
     return html`
       <inline-notice>
         <p class="no-usable-drive">
           ${
-            tooSmall === count
+            writeProtected
               ? localize(
-                  "views.sbc.drive_selection_view.no_usable_drive_minimum",
-                  { count, size }
+                  "views.sbc.drive_selection_view.no_usable_drive_write_protected"
                 )
-              : tooSmall
+              : tooSmall === count
                 ? localize(
-                    "views.sbc.drive_selection_view.no_usable_drive_minimum_or_unknown",
-                    { size }
+                    "views.sbc.drive_selection_view.no_usable_drive_minimum",
+                    { count, size }
                   )
-                : localize(
-                    "views.sbc.drive_selection_view.no_usable_drive_unavailable",
-                    { count }
-                  )
+                : tooSmall
+                  ? localize(
+                      "views.sbc.drive_selection_view.no_usable_drive_minimum_or_unknown",
+                      { size }
+                    )
+                  : localize(
+                      "views.sbc.drive_selection_view.no_usable_drive_unavailable",
+                      { count }
+                    )
           }
         </p>
       </inline-notice>

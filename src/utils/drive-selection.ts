@@ -166,8 +166,8 @@ export function getDriveFit(
 
 /**
  * Enumeration returns every disk, internal ones included, so this is the gate
- * for selection and the pre-erase re-checks. Small removable drives remain
- * visible in the picker, but cannot be selected.
+ * for selection and the pre-erase re-checks. Small and write-protected
+ * removable drives remain visible in the picker, but cannot be selected.
  */
 export function isEligibleFlashTarget(
   drive: BlockDevice,
@@ -175,7 +175,9 @@ export function isEligibleFlashTarget(
 ): boolean {
   const fit = getDriveFit(drive.size, config);
   return (
-    drive.removable && (fit === "below-recommended" || fit === "recommended")
+    drive.removable &&
+    !drive.read_only &&
+    (fit === "below-recommended" || fit === "recommended")
   );
 }
 
