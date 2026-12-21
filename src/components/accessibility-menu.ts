@@ -30,6 +30,53 @@ export class AccessibilityMenu extends LitElement {
   private readonly _onTextSizeChanged = () => this.requestUpdate();
 
   static styles = css`
+    /* The themes side by side in one pill, like Home Assistant's toggle
+       groups: the one chosen filled, the others tinted, a hairline between
+       them. Each name stays on one line; a longer one takes the room it
+       needs. */
+    wa-radio-group::part(form-control-input) {
+      flex-wrap: nowrap;
+      gap: 1px;
+    }
+
+    wa-radio {
+      flex: 1;
+      justify-content: center;
+      margin: 0;
+      border: none;
+      border-radius: 0;
+      padding-inline: 0.75rem;
+      white-space: nowrap;
+      font-weight: var(--wa-font-weight-action);
+      background-color: var(--wa-color-brand-fill-quiet);
+      color: var(--wa-color-brand-on-quiet);
+    }
+
+    wa-radio:first-of-type {
+      border-start-start-radius: var(--wa-border-radius-pill);
+      border-end-start-radius: var(--wa-border-radius-pill);
+    }
+
+    wa-radio:last-of-type {
+      border-start-end-radius: var(--wa-border-radius-pill);
+      border-end-end-radius: var(--wa-border-radius-pill);
+    }
+
+    @media (hover: hover) {
+      wa-radio:hover:not(:state(checked)) {
+        background-color: color-mix(
+          in srgb,
+          var(--ha-primary-color) 20%,
+          transparent
+        );
+      }
+    }
+
+    wa-radio:state(checked) {
+      background-color: var(--wa-color-brand-fill-loud);
+      color: var(--wa-color-brand-on-loud);
+    }
+
     /* One row, like Zoom in a browser's menu, in the type of Theme above */
     .text-size {
       display: flex;
@@ -56,8 +103,9 @@ export class AccessibilityMenu extends LitElement {
       font-variant-numeric: tabular-nums;
     }
 
+    /* Outlined, so they read as buttons beside the size */
     .stepper wa-button {
-      --wa-form-control-height: 1.75rem;
+      --wa-form-control-height: 2rem;
     }
 
     .stepper wa-button::part(base) {
@@ -90,16 +138,17 @@ export class AccessibilityMenu extends LitElement {
       <wa-radio-group
         label=${localize("components.accessibility_menu.theme")}
         size="s"
+        orientation="horizontal"
         .value=${theme()}
         @change=${this._onThemeChange}
       >
-        <wa-radio value="system"
+        <wa-radio value="system" appearance="button"
           >${localize("components.accessibility_menu.match_system")}</wa-radio
         >
-        <wa-radio value="light"
+        <wa-radio value="light" appearance="button"
           >${localize("components.accessibility_menu.light")}</wa-radio
         >
-        <wa-radio value="dark"
+        <wa-radio value="dark" appearance="button"
           >${localize("components.accessibility_menu.dark")}</wa-radio
         >
       </wa-radio-group>
@@ -113,7 +162,7 @@ export class AccessibilityMenu extends LitElement {
             accessible-label=${localize(
               "components.accessibility_menu.smaller"
             )}
-            appearance="plain"
+            appearance="outlined"
             pill
             ?disabled=${size === 0}
             @click=${this._onSmaller}
@@ -124,7 +173,7 @@ export class AccessibilityMenu extends LitElement {
           <wa-button
             class="larger"
             accessible-label=${localize("components.accessibility_menu.larger")}
-            appearance="plain"
+            appearance="outlined"
             pill
             ?disabled=${size === TEXT_SIZES.length - 1}
             @click=${this._onLarger}
