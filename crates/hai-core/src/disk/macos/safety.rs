@@ -38,6 +38,9 @@ pub(super) struct DiskInfo {
     pub size: u64,
     #[serde(rename = "MediaType", default)]
     pub media_type: Option<String>,
+    /// False for an SD card with its write lock on ("Media Read-Only: Yes").
+    #[serde(rename = "WritableMedia", default)]
+    pub writable_media: Option<bool>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -76,6 +79,17 @@ impl DiskInfo {
                 "backend.disk.not_removable",
                 device = self.device_identifier,
             )));
+        }
+        Ok(())
+    }
+
+    /// Refuse a locked card before its volumes are unmounted and the password
+    /// is asked for: `authopen` then fails without saying why. Kept out of
+    /// [`Self::validate_target`] so the card stays in the drive list. A disk
+    /// that doesn't report it is not refused.
+    pub fn ensure_writable_media(&self) -> Result<()> {
+        if self.writable_media == Some(false) {
+            return Err(Error::WriteProtected);
         }
         Ok(())
     }
@@ -263,6 +277,34 @@ mod tests {
         assert!(disk.validate_target(&HashSet::new()).is_ok());
         disk.removable_media = false;
         assert!(disk.validate_target(&HashSet::new()).is_err());
+    }
+
+    #[test]
+    fn a_locked_sd_card_is_listed_but_refused_as_write_protected() {
+        let disk: DiskInfo = plist::from_bytes(
+            include_str!("fixtures/usb-disk.plist")
+                .replace(
+                    "<key>WholeDisk</key>",
+                    "<key>WritableMedia</key><false/><key>WholeDisk</key>",
+                )
+                .as_bytes(),
+        )
+        .unwrap();
+        assert_eq!(disk.writable_media, Some(false));
+        assert!(disk.validate_target(&HashSet::new()).is_ok());
+        assert!(matches!(
+            disk.ensure_writable_media(),
+            Err(Error::WriteProtected)
+        ));
+    }
+
+    #[test]
+    fn writable_or_unreported_media_is_not_refused() {
+        let mut disk = fixture("disk2").unwrap();
+        assert_eq!(disk.writable_media, None);
+        assert!(disk.ensure_writable_media().is_ok());
+        disk.writable_media = Some(true);
+        assert!(disk.ensure_writable_media().is_ok());
     }
 
     #[test]

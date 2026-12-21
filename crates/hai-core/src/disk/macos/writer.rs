@@ -40,18 +40,6 @@ struct DiskUtilGeometry {
     device_block_size: u64,
     #[serde(rename = "TotalSize", default)]
     total_size: u64,
-    /// False for a locked SD card ("Media Read-Only: Yes").
-    #[serde(rename = "WritableMedia", default)]
-    writable_media: Option<bool>,
-}
-
-/// What `diskutil` says about the target before anything privileged happens;
-/// each field is unknown when it will not say.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-struct DeviceGeometry {
-    block_size: Option<u64>,
-    device_size: Option<u64>,
-    writable: Option<bool>,
 }
 
 /// How the image lines up with the device it is being written to.
@@ -170,16 +158,9 @@ fn write_and_verify(
     verify: bool,
     progress_tx: mpsc::Sender<FlashProgress>,
 ) -> Result<()> {
-    let DeviceGeometry {
-        block_size,
-        device_size,
-        writable,
-    } = device_geometry(disk_id);
-    // Before the password prompt, so the user isn't asked for nothing. A value
+    let (block_size, device_size) = device_geometry(disk_id);
+    // Before the password prompt, so the user isn't asked for nothing. A size
     // diskutil didn't report is no reason to refuse the drive.
-    if writable == Some(false) {
-        return Err(Error::WriteProtected);
-    }
     if let Some(block_size) = block_size {
         ensure_supported_sector_size(block_size)?;
     }
@@ -194,7 +175,7 @@ fn write_and_verify(
     // One authorization and one privileged open; nothing privileged happens
     // after this point.
     let auth = request_authorization(device_path)?;
-    let mut device = open_device_with_authopen(&auth, device_path, disk_id)?;
+    let mut device = open_device_with_authopen(&auth, device_path)?;
     // IOKit exposes the serial through the registry, not this raw descriptor.
     // Re-enumerate after authorization; rdev only checks the current node.
     check_identity(
@@ -234,30 +215,25 @@ fn write_and_verify(
     Ok(())
 }
 
-/// Block size, capacity and write protection from `diskutil`.
-fn device_geometry(disk_id: &str) -> DeviceGeometry {
+/// Block size and capacity from `diskutil`, each unknown when it will not say.
+fn device_geometry(disk_id: &str) -> (Option<u64>, Option<u64>) {
     let Ok(output) = Command::new("diskutil")
         .args(["info", "-plist", disk_id])
         .output()
     else {
-        return DeviceGeometry::default();
+        return (None, None);
     };
 
     if !output.status.success() {
-        return DeviceGeometry::default();
+        return (None, None);
     }
 
-    parse_device_geometry(&output.stdout)
-}
-
-fn parse_device_geometry(plist_bytes: &[u8]) -> DeviceGeometry {
-    match plist::from_bytes::<DiskUtilGeometry>(plist_bytes) {
-        Ok(info) => DeviceGeometry {
-            block_size: reported_block_size(info.device_block_size),
-            device_size: (info.total_size > 0).then_some(info.total_size),
-            writable: info.writable_media,
-        },
-        Err(_) => DeviceGeometry::default(),
+    match plist::from_bytes::<DiskUtilGeometry>(&output.stdout) {
+        Ok(info) => (
+            reported_block_size(info.device_block_size),
+            (info.total_size > 0).then_some(info.total_size),
+        ),
+        Err(_) => (None, None),
     }
 }
 
@@ -286,11 +262,7 @@ fn request_authorization(device_path: &str) -> Result<Authorization> {
 
 /// Open `device_path` read-write through `authopen` and take the descriptor it
 /// passes back.
-fn open_device_with_authopen(
-    auth: &Authorization,
-    device_path: &str,
-    disk_id: &str,
-) -> Result<File> {
+fn open_device_with_authopen(auth: &Authorization, device_path: &str) -> Result<File> {
     let external_form = auth
         .make_external_form()
         .map_err(|e| map_authorization_status(e.code(), AuthorizationStep::Externalize))?;
@@ -308,15 +280,11 @@ fn open_device_with_authopen(
         Handshake::Failed(err) if output.status.success() => Err(Error::Io(err)),
         // authopen's own account of the failure beats what was seen on the
         // socket; a descriptor next to a failed exit is not trusted either.
-        _ => match classify_authopen_failure(output.status.code(), &stderr, device_path) {
-            // On a locked card authopen exits 1 and prints nothing, so the
-            // card is asked again: the lock may have been flipped while the
-            // password dialog was open, after the check before it.
-            Error::PermissionDenied(_) if device_geometry(disk_id).writable == Some(false) => {
-                Err(Error::WriteProtected)
-            }
-            err => Err(err),
-        },
+        _ => Err(classify_authopen_failure(
+            output.status.code(),
+            &stderr,
+            device_path,
+        )),
     }
 }
 
@@ -663,12 +631,7 @@ mod tests {
     #[test]
     fn test_device_geometry_of_the_boot_disk_is_plausible() {
         // disk0 always exists and is only read here.
-        let DeviceGeometry {
-            block_size,
-            device_size,
-            writable,
-        } = device_geometry("disk0");
-        assert_eq!(writable, Some(true), "the boot disk is writable media");
+        let (block_size, device_size) = device_geometry("disk0");
         let block_size = block_size.expect("diskutil reports DeviceBlockSize for the boot disk");
         assert!(block_size.is_power_of_two(), "{block_size}");
         assert!((512..=65536).contains(&block_size), "{block_size}");
@@ -676,46 +639,9 @@ mod tests {
         assert!(device_size > 1024 * 1024 * 1024, "{device_size}");
     }
 
-    fn geometry_plist(writable_media: Option<bool>) -> Vec<u8> {
-        let writable = writable_media
-            .map(|w| format!("<key>WritableMedia</key><{w}/>"))
-            .unwrap_or_default();
-        format!(
-            r#"<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0"><dict>
-<key>DeviceBlockSize</key><integer>512</integer>
-<key>TotalSize</key><integer>31914983424</integer>
-{writable}
-</dict></plist>"#
-        )
-        .into_bytes()
-    }
-
-    #[test]
-    fn test_a_locked_sd_card_parses_as_not_writable() {
-        assert_eq!(
-            parse_device_geometry(&geometry_plist(Some(false))),
-            DeviceGeometry {
-                block_size: Some(512),
-                device_size: Some(31_914_983_424),
-                writable: Some(false),
-            }
-        );
-        assert_eq!(
-            parse_device_geometry(&geometry_plist(Some(true))).writable,
-            Some(true)
-        );
-    }
-
-    #[test]
-    fn test_missing_writable_media_is_unknown_not_refused() {
-        assert_eq!(parse_device_geometry(&geometry_plist(None)).writable, None);
-    }
-
     #[test]
     fn test_device_geometry_of_an_unknown_disk_is_unknown() {
-        assert_eq!(device_geometry("disk999"), DeviceGeometry::default());
+        assert_eq!(device_geometry("disk999"), (None, None));
     }
 
     /// Sends `descriptors` over `socket` the way `authopen -stdoutpipe` does.
@@ -1088,11 +1014,7 @@ mod tests {
         }
 
         fn layout(&self, total_size: u64, buffer_len: usize) -> Layout {
-            let DeviceGeometry {
-                block_size,
-                device_size,
-                ..
-            } = device_geometry(self.disk_id());
+            let (block_size, device_size) = device_geometry(self.disk_id());
             let block_size = block_size.expect("diskutil reports the RAM disk's block size");
             assert_eq!(
                 device_size,

@@ -161,7 +161,8 @@ pub(super) fn validate_flash_target(device_id: &str) -> Result<()> {
             "backend.disk.inconsistent_identity"
         )));
     }
-    disk.validate_target(&system_disks)
+    disk.validate_target(&system_disks)?;
+    disk.ensure_writable_media()
 }
 
 pub async fn list_devices() -> Result<Vec<BlockDevice>> {
