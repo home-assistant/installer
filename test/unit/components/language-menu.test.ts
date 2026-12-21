@@ -6,14 +6,21 @@ import {
   getLanguage,
   setLanguage,
 } from "../../../src/localization/localize.js";
+import { setTheme } from "../../../src/utils/theme.js";
+import { contrast } from "../helpers/contrast.js";
 
 // More languages than the menu lists without a search. They stand in for
 // Vite's import.meta.glob, so they have to be in place before the menu loads.
 const TAGS = ["de", "fr", "nl", "pl", "es", "it", "pt", "sv", "da", "nb", "fi"];
 
-const press = (target: Element, key: string) =>
+const press = (target: Element, key: string, isComposing = false) =>
   target.dispatchEvent(
-    new KeyboardEvent("keydown", { key, bubbles: true, composed: true })
+    new KeyboardEvent("keydown", {
+      key,
+      isComposing,
+      bubbles: true,
+      composed: true,
+    })
   );
 
 async function renderMenu() {
@@ -77,6 +84,8 @@ describe("language-menu", () => {
   afterEach(() => {
     setLanguage("en");
     document.documentElement.lang = "";
+    setTheme("system");
+    localStorage.removeItem("hai:theme");
   });
 
   it("shows the language shown on its button, in its own words", async () => {
@@ -199,6 +208,43 @@ describe("language-menu", () => {
     expect(headerMenu.shadowRoot!.activeElement).to.equal(button);
     await headerMenu.updateComplete;
     expect(headerMenu.value).to.equal("Suomi");
+  });
+
+  it("leaves Down and Enter to an input method while it composes", async () => {
+    const { search, open, find, focused, headerMenu } = await renderMenu();
+    await open();
+    await find("suo");
+
+    press(search, "ArrowDown", true);
+    press(search, "Enter", true);
+    await new Promise((resolve) => setTimeout(resolve));
+
+    expect(focused()).to.equal(search);
+    expect(getLanguage()).to.equal("en");
+    const panel = headerMenu.shadowRoot!.querySelector("[popover]")!;
+    expect(panel.matches(":popover-open")).to.be.true;
+  });
+
+  it("keeps the names in the language shown readable on a picked out row", async () => {
+    const { open, find, option, headerMenu } = await renderMenu();
+    await open();
+    // The first match is picked out, like a row under the pointer
+    await find("German");
+    const row = option("Deutsch");
+    const translated = row.querySelector(".translated")!;
+    const panel = headerMenu.shadowRoot!.querySelector("[popover]")!;
+
+    for (const scheme of ["light", "dark"] as const) {
+      setTheme(scheme);
+      expect(
+        contrast(
+          getComputedStyle(translated).color,
+          getComputedStyle(row).backgroundColor,
+          getComputedStyle(panel).backgroundColor
+        ),
+        scheme
+      ).to.be.at.least(4.5);
+    }
   });
 
   it("shows the app in the language chosen", async () => {

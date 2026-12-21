@@ -115,9 +115,11 @@ export class LanguageMenu extends LitElement {
       min-width: 0;
     }
 
+    /* Readable on a row's hover and picked fills too, not only on the
+       panel, unlike --ha-secondary-text-color */
     .translated {
       font-size: var(--wa-font-size-s);
-      color: var(--ha-secondary-text-color);
+      color: var(--ha-control-secondary-text-color);
     }
 
     .check {
@@ -261,8 +263,10 @@ export class LanguageMenu extends LitElement {
   }
 
   // Down goes into the list: to the first match, or before a search to the
-  // language shown. Enter picks the first match.
+  // language shown. Enter picks the first match. While an input method
+  // composes, like for Chinese or Japanese, both keys are its own.
   private _onSearchKeyDown(event: KeyboardEvent) {
+    if (event.isComposing) return;
     const options = this._options;
     const [first] = options;
     const into = this._search
