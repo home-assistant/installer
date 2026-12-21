@@ -32,8 +32,8 @@ function findHeading(root: ParentNode): HTMLElement | null {
 /**
  * Whether `event` is the second click of a double-click. The first click
  * already moved to another step, so the second lands on that step's button
- * in the same place: Close where Skip was, or Next on a step the user
- * never saw.
+ * in the same place: Close where Skip was, Next on a step the user never
+ * saw, or Back that now leaves the flow.
  */
 function isDoubleClick(event: MouseEvent): boolean {
   return event.detail > 1;
@@ -326,13 +326,15 @@ export class WizardShell extends LitElement {
   }
 
   private _onBack(event: MouseEvent) {
-    if (isDoubleClick(event)) return;
-
-    // On the first step, Back leaves the flow for the screen it was picked on
+    // On the first step, Back leaves the flow for the screen it was picked
+    // on, and all the choices made in it are gone
     if (this.isFirstStep) {
+      if (isDoubleClick(event)) return;
       fireEvent(this, "wizard-exit");
       return;
     }
+    // Before that, Back keeps going back a step, so every click counts, also
+    // the fast ones of someone going back several steps at once
     wizardState.previousStep();
     fireEvent(this, "wizard-back");
   }

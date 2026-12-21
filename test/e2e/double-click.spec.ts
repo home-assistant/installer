@@ -2,10 +2,15 @@ import { type Page } from "@playwright/test";
 import { test, expect } from "./fixtures.js";
 
 // The first click of a double-click moves on, and the second lands on the
-// next step's button in the same place. That one must do nothing.
+// next step's button in the same place. That one must do nothing. Back is
+// the exception: it keeps going back a step, so every click counts, until
+// the first step, where it leaves the flow.
 
 const nextButton = (page: Page) =>
   page.locator("wizard-shell").locator(".footer-right wa-button");
+
+const backButton = (page: Page) =>
+  page.getByRole("button", { name: "Back", exact: false });
 
 async function openDriveStep(page: Page) {
   await page.goto("/");
@@ -31,6 +36,25 @@ test("a double-click on Next on the drive step stops at Wi-Fi", async ({
 
   await expect(page.locator("wifi-view")).toBeVisible();
   await expect(page.locator("confirmation-view")).toHaveCount(0);
+});
+
+test("fast clicks on Back go back a step each, but don't leave the flow", async ({
+  page,
+}) => {
+  await openDriveStep(page);
+  await nextButton(page).click();
+  await expect(page.locator("wifi-view")).toBeVisible();
+
+  // Two clicks back to the board, the first step; the third would leave
+  await backButton(page).click({ clickCount: 3 });
+
+  await expect(page.locator("device-selection-view")).toBeVisible();
+  await expect(page.locator("drive-selection-view")).toHaveCount(0);
+  await expect(page.locator("path-selection-view")).toHaveCount(0);
+
+  // A click of its own does leave
+  await backButton(page).click();
+  await expect(page.locator("path-selection-view")).toBeVisible();
 });
 
 test("a double-click on Skip while waiting for Home Assistant doesn't close", async ({
