@@ -77,6 +77,23 @@ export class AccessibilityMenu extends LitElement {
       color: var(--wa-color-brand-on-loud);
     }
 
+    /* Forced colors, as in Windows High Contrast, paint every segment like
+       the page, and the radio's own mark is hidden. Each segment gets a
+       border, and the theme chosen the system's highlight, as the chosen
+       card's check does. */
+    @media (forced-colors: active) {
+      wa-radio {
+        border: 1px solid ButtonText;
+      }
+
+      wa-radio:state(checked) {
+        forced-color-adjust: none;
+        border-color: Highlight;
+        background-color: Highlight;
+        color: HighlightText;
+      }
+    }
+
     /* One row, like Zoom in a browser's menu, in the type of Theme above */
     .text-size {
       display: flex;
