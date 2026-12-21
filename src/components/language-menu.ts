@@ -264,9 +264,11 @@ export class LanguageMenu extends LitElement {
 
   // Down goes into the list: to the first match, or before a search to the
   // language shown. Enter picks the first match. While an input method
-  // composes, like for Chinese or Japanese, both keys are its own.
+  // composes, like for Chinese or Japanese, both keys are its own. WebKit
+  // ends the composition before the keydown of the Enter that commits it,
+  // which only its keyCode of 229 marks.
   private _onSearchKeyDown(event: KeyboardEvent) {
-    if (event.isComposing) return;
+    if (event.isComposing || event.keyCode === 229) return;
     const options = this._options;
     const [first] = options;
     const into = this._search
@@ -319,7 +321,7 @@ export class LanguageMenu extends LitElement {
 
   private _choose(tag: string) {
     this._menu.close();
-    if (tag !== shownLanguage()) void chooseLanguage(tag);
+    void chooseLanguage(tag);
   }
 }
 

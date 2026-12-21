@@ -217,9 +217,19 @@ describe("language-menu", () => {
 
     press(search, "ArrowDown", true);
     press(search, "Enter", true);
+    // WebKit's Enter that commits a word comes after the composition ends,
+    // marked only by its keyCode, which the constructor doesn't take
+    const commit = new KeyboardEvent("keydown", {
+      key: "Enter",
+      bubbles: true,
+      composed: true,
+    });
+    Object.defineProperty(commit, "keyCode", { value: 229 });
+    search.dispatchEvent(commit);
     await new Promise((resolve) => setTimeout(resolve));
 
-    expect(focused()).to.equal(search);
+    // Not to.equal: a failure would print both elements, which hangs the runner
+    expect(focused() === search, "The focus left the search").to.be.true;
     expect(getLanguage()).to.equal("en");
     const panel = headerMenu.shadowRoot!.querySelector("[popover]")!;
     expect(panel.matches(":popover-open")).to.be.true;
@@ -256,5 +266,20 @@ describe("language-menu", () => {
 
     expect(getLanguage()).to.equal("fi");
     expect(document.documentElement.lang).to.equal("fi");
+  });
+
+  it("goes back to the language shown, chosen while another loads", async () => {
+    const { open, option } = await renderMenu();
+    await open();
+
+    // Another choice before Finnish shows, as when its catalog loads slowly
+    option("Suomi").click();
+    option("English").click();
+
+    await waitUntil(
+      () => document.documentElement.lang === "en",
+      "Finnish replaced the later choice"
+    );
+    expect(getLanguage()).to.equal("en");
   });
 });
