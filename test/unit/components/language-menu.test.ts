@@ -1,6 +1,6 @@
-import { expect, fixture, html } from "@open-wc/testing";
+import { expect, fixture, html, oneEvent, waitUntil } from "@open-wc/testing";
 import type WaInput from "@home-assistant/webawesome/dist/components/input/input.js";
-import type WaRadioGroup from "@home-assistant/webawesome/dist/components/radio-group/radio-group.js";
+import type { HeaderMenu } from "../../../src/components/header-menu.js";
 import type { LanguageMenu } from "../../../src/components/language-menu.js";
 import {
   getLanguage,
@@ -11,20 +11,50 @@ import {
 // Vite's import.meta.glob, so they have to be in place before the menu loads.
 const TAGS = ["de", "fr", "nl", "pl", "es", "it", "pt", "sv", "da", "nb", "fi"];
 
+const press = (target: Element, key: string) =>
+  target.dispatchEvent(
+    new KeyboardEvent("keydown", { key, bubbles: true, composed: true })
+  );
+
 async function renderMenu() {
   const menu = await fixture<LanguageMenu>(
     html`<language-menu></language-menu>`
   );
   const root = menu.shadowRoot!;
+  const headerMenu = root.querySelector<HeaderMenu>("header-menu")!;
+  await headerMenu.updateComplete;
+  const button = headerMenu.shadowRoot!.querySelector("button")!;
   const search = root.querySelector<WaInput>("wa-input")!;
+  const options = () =>
+    Array.from(root.querySelectorAll<HTMLElement>('[role="option"]'));
+  const focused = () => root.activeElement;
   return {
     menu,
+    headerMenu,
+    button,
     search,
-    languages: root.querySelector<WaRadioGroup>("wa-radio-group")!,
+    listbox: root.querySelector<HTMLElement>('[role="listbox"]')!,
+    options,
+    focused,
+    // Each language as listed: in its own words
     listed: () =>
-      Array.from(root.querySelectorAll("wa-radio"), (radio) =>
-        radio.textContent!.trim()
+      options().map((option) =>
+        option.querySelector("[lang]")!.textContent!.trim()
       ),
+    option: (name: string) =>
+      options().find(
+        (option) => option.querySelector("[lang]")!.textContent === name
+      )!,
+    open: async () => {
+      const opened = oneEvent(headerMenu, "header-menu-opened");
+      button.click();
+      await opened;
+      // In the panel, not on the button the panel opened from
+      await waitUntil(
+        () => focused() !== null && focused() !== headerMenu,
+        "The panel didn't take the focus"
+      );
+    },
     find: async (text: string) => {
       search.value = text;
       search.dispatchEvent(new Event("input", { bubbles: true }));
@@ -49,11 +79,19 @@ describe("language-menu", () => {
     document.documentElement.lang = "";
   });
 
-  it("lists each language by its own name, at the one shown", async () => {
-    const { languages, listed } = await renderMenu();
+  it("shows the language shown on its button, in its own words", async () => {
+    setLanguage("de-AT");
+    const { headerMenu, button } = await renderMenu();
 
-    expect(languages.label).to.equal("Language");
-    expect(languages.value).to.equal("en");
+    expect(headerMenu.label).to.equal("Language");
+    expect(headerMenu.value).to.equal("Deutsch");
+    expect(button.querySelector("span")!.lang).to.equal("de");
+  });
+
+  it("lists each language by its own name, at the one shown", async () => {
+    const { listbox, listed, options } = await renderMenu();
+
+    expect(listbox.getAttribute("aria-label")).to.equal("Language");
     expect(listed()).to.deep.equal([
       "Dansk",
       "Deutsch",
@@ -68,6 +106,20 @@ describe("language-menu", () => {
       "Suomi",
       "Svenska",
     ]);
+    expect(
+      options()
+        .filter((option) => option.getAttribute("aria-selected") === "true")
+        .map((option) => option.dataset.tag)
+    ).to.deep.equal(["en"]);
+  });
+
+  it("names each other language in the language shown too", async () => {
+    const { option } = await renderMenu();
+
+    expect(
+      option("Deutsch").querySelector(".translated")!.textContent
+    ).to.equal("German");
+    expect(option("English").querySelector(".translated")).to.be.null;
   });
 
   it("finds a language by its own name, without accents", async () => {
@@ -87,22 +139,73 @@ describe("language-menu", () => {
     expect(listed()).to.deep.equal(["Deutsch"]);
   });
 
+  it("finds a language by its English name, whatever the language shown", async () => {
+    setLanguage("nl");
+    const { listed, find } = await renderMenu();
+
+    await find("Finnish");
+
+    expect(listed()).to.deep.equal(["Suomi"]);
+  });
+
   it("says when no language matches", async () => {
     const { menu, listed, find } = await renderMenu();
 
     await find("Klingon");
 
     expect(listed()).to.deep.equal([]);
-    expect(
-      menu.shadowRoot!.querySelector(".none")!.textContent!.trim()
-    ).to.equal("No language matches");
+    const status = menu.shadowRoot!.querySelector('[role="status"]')!;
+    expect(status.textContent!.trim()).to.equal("No language matches");
+  });
+
+  it("opens at an empty search, with the focus in it", async () => {
+    const { search, open, find, focused, headerMenu } = await renderMenu();
+    await open();
+    await find("Deu");
+    headerMenu.close();
+
+    await open();
+
+    expect(search.value).to.equal("");
+    expect(focused()).to.equal(search);
+  });
+
+  it("goes down from the search to the language shown, and through the list", async () => {
+    const { search, open, option, focused } = await renderMenu();
+    await open();
+
+    press(search, "ArrowDown");
+    expect(focused()).to.equal(option("English"));
+    press(option("English"), "ArrowDown");
+    expect(focused()).to.equal(option("Español"));
+    press(option("Español"), "Home");
+    expect(focused()).to.equal(option("Dansk"));
+    press(option("Dansk"), "ArrowUp");
+    expect(focused()).to.equal(search);
+  });
+
+  it("picks the first match with Enter in the search", async () => {
+    const { search, open, find, button, headerMenu } = await renderMenu();
+    await open();
+    await find("suo");
+
+    press(search, "Enter");
+    await new Promise((resolve) => setTimeout(resolve));
+
+    expect(getLanguage()).to.equal("fi");
+    const panel = headerMenu.shadowRoot!.querySelector("[popover]")!;
+    expect(panel.matches(":popover-open")).to.be.false;
+    // Back on the button, which shows the language now shown
+    expect(headerMenu.shadowRoot!.activeElement).to.equal(button);
+    await headerMenu.updateComplete;
+    expect(headerMenu.value).to.equal("Suomi");
   });
 
   it("shows the app in the language chosen", async () => {
-    const { languages } = await renderMenu();
+    const { open, option } = await renderMenu();
+    await open();
 
-    languages.value = "fi";
-    languages.dispatchEvent(new Event("change", { bubbles: true }));
+    option("Suomi").click();
     await new Promise((resolve) => setTimeout(resolve));
 
     expect(getLanguage()).to.equal("fi");
