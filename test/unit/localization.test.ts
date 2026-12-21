@@ -169,6 +169,13 @@ describe("localization", () => {
     expect(getLanguage()).to.equal("en");
   });
 
+  it("keeps the region of the language shown when it is chosen again", async () => {
+    await detectLanguage(["de-AT"]);
+
+    await chooseLanguage("de");
+    expect(getLanguage()).to.equal("de-AT");
+  });
+
   // Its own labels, like the spinner's, would stay English otherwise
   it("gives Web Awesome the app's words for the labels it sets itself", async () => {
     const spinner = document.createElement("wa-spinner");
