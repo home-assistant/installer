@@ -6,7 +6,7 @@ import {
   reducedMotionStyles,
 } from "../utils/view-accessibility.js";
 import { logFrontendError } from "../utils/diagnostics.js";
-import { narrowWindow } from "../utils/breakpoints.js";
+import { lowWindow, narrowWindow } from "../utils/breakpoints.js";
 import { customElement, query, state } from "lit/decorators.js";
 import { renderExternalLink } from "../utils/external-link.js";
 import {
@@ -107,11 +107,21 @@ export class WelcomeView extends LitElement {
         }
       }
 
-      /* At the end of the first line, where a page offers its languages */
+      /* At the end of the first line, where a page offers its languages. Its
+         buttons are as high as Back, so it is as high as the header of the
+         next screens (page-header.ts) and Accessibility keeps its place. */
       header {
         align-self: flex-end;
         display: flex;
+        align-items: center;
         gap: 0.25rem;
+      }
+
+      /* That header gets thinner on a low window, so this one does too */
+      @media ${lowWindow} {
+        :host {
+          padding-top: 0.5rem;
+        }
       }
 
       /* The logo, intro and Let's go center in the space above the footer.

@@ -1,19 +1,22 @@
 // Picks the version of the next release from the existing version tags.
 //
 // Versions are semantic versions, MAJOR.MINOR.PATCH. The first stable release
-// is 1.0.0, and the ones before it are prereleases of it: 1.0.0-alpha.1, ...,
-// 1.0.0-beta.1, 1.0.0-beta.2, ... (the earliest alphas were prereleases of
-// 0.0.0). After that, each release is of the last stable version with the
-// chosen part bumped (patch, minor or major), and an alpha or beta is a
+// is 1.0.0, and the ones before it are prereleases of it: 1.0.0-beta.1,
+// 1.0.0-beta.2, ... After that, each release is of the last stable version
+// with the chosen part bumped (patch, minor or major), and a beta is a
 // prerelease of it (1.1.0-beta.1). A release is never of a version below one
 // that already has prereleases, so once 1.1.0 has a beta, a patch release is
 // 1.1.0 too, and the betas lead up to it.
+//
+// Releases used to have an alpha channel too. No alpha is released anymore,
+// but the alpha tags that exist still count: they sort before the betas, and
+// a release's notes may start from one.
 //
 // The release run picks the bump from the pull requests merged since the last
 // stable release (scripts/release-bump.mjs).
 //
 // Usage:
-//   node scripts/next-version.mjs <alpha|beta|stable> [patch|minor|major]
+//   node scripts/next-version.mjs <beta|stable> [patch|minor|major]
 //     Reads one tag per line on stdin and prints `version=`, `prerelease=`
 //     and `previous=` lines for $GITHUB_OUTPUT. `previous` is the tag the
 //     release notes start from, empty to let GitHub pick. The bump is patch
@@ -25,7 +28,10 @@
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 
-const CHANNELS = ["alpha", "beta", "stable"];
+// The channels a release can be on
+const CHANNELS = ["beta", "stable"];
+// Every channel a version tag can have, in semver order
+const PRECEDENCE = ["alpha", "beta", "stable"];
 const BUMPS = ["major", "minor", "patch"];
 const VERSION = /^(\d+)\.(\d+)\.(\d+)(?:-(alpha|beta)\.(\d+))?$/;
 
@@ -54,7 +60,7 @@ export function compare(a, b) {
   const core = compareCore(a.core, b.core);
   if (core !== 0) return core;
   if (a.channel !== b.channel) {
-    return CHANNELS.indexOf(a.channel) - CHANNELS.indexOf(b.channel);
+    return PRECEDENCE.indexOf(a.channel) - PRECEDENCE.indexOf(b.channel);
   }
   return a.number - b.number;
 }
@@ -108,17 +114,12 @@ export function nextVersion(channel, tags, bump = "patch") {
       version: core.join("."),
       prerelease: false,
       // A stable release lists everything since the previous stable one,
-      // including what its alphas and betas already had.
+      // including what its betas already had.
       previous: stable?.tag ?? "",
     };
   }
 
   const siblings = versions.filter((v) => compareCore(v.core, core) === 0);
-  if (channel === "alpha" && siblings.some((v) => v.channel === "beta")) {
-    throw new Error(
-      `${core.join(".")} already has a beta, so an alpha would sort before it`
-    );
-  }
   const numbers = siblings
     .filter((v) => v.channel === channel)
     .map((v) => v.number);

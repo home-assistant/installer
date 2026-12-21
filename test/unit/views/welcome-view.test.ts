@@ -1,5 +1,4 @@
 import { expect, fixture, html, oneEvent, waitUntil } from "@open-wc/testing";
-import type WaRadioGroup from "@home-assistant/webawesome/dist/components/radio-group/radio-group.js";
 import "../../../src/views/welcome-view.js";
 import type { WelcomeView } from "../../../src/views/welcome-view.js";
 import {
@@ -120,40 +119,52 @@ describe("welcome-view", () => {
     );
   });
 
-  // The language menu, whose own tests cover a long list
+  // The language menu's list, whose own tests cover a long one
   async function languages(el: WelcomeView) {
     const menu = el.shadowRoot!.querySelector("language-menu")!;
     await menu.updateComplete;
-    return menu.shadowRoot!.querySelector<WaRadioGroup>("wa-radio-group")!;
+    return menu.shadowRoot!.querySelector<HTMLElement>('[role="listbox"]')!;
   }
+
+  const options = (list: HTMLElement) =>
+    Array.from(list.querySelectorAll<HTMLElement>('[role="option"]'));
+
+  // The language each selected row stands for
+  const selected = (list: HTMLElement) =>
+    options(list)
+      .filter((option) => option.getAttribute("aria-selected") === "true")
+      .map((option) => option.dataset.tag);
 
   it("offers each shipped language by its own name, without a search for two", async () => {
     const el = await fixture<WelcomeView>(html`<welcome-view></welcome-view>`);
 
-    const group = await languages(el);
-    expect(group.value).to.equal("en");
-    const radios = Array.from(group.querySelectorAll("wa-radio"));
-    expect(radios.map((radio) => radio.textContent)).to.deep.equal([
+    const list = await languages(el);
+    expect(selected(list)).to.deep.equal(["en"]);
+    const names = options(list).map((option) =>
+      option.querySelector<HTMLElement>("[lang]")!
+    );
+    expect(names.map((name) => name.textContent)).to.deep.equal([
       "Deutsch",
       "English",
     ]);
-    expect(radios.map((radio) => radio.lang)).to.deep.equal(["de", "en"]);
-    expect(group.parentElement!.querySelector("wa-input")).to.be.null;
+    expect(names.map((name) => name.lang)).to.deep.equal(["de", "en"]);
+    expect(list.parentElement!.querySelector("wa-input")).to.be.null;
   });
 
   it("selects the shipped language a regional one uses", async () => {
     setLanguage("de-AT");
     const el = await fixture<WelcomeView>(html`<welcome-view></welcome-view>`);
 
-    expect((await languages(el)).value).to.equal("de");
+    expect(selected(await languages(el))).to.deep.equal(["de"]);
   });
 
   it("shows the page in the chosen language", async () => {
     const el = await fixture<WelcomeView>(html`<welcome-view></welcome-view>`);
-    const group = await languages(el);
+    const list = await languages(el);
 
-    group.value = "de";
-    group.dispatchEvent(new Event("change", { bubbles: true }));
+    options(list)
+      .find((option) => option.dataset.tag === "de")!
+      .click();
     await new Promise((resolve) => setTimeout(resolve));
     await el.updateComplete;
 

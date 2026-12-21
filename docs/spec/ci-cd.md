@@ -51,9 +51,7 @@ the jobs and their steps; in short:
 - **Sign** bundles and signs the Windows build on pushes to `main` and in
   release runs, and uploads the installer (see
   [Windows signing](../windows-signing.md)). The Windows build job only
-  compiles then; pull request builds bundle unsigned in the build job, and
-  so do release runs started with **Sign the Windows installer** unchecked
-  (see [Releasing without signing](../windows-signing.md#releasing-without-signing)).
+  compiles then; pull request builds bundle unsigned in the build job.
 
 A new push to a pull request cancels the run for the push before it. Only
 runs on `main` save the cargo and apt caches; pull requests restore them but
@@ -126,15 +124,18 @@ ISO code in Lokalise.
 ## Releases
 
 A release is made by running the CI workflow on `main` from the Actions tab
-(**Run workflow**) and choosing a channel: `alpha`, `beta` or `stable`. The
+(**Run workflow**) and choosing a channel: `beta` or `stable`. The
 run tests and builds everything like a push to `main`, and its `release` job
 creates the GitHub release as a draft once every other job has passed. Nothing
 is published automatically, so each release can be finished by hand (its
 image added, its notes edited) before it goes out:
 
-- **Alpha:** a draft prerelease, which anyone with write access may publish.
 - **Beta:** a draft prerelease, which an admin publishes.
 - **Stable:** a draft, which an admin publishes.
+
+There used to be an `alpha` channel as well. It's gone, but its tags
+(`0.0.0-alpha.*`) are still there: they sort before the betas, and installed
+alphas still update to newer betas and stable releases.
 
 ### Versions
 
@@ -143,22 +144,21 @@ existing version tags and the pull requests merged since the last stable
 release. Versions are semantic versions, `MAJOR.MINOR.PATCH`:
 
 - **The first stable release** is `1.0.0`, and the releases before it are
-  prereleases of it: `1.0.0-alpha.1`, …, then `1.0.0-beta.1`, … (the earliest
-  alphas were prereleases of `0.0.0`).
+  prereleases of it: `1.0.0-beta.1`, `1.0.0-beta.2`, … (the alphas before
+  them were prereleases of `0.0.0`).
 - **Each stable release after that** is the last one with one part bumped:
   after `1.2.3`, a patch release is `1.2.4`, a minor one `1.3.0` and a major
   one `2.0.0`. Which part is up to the pull requests (see
   [Change types](#change-types)).
-- **Alphas and betas** are prereleases of the version a stable release would
+- **Betas** are prereleases of the version a stable release would
   be: after `1.2.3`, with a new feature merged since, a beta is
   `1.3.0-beta.1`.
 
 A release is never of a version lower than one that already has prereleases:
 once `1.3.0` has a beta, a run that would only bump the patch continues it
 (`1.3.0-beta.2`, then the stable `1.3.0`), while one with a breaking change
-moves on to `2.0.0`. Prerelease numbers count up per channel. Once a version
-has a beta, the run refuses to make an alpha of it, since that would sort
-before the beta. Version tags have no `v` prefix.
+moves on to `2.0.0`. Beta numbers count up per version. Version tags have no
+`v` prefix.
 
 The version only exists in the release run. The workspace `Cargo.toml` on
 `main` stays at `0.0.0`, and each build job of a release run writes the
@@ -198,9 +198,8 @@ for it.
 A release run differs from a push to `main` in these ways:
 
 - **Only from `main`, and only by the right people:** the `version` job fails
-  if the run is on any other branch, or if a beta or stable run was started
-  (or re-run) by anyone but an admin. Anyone with write access may release an
-  alpha. The build and release jobs wait for the `version` job, so nothing is
+  if the run is on any other branch, or if it was started (or re-run) by
+  anyone but an admin. The build and release jobs wait for the `version` job, so nothing is
   built if a check fails. Who may publish is limited separately, by the tag
   rulesets (see [Immutable Release Protections](#immutable-release-protections)).
 - **No caches:** no job restores the pnpm, cargo, apt or Playwright cache, so
@@ -219,8 +218,8 @@ A release run differs from a push to `main` in these ways:
 - **Release job:** runs in every release run that isn't cancelled, and fails
   first thing, naming the jobs, unless every job it waits for passed,
   translations included, so a release is never skipped without an error or
-  made English only. The one exception is `sign-windows`, which may be
-  skipped when the run has Windows signing turned off. Then it downloads the
+  made English only, and never without a signed Windows installer. Then it
+  downloads the
   installers the build jobs uploaded, writes `latest.json`
   (`scripts/updater-manifest.mjs`), which lists the update and signature of
   each platform for the installers' update check, creates a
@@ -240,13 +239,12 @@ as a whole, notes and assets included, so re-running a failed release run is
 safe. The release job refuses to touch a version that is already published or
 tagged.
 
-Alphas and betas are marked as prereleases.
+Betas are marked as prereleases.
 
 ### Release notes
 
 Each release starts with a fixed note in the workflow (that SmartScreen may
-still warn about the signed Windows installer while it builds up reputation,
-or, with Windows signing turned off, that the Windows installer is unsigned),
+still warn about the signed Windows installer while it builds up reputation),
 followed by GitHub's
 [generated release notes](https://docs.github.com/en/repositories/releasing-projects-on-github/automatically-generated-release-notes):
 the pull requests merged since the previous release, grouped by their change
@@ -255,9 +253,9 @@ documentation, dependencies) as configured in
 [`.github/release.yml`](../../.github/release.yml). They start
 from:
 
-- for an alpha or beta, the latest version tag, whatever its channel;
+- for a beta, the latest version tag, whatever its channel;
 - for a stable release, the previous stable release, so its notes include
-  everything its alphas and betas had. The first stable release lets GitHub
+  everything its betas had. The first stable release lets GitHub
   pick.
 
 Edit the notes in a draft before publishing if needed. The title and notes of
@@ -290,8 +288,8 @@ checks.
 The installer finds updates by listing the repository's tags through the
 GitHub API (see [App Updates](backend.md#app-updates)), and a release only
 gets its tag when it's published. So publishing a draft is also what offers it to the installers
-already out there: alphas reach alphas, betas reach alphas and betas, and
-stable releases reach everyone. Each update installs on top of the existing
+already out there: betas reach the alphas and betas, and stable releases
+reach everyone. Each update installs on top of the existing
 installation.
 
 ---
@@ -330,12 +328,8 @@ transparency log, so there are no signing keys to manage or rotate.
 
 1. **Tag protection**: publishing a release creates its tag, so the tag
    rulesets decide who may publish which release:
-   - "Version tags" covers every tag except alpha tags (`*-alpha.*`): only
-     admins may create one, so only admins may publish a beta or stable
-     release, and only admins may move or delete one.
-   - "Alpha tags" covers `*-alpha.*`: anyone with write access may create
-     one, so anyone with write access may publish an alpha, but nobody may
-     move or delete one.
+   - "Version tags" covers every tag: only admins may create one, so only
+     admins may publish a release, and only admins may move or delete one.
 
 2. **Branch protection on main**:
    - Require PR reviews
@@ -345,8 +339,7 @@ transparency log, so there are no signing keys to manage or rotate.
 3. **Release process**:
    - Releases are only made from `main`
    - Every release is created as a draft
-   - Anyone with write access may start and publish an alpha
-   - Betas and stable releases are started and published by admins
+   - Releases are started and published by admins
    - Immutable releases are enabled, so once a release is published, GitHub
      refuses any change to its assets or tag, including from the release job
 
@@ -360,13 +353,8 @@ Anyone with write access can still run a changed copy of the workflow on
 their own branch, so the checks inside the workflow only guard against
 mistakes. What such a run can't do is enforced by GitHub instead: it gets no
 Apple signing secrets (the `release` environment only allows `main`), it
-can't publish a beta or stable release (the "Version tags" ruleset), and its
-installers fail `gh attestation verify --source-ref refs/heads/main`.
-
-Since anyone with write access may create alpha tags, they can also publish
-an alpha release by hand, with any files attached. Its installers would have
-no attestation from `main`, and nothing but an alpha can be released this
-way.
+can't publish a release (the "Version tags" ruleset), and its installers fail
+`gh attestation verify --source-ref refs/heads/main`.
 
 ---
 
@@ -426,15 +414,12 @@ runs the one inside the update.
 
 1. Go to **Actions → CI → Run workflow**, keep the branch at `main`, choose the
    channel, leave the bump at `auto` unless the release should be a larger one
-   than its pull requests call for, and run it. Leave **Sign the Windows installer** checked unless
-   Windows signing is broken (see
-   [Releasing without signing](../windows-signing.md#releasing-without-signing))
+   than its pull requests call for, and run it
 2. CI tests, builds and signs everything and creates the release as a draft;
    the run's summary names the version
 3. Finish the draft: add the release image, review the notes and assets, and
    check that the macOS DMG opens without warnings
-4. Publish it (creates the tag and makes the release immutable): anyone with
-   write access for an alpha, an admin for a beta or stable release. From
+4. An admin publishes it (creates the tag and makes the release immutable). From
    then on, installers on its channel or a less stable one offer it as an
    update
 

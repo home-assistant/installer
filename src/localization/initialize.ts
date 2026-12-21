@@ -143,13 +143,27 @@ export async function initializeLocalization(): Promise<void> {
 // One choice at a time: a catalog that loads slowly must not replace a later
 // choice
 let choosing = Promise.resolve();
+// The last choice, until it is shown
+let pending: string | undefined;
 
-/** Shows the running UI in one of `shippedLanguages()` */
+/**
+ * Shows the running UI in one of `shippedLanguages()`. Choosing the language
+ * it will show, the one shown or the last one chosen while that loads,
+ * changes nothing, so the region the UI started with, like de-AT, stays for
+ * its formats. Choosing the one shown while another loads switches back.
+ */
 export function chooseLanguage(name: string): Promise<void> {
+  if (name === (pending ?? shownLanguage())) return choosing;
+  pending = name;
   choosing = choosing.then(async () => {
-    await detectLanguage([name]);
-    showLanguage();
-    renderAgain(document);
+    try {
+      await detectLanguage([name]);
+      showLanguage();
+      renderAgain(document);
+    } finally {
+      // Unless a later choice came after it
+      if (pending === name) pending = undefined;
+    }
   });
   return choosing;
 }
