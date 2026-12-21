@@ -159,21 +159,58 @@ describe("wizard-shell", () => {
 
   // The first click already moved on, and the second would act on the next
   // step's button in the same place
-  it("takes the second click of a double-click on Back or Next as none", async () => {
+  it("takes the second click of a double-click on Next as none", async () => {
     wizardState.nextStep();
     const el = await fixture<WizardShell>(html`<wizard-shell></wizard-shell>`);
-    const backButton = el.shadowRoot!.querySelector(".header wa-button")!;
     const nextButton = el.shadowRoot!.querySelector(".footer-right wa-button")!;
     const fired: string[] = [];
-    for (const type of ["wizard-back", "wizard-exit", "wizard-next"]) {
-      el.addEventListener(type, () => fired.push(type));
-    }
+    el.addEventListener("wizard-next", () => fired.push("wizard-next"));
 
-    backButton.dispatchEvent(new MouseEvent("click", { detail: 2 }));
     nextButton.dispatchEvent(new MouseEvent("click", { detail: 2 }));
 
     expect(fired).to.deep.equal([]);
     expect(wizardState.getState().currentStepIndex).to.equal(1);
+  });
+
+  // Back goes back a step until the first one, whatever the click count:
+  // someone going back several steps at once clicks fast
+  it("takes every fast click on Back while there is a step before it", async () => {
+    wizardState.nextStep();
+    wizardState.nextStep();
+    const el = await fixture<WizardShell>(html`<wizard-shell></wizard-shell>`);
+    const backButton = el.shadowRoot!.querySelector(".header wa-button")!;
+    const fired: string[] = [];
+    for (const type of ["wizard-back", "wizard-exit"]) {
+      el.addEventListener(type, () => fired.push(type));
+    }
+
+    // The click counts the browser gives one fast series of clicks
+    backButton.dispatchEvent(new MouseEvent("click", { detail: 1 }));
+    backButton.dispatchEvent(new MouseEvent("click", { detail: 2 }));
+
+    expect(fired).to.deep.equal(["wizard-back", "wizard-back"]);
+    expect(wizardState.getState().currentStepIndex).to.equal(0);
+  });
+
+  // On the first step Back leaves the flow, and so drops every choice made
+  // in it. The rest of the clicks that went back to it aren't meant for that.
+  it("leaves the flow only on a click of its own on the first step", async () => {
+    wizardState.nextStep();
+    const el = await fixture<WizardShell>(html`<wizard-shell></wizard-shell>`);
+    const backButton = el.shadowRoot!.querySelector(".header wa-button")!;
+    const fired: string[] = [];
+    for (const type of ["wizard-back", "wizard-exit"]) {
+      el.addEventListener(type, () => fired.push(type));
+    }
+
+    backButton.dispatchEvent(new MouseEvent("click", { detail: 1 }));
+    backButton.dispatchEvent(new MouseEvent("click", { detail: 2 }));
+    backButton.dispatchEvent(new MouseEvent("click", { detail: 3 }));
+    expect(fired).to.deep.equal(["wizard-back"]);
+    expect(wizardState.getState().currentStepIndex).to.equal(0);
+
+    backButton.dispatchEvent(new MouseEvent("click", { detail: 1 }));
+    expect(fired).to.deep.equal(["wizard-back", "wizard-exit"]);
   });
 
   // Next turns into the next step's button in the same place, so a click
