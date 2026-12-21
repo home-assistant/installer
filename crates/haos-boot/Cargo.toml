@@ -1,0 +1,10 @@
+[package]
+name = "haos-boot"
+version.workspace = true
+authors.workspace = true
+license.workspace = true
+edition.workspace = true
+description = "Adds network settings to the boot partition of a Home Assistant OS image or disk"
+
+[dependencies]
+fatfs = { workspace = true }

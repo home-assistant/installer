@@ -410,6 +410,8 @@ for (const colorScheme of ["light", "dark"] as const) {
           );
         }
         await next(page).click();
+        await expect(page.locator("wifi-view")).toBeVisible();
+        await next(page).click();
 
         await expectAccessible(
           page,

@@ -19,6 +19,7 @@ import {
   type InstallerError,
 } from "../../utils/installer-error.js";
 import { throwIfCancelled } from "../../utils/polling.js";
+import { selectedWifi } from "../../utils/wifi.js";
 import { FlashProgressView } from "../flash-progress-view.js";
 
 /**
@@ -55,6 +56,7 @@ export class LiveUsbProgressView extends FlashProgressView {
   protected async _install(signal: AbortSignal) {
     this._reachedDrive = false;
     const selections = wizardState.getState().selections;
+    const wifi = selectedWifi(selections) ?? null;
     const onProgress = (progress: FlashProgress) => this._onProgress(progress);
 
     if (this._usb) {
@@ -65,7 +67,13 @@ export class LiveUsbProgressView extends FlashProgressView {
         );
       }
       const ejected = await this._runStoppable((attempt) =>
-        createLiveUsb(drive.id, expectedDevice(drive), onProgress, attempt)
+        createLiveUsb(
+          drive.id,
+          expectedDevice(drive),
+          wifi,
+          onProgress,
+          attempt
+        )
       );
       throwIfCancelled(signal);
       wizardState.setSelection("driveEjected", ejected);
@@ -75,6 +83,7 @@ export class LiveUsbProgressView extends FlashProgressView {
           selections.liveIsoFolder ?? "",
           selections.liveIsoName ?? "",
           selections.liveIsoOverwrite === true,
+          wifi,
           onProgress,
           attempt
         )

@@ -300,7 +300,7 @@ describe("wizard-steps", () => {
         ...new Set(
           [...MINIPC_STEPS.usb, ...MINIPC_STEPS.iso]
             .map(({ id }) => id)
-            .filter((id) => id !== "method")
+            .filter((id) => id !== "method" && id !== "wifi")
         ),
       ]);
     });
@@ -308,10 +308,23 @@ describe("wizard-steps", () => {
     it("shows its own views only on the USB path", () => {
       expect(liveStep("drive")).to.equal(LIVE_USB_STEPS.drive);
       expect(liveStep("method")).to.equal(WIZARD_STEPS.minipc.method);
+      expect(liveStep("wifi")).to.equal(WIZARD_STEPS.minipc.wifi);
       expect(liveStep("drive", { installMethod: "direct" })).to.equal(
         WIZARD_STEPS.minipc.drive
       );
       expect(wizardStep("minipc", "drive")).to.equal(WIZARD_STEPS.minipc.drive);
+    });
+
+    it("holds Next on Wi-Fi until the network can be used, for a stick and an ISO", () => {
+      for (const liveMedia of ["usb", "iso"] as const) {
+        const ready = (wifi?: WizardSelections["wifi"]) =>
+          liveStep("wifi")!.ready!({ ...usbBoot, liveMedia, wifi });
+        expect(ready(), liveMedia).to.be.true;
+        expect(ready({ ssid: "Home", password: "short" }), liveMedia).to.be
+          .false;
+        expect(ready({ ssid: "Home", password: "12345678" }), liveMedia).to.be
+          .true;
+      }
     });
 
     it("holds Next until the program for the stick is there", () => {

@@ -9,6 +9,7 @@ import { ViewAccessibility } from "../../utils/view-accessibility.js";
 import { DeviceSurvey } from "../../utils/device-discovery.js";
 import { GENERIC_X86_GUIDE_URL } from "../../utils/urls.js";
 import { ejectStep } from "../../utils/drive-selection.js";
+import { selectedWifi } from "../../utils/wifi.js";
 import "@home-assistant/webawesome/dist/components/button/button.js";
 import "../../components/install-success.js";
 
@@ -74,6 +75,7 @@ export class LiveUsbSuccessView extends LitElement {
     const { selections } = this._wizardState;
     const iso = selections.liveMedia === "iso";
     const path = selections.liveIsoPath ?? "";
+    const wifi = selectedWifi(selections);
     const boot = [
       iso
         ? localize("views.live_usb.live_usb_success_view.iso_bios_settings")
@@ -87,6 +89,13 @@ export class LiveUsbSuccessView extends LitElement {
             "views.live_usb.live_usb_success_view.iso_remove_and_restart"
           )
         : localize("views.live_usb.live_usb_success_view.remove_and_restart"),
+      ...(wifi
+        ? [
+            localize("views.live_usb.live_usb_success_view.joins_wifi", {
+              network: wifi.ssid,
+            }),
+          ]
+        : []),
     ];
 
     return html`
