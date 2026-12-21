@@ -4,7 +4,7 @@
 min_version = "2026.9.2"
 
 [tools]
-node = "26.15.0"
+node = "26.15.1"
 # pnpm switches to the packageManager version in package.json, so keep the
 # two the same; Renovate updates them together
 pnpm = "12.29.0"
