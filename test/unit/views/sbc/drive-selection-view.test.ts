@@ -990,6 +990,7 @@ describe("drive-selection-view flash-target filter", () => {
     expect(isEligibleFlashTarget(drive({ size: 15_200_000_000 - 1 }), config))
       .to.be.false;
   });
+    read_only: false,
 
   it("hides a non-removable drive even when large", () => {
     // Enumeration now returns internal disks; they must never be offered.

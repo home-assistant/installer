@@ -85,6 +85,7 @@ fn optional_values_serialize_as_required_nullable_fields() {
             size: 1024,
             device_type: DeviceType::UsbDrive,
             removable: true,
+            read_only: false,
             model: None,
             vendor: None,
             serial: None,

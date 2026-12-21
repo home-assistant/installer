@@ -24,6 +24,7 @@ const makeDrive = (overrides: Partial<BlockDevice> = {}): BlockDevice => ({
   size: 32 * 1000 * 1000 * 1000,
   device_type: "usb_drive",
   removable: true,
+  read_only: false,
   model: "Ultra Fit",
   vendor: "SanDisk",
   serial: "STICK-A",

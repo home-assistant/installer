@@ -281,8 +281,10 @@ fn check_target(lsblk: &LsblkOutput, device_id: &str) -> Result<()> {
 }
 
 pub async fn list_devices() -> Result<Vec<BlockDevice>> {
-    let lsblk = read_devices()?;
+    Ok(block_devices(read_devices()?))
+}
 
+fn block_devices(lsblk: LsblkOutput) -> Vec<BlockDevice> {
     let mut devices = Vec::new();
 
     for dev in lsblk.blockdevices {
@@ -291,13 +293,16 @@ pub async fn list_devices() -> Result<Vec<BlockDevice>> {
             continue;
         }
 
-        // Skip read-only devices
-        if dev.ro == Some(true) || backs_running_system(&dev) {
+        if backs_running_system(&dev) {
             continue;
         }
 
         let is_removable = is_removable(&dev);
         let size = dev.size.unwrap_or(0);
+        // A card reader shows each of its slots as a disk, empty ones included
+        if size == 0 {
+            continue;
+        }
         let volumes = volume_names(&dev);
 
         // Determine device type
@@ -322,6 +327,7 @@ pub async fn list_devices() -> Result<Vec<BlockDevice>> {
             size,
             device_type,
             removable: is_removable,
+            read_only: dev.ro == Some(true),
             model,
             vendor,
             serial: normalize_serial(dev.serial.as_deref()),
@@ -329,7 +335,7 @@ pub async fn list_devices() -> Result<Vec<BlockDevice>> {
         });
     }
 
-    Ok(devices)
+    devices
 }
 
 /// The labels of the disk's mounted filesystems, on the disk itself or
@@ -490,6 +496,30 @@ mod tests {
                 Err(Error::WriteProtected)
             ));
         }
+    }
+
+    #[test]
+    fn lists_a_locked_card_as_read_only_and_skips_empty_reader_slots() {
+        let lsblk: LsblkOutput = serde_json::from_value(serde_json::json!({"blockdevices": [
+            {"name": "sdb", "type": "disk", "size": 0, "rm": true, "ro": false,
+             "hotplug": true, "maj:min": "8:16", "mountpoints": [null]},
+            {"name": "sdc", "type": "disk", "size": 15_978_201_088u64, "rm": true, "ro": true,
+             "hotplug": true, "maj:min": "8:32", "mountpoints": [null]},
+            {"name": "sdd", "type": "disk", "size": 32_000_000_000u64, "rm": true, "ro": false,
+             "hotplug": true, "maj:min": "8:48", "mountpoints": [null]}
+        ]}))
+        .unwrap();
+        let listed: Vec<_> = block_devices(lsblk)
+            .into_iter()
+            .map(|device| (device.id, device.read_only))
+            .collect();
+        assert_eq!(
+            listed,
+            [
+                ("/dev/sdc".to_string(), true),
+                ("/dev/sdd".to_string(), false)
+            ]
+        );
     }
 
     #[test]

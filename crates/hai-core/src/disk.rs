@@ -427,6 +427,7 @@ mod tests {
             size: 32_000_000_000,
             device_type: crate::types::DeviceType::UsbDrive,
             removable,
+            read_only: false,
             model: Some("Ultra".into()),
             vendor: Some("SanDisk".into()),
             serial: None,

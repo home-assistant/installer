@@ -95,9 +95,10 @@ pub trait ReleaseSource {
 
 /// Block-device enumeration and raw image writing.
 ///
-/// On Linux, enumeration excludes read-only disks and disks backing system
-/// mounts, active swap, or active storage. The writer repeats these checks before
-/// unmounting and opening the device. Callers must choose an eligible target
+/// On Linux, enumeration excludes disks without a medium and disks backing
+/// system mounts, active swap, or active storage. The writer repeats the
+/// latter check, and refuses a read-only disk, before unmounting and opening
+/// the device. Callers must choose an eligible target
 /// and capture its identity; real writers re-check that identity, including a
 /// known hardware serial, before writing.
 pub trait DeviceBackend {

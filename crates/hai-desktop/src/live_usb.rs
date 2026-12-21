@@ -793,6 +793,7 @@ mod tests {
             size,
             device_type: hai_core::DeviceType::UsbDrive,
             removable,
+            read_only: false,
             model: Some("Stick".into()),
             vendor: Some("Acme".into()),
             serial: Some("SN-1".into()),

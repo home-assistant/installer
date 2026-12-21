@@ -130,6 +130,7 @@ pub(super) fn list_devices_sync() -> Result<Vec<BlockDevice>> {
             size,
             device_type,
             removable,
+            read_only: false,
             model,
             vendor,
             serial,
