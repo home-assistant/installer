@@ -1645,7 +1645,6 @@ mod tests {
             size: 32_000_000_000,
             device_type: hai_core::DeviceType::UsbDrive,
             removable,
-            read_only: false,
             model: None,
             vendor: None,
             serial: None,

@@ -312,7 +312,6 @@ fn devices_from_list(
             size: disk_info.size,
             device_type,
             removable,
-            read_only: disk_info.writable_media == Some(false),
             model,
             vendor,
             serial: None,
@@ -579,30 +578,9 @@ mod tests {
                 assert_eq!(devices.len(), 1);
                 assert_eq!(devices[0].id, "/dev/disk2");
                 assert_eq!(devices[0].volumes, ["Macintosh HD"]);
-                assert!(!devices[0].read_only);
             } else {
                 assert!(devices.is_empty());
             }
-        }
-    }
-
-    #[test]
-    fn a_locked_card_is_listed_as_read_only() {
-        for (writable, read_only) in [("<false/>", true), ("<true/>", false)] {
-            let list: DiskUtilList =
-                plist::from_bytes(include_bytes!("fixtures/list.plist")).unwrap();
-            let devices = devices_from_list(list, &HashSet::new(), |device| {
-                if device != "disk2" {
-                    return Err(crate::error::Error::DeviceNotFound(device.into()));
-                }
-                let xml = include_str!("fixtures/usb-disk.plist").replace(
-                    "<key>WholeDisk</key>",
-                    &format!("<key>WritableMedia</key>{writable}<key>WholeDisk</key>"),
-                );
-                Ok(plist::from_bytes(xml.as_bytes()).unwrap())
-            });
-            assert_eq!(devices.len(), 1);
-            assert_eq!(devices[0].read_only, read_only, "{writable}");
         }
     }
 

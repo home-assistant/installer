@@ -24,7 +24,6 @@ const makeDrive = (overrides: Partial<BlockDevice> = {}): BlockDevice => ({
   size: 32 * 1000 * 1000 * 1000,
   device_type: "usb_drive",
   removable: true,
-  read_only: false,
   model: "Ultra Fit",
   vendor: "SanDisk",
   serial: "STICK-A",
@@ -103,7 +102,6 @@ describe("drive-selection", () => {
   it("finds only drives the picker would offer", () => {
     for (const hidden of [
       makeDrive({ removable: false }),
-      makeDrive({ read_only: true }),
       makeDrive({ size: 15_200_000_000 - 1 }),
     ]) {
       expect(findDrive([hidden], driveIdentity(hidden), config)).to.be.null;

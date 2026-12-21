@@ -23,9 +23,6 @@ pub struct BlockDevice {
     pub device_type: DeviceType,
     /// Whether this is a removable device
     pub removable: bool,
-    /// Whether the drive refuses writes, like an SD card with its lock switch
-    /// on. Set where listing can tell; elsewhere the write reports it.
-    pub read_only: bool,
     /// Model name if available
     pub model: Option<String>,
     /// Vendor name if available
@@ -644,7 +641,6 @@ mod tests {
             size: 32_000_000_000,
             device_type: DeviceType::UsbDrive,
             removable: true,
-            read_only: false,
             model: Some("Ultra Fit".into()),
             vendor: Some("SanDisk".into()),
             serial: Some("STICK-A".into()),
@@ -703,7 +699,6 @@ mod tests {
             size: 1_000_204_886_016,
             device_type: DeviceType::UsbDrive,
             removable: true,
-            read_only: false,
             model: Some("SNV3S500G".into()),
             vendor: Some("KINGSTON".into()),
             serial: serial.map(Into::into),

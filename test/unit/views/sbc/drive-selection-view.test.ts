@@ -788,30 +788,6 @@ describe("drive-selection-view", () => {
     }
   });
 
-  it("says how to unlock a write-protected drive, and doesn't offer it", async () => {
-    const scan = holdDeviceScan();
-    try {
-      const el = await fixture<DriveSelectionView>(
-        html`<drive-selection-view></drive-selection-view>`
-      );
-      scan.resolve([
-        drive({ id: "locked", read_only: true }),
-        drive({ id: "small", size: 8_000_000_000 }),
-      ]);
-      await waitUntil(() => el.shadowRoot!.querySelector(".no-usable-drive"));
-      expect(
-        el.shadowRoot!.querySelector(".no-usable-drive")!.textContent
-      ).to.contain("slide the lock switch on its side to unlock it");
-      const locked = [...el.shadowRoot!.querySelectorAll("drive-card")].find(
-        (card) => card.value === "locked"
-      )!;
-      expect(locked.disabled).to.be.true;
-      expect(locked.disabledReason).to.equal("Write-protected");
-    } finally {
-      scan.restore();
-    }
-  });
-
   it("says when the board's requirements are unknown", async () => {
     wizardState.setSelection("deviceConfig", undefined);
     const scan = holdDeviceScan();
@@ -990,7 +966,6 @@ function drive(overrides: Partial<BlockDevice> = {}): BlockDevice {
     size: 64_000_000_000,
     device_type: "usb_drive",
     removable: true,
-    read_only: false,
     model: null,
     vendor: null,
     serial: null,

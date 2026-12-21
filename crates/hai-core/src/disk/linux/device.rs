@@ -327,7 +327,6 @@ fn block_devices(lsblk: LsblkOutput) -> Vec<BlockDevice> {
             size,
             device_type,
             removable: is_removable,
-            read_only: dev.ro == Some(true),
             model,
             vendor,
             serial: normalize_serial(dev.serial.as_deref()),
@@ -499,7 +498,7 @@ mod tests {
     }
 
     #[test]
-    fn lists_a_locked_card_as_read_only_and_skips_empty_reader_slots() {
+    fn lists_a_locked_card_and_skips_empty_reader_slots() {
         let lsblk: LsblkOutput = serde_json::from_value(serde_json::json!({"blockdevices": [
             {"name": "sdb", "type": "disk", "size": 0, "rm": true, "ro": false,
              "hotplug": true, "maj:min": "8:16", "mountpoints": [null]},
@@ -511,15 +510,9 @@ mod tests {
         .unwrap();
         let listed: Vec<_> = block_devices(lsblk)
             .into_iter()
-            .map(|device| (device.id, device.read_only))
+            .map(|device| device.id)
             .collect();
-        assert_eq!(
-            listed,
-            [
-                ("/dev/sdc".to_string(), true),
-                ("/dev/sdd".to_string(), false)
-            ]
-        );
+        assert_eq!(listed, ["/dev/sdc", "/dev/sdd"]);
     }
 
     #[test]

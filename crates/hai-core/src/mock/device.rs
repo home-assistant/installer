@@ -14,7 +14,6 @@ fn mock_block_devices() -> Vec<BlockDevice> {
             size: 32_000_000_000, // 32 GB
             device_type: DeviceType::SdCard,
             removable: true,
-            read_only: false,
             model: Some("SanDisk Ultra".to_string()),
             vendor: Some("SanDisk".to_string()),
             serial: Some("MOCK-SD-32".into()),
@@ -26,7 +25,6 @@ fn mock_block_devices() -> Vec<BlockDevice> {
             size: 64_000_000_000, // 64 GB
             device_type: DeviceType::SdCard,
             removable: true,
-            read_only: false,
             model: Some("Samsung EVO Plus".to_string()),
             vendor: Some("Samsung".to_string()),
             serial: None,
@@ -38,7 +36,6 @@ fn mock_block_devices() -> Vec<BlockDevice> {
             size: 128_000_000_000, // 128 GB
             device_type: DeviceType::UsbDrive,
             removable: true,
-            read_only: false,
             model: Some("USB Flash Drive".to_string()),
             vendor: Some("Kingston".to_string()),
             serial: Some("MOCK-USB-128".into()),
@@ -50,7 +47,6 @@ fn mock_block_devices() -> Vec<BlockDevice> {
             size: 256_000_000_000, // 256 GB
             device_type: DeviceType::Ssd,
             removable: true,
-            read_only: false,
             model: Some("Portable SSD T7".to_string()),
             vendor: Some("Samsung".to_string()),
             serial: None,
@@ -62,7 +58,6 @@ fn mock_block_devices() -> Vec<BlockDevice> {
             size: 500_000_000_000, // 500 GB
             device_type: DeviceType::Nvme,
             removable: false,
-            read_only: false,
             model: Some("970 EVO Plus".to_string()),
             vendor: Some("Samsung".to_string()),
             serial: None,
