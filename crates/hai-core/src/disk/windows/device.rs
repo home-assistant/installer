@@ -84,6 +84,7 @@ pub(super) fn list_devices_sync() -> Result<Vec<BlockDevice>> {
         vec![single]
     };
 
+    let mut volumes = super::volumes::volume_names();
     let mut devices = Vec::new();
 
     for disk in disks {
@@ -132,7 +133,7 @@ pub(super) fn list_devices_sync() -> Result<Vec<BlockDevice>> {
             model,
             vendor,
             serial,
-            volumes: Vec::new(),
+            volumes: volumes.remove(&disk.number).unwrap_or_default(),
         });
     }
 

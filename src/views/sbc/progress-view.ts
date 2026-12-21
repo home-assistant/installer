@@ -9,7 +9,10 @@ import { customElement } from "lit/decorators.js";
 import { cancelFlash, flashImage, type FlashStage } from "../../api/index.js";
 import { wizardState } from "../../state/wizard-state.js";
 import { throwIfCancelled } from "../../utils/polling.js";
-import { readDriveSelection } from "../../utils/drive-selection.js";
+import {
+  expectedDevice,
+  readDriveSelection,
+} from "../../utils/drive-selection.js";
 import { selectedWifi } from "../../utils/wifi.js";
 import { findInstaller } from "../../state/ha-hardware.js";
 import { FlashProgressView } from "../flash-progress-view.js";
@@ -63,12 +66,7 @@ export class ProgressView extends FlashProgressView {
           verify: true,
           // The download before the write can take minutes; the backend
           // re-checks this right before writing.
-          expected_device: {
-            size: drive.size,
-            model: drive.model,
-            vendor: drive.vendor,
-            serial: drive.serial,
-          },
+          expected_device: expectedDevice(drive),
           wifi: selectedWifi(selections) ?? null,
         },
         (progress) => this._onProgress(progress),

@@ -111,7 +111,7 @@ jobs:
 
       - name: Install cargo-audit
         if: steps.lock.outputs.audit == 'true'
-        uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2.90.19
+        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
         with:
           tool: cargo-audit@0.23.0
 
@@ -335,7 +335,7 @@ jobs:
 
       - name: Install cargo-shear
         if: runner.os == 'Linux'
-        uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2.90.19
+        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
         with:
           tool: cargo-shear
 
@@ -560,7 +560,7 @@ jobs:
 
       - name: Install cargo-llvm-cov
         if: runner.os == 'Linux'
-        uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2.90.19
+        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
         with:
           tool: cargo-llvm-cov
 
@@ -796,6 +796,10 @@ jobs:
       # Bundles hai-live, the program on the live USB stick. Only release
       # builds use it, so other builds don't need hai-live built first.
       LIVE_USB_CONFIG: crates/hai-desktop/tauri.live-usb.conf.json
+      # With CI=true, Tauri skips the Finder script that lays out the DMG
+      # window, and the DMG opens without its background and icon positions.
+      # The macOS runners have a desktop session the script can run in.
+      TAURI_BUNDLER_DMG_IGNORE_CI: true
     strategy:
       fail-fast: false
       matrix:

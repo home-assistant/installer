@@ -44,7 +44,7 @@ describe("live-usb-progress-view", () => {
 
   it("writes the stick to the selected drive and reports completion", async () => {
     wizardState.setSelection("liveMedia", "usb");
-    storeDriveSelection(MOCK_BLOCK_DEVICES[0]);
+    storeDriveSelection(MOCK_BLOCK_DEVICES[0], []);
     // The stick starts in the catalog the app shows, not in the locale, so it
     // picks the same script
     setLanguage("de-AT");
@@ -64,6 +64,7 @@ describe("live-usb-progress-view", () => {
       model: MOCK_BLOCK_DEVICES[0].model,
       vendor: MOCK_BLOCK_DEVICES[0].vendor,
       serial: MOCK_BLOCK_DEVICES[0].serial,
+      serial_unique: true,
     });
     expect(calls[0].args.language).to.equal("de");
     expect(calls[0].args.wifi).to.equal(null);
@@ -178,7 +179,7 @@ describe("live-usb-progress-view", () => {
 
   it("starts a retry from zero, not from where the failed attempt got", async () => {
     wizardState.setSelection("liveMedia", "usb");
-    storeDriveSelection(MOCK_BLOCK_DEVICES[0]);
+    storeDriveSelection(MOCK_BLOCK_DEVICES[0], []);
     const calls = mockCommands();
     const el = fixtureSync<LiveUsbProgressView>(
       html`<live-usb-progress-view></live-usb-progress-view>`
@@ -210,7 +211,7 @@ describe("live-usb-progress-view", () => {
 
   it("shows a backend error and reports whether it can be retried", async () => {
     wizardState.setSelection("liveMedia", "usb");
-    storeDriveSelection(MOCK_BLOCK_DEVICES[0]);
+    storeDriveSelection(MOCK_BLOCK_DEVICES[0], []);
     const calls = mockCommands();
     const el = fixtureSync<LiveUsbProgressView>(
       html`<live-usb-progress-view></live-usb-progress-view>`
@@ -245,7 +246,7 @@ describe("live-usb-progress-view", () => {
   ] as const) {
     it(`reports whether choosing differently fixes ${code} on the ${media}`, async () => {
       wizardState.setSelection("liveMedia", media);
-      if (media === "usb") storeDriveSelection(MOCK_BLOCK_DEVICES[0]);
+      if (media === "usb") storeDriveSelection(MOCK_BLOCK_DEVICES[0], []);
       const calls = mockCommands();
       const el = fixtureSync<LiveUsbProgressView>(
         html`<live-usb-progress-view></live-usb-progress-view>`
@@ -267,7 +268,7 @@ describe("live-usb-progress-view", () => {
   for (const code of ["permission_denied", "disk_service_unavailable"]) {
     it(`writes the same stick again once ${code} is fixed`, async () => {
       wizardState.setSelection("liveMedia", "usb");
-      storeDriveSelection(MOCK_BLOCK_DEVICES[0]);
+      storeDriveSelection(MOCK_BLOCK_DEVICES[0], []);
       const calls = mockCommands();
       const el = fixtureSync<LiveUsbProgressView>(
         html`<live-usb-progress-view></live-usb-progress-view>`

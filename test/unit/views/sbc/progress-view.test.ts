@@ -23,7 +23,7 @@ import {
 } from "../../tauri-ipc.js";
 
 function mockFlash(haos = MOCK_MANIFEST.devices[0].haos) {
-  storeDriveSelection(MOCK_BLOCK_DEVICES[0]);
+  storeDriveSelection(MOCK_BLOCK_DEVICES[0], []);
   wizardState.setSelection("deviceConfig", haos);
   const attempts: Array<{
     request: FlashRequest;
@@ -133,6 +133,8 @@ describe("progress-view", () => {
         vendor: MOCK_BLOCK_DEVICES[0].vendor,
         // The backend re-checks the hardware serial right before writing
         serial: MOCK_BLOCK_DEVICES[0].serial,
+        // No other drive reported that serial, so it may be followed
+        serial_unique: true,
       },
       wifi: null,
     });
@@ -271,6 +273,10 @@ describe("progress-view", () => {
         await settle();
         expect(showsError(el)).to.be.true;
         expect(errorMessage(el)).to.contain(message);
+        await layout.updateComplete;
+        expect(
+          layout.shadowRoot!.querySelector("h2")!.textContent!.trim()
+        ).to.equal("Installation stopped");
 
         // Stopped is not broken: the same install can start again, as a
         // new attempt that the old stop cannot reach
@@ -548,7 +554,7 @@ describe("progress-view", () => {
       if (missing === "drive") {
         wizardState.setSelection("deviceConfig", MOCK_MANIFEST.devices[0].haos);
       } else {
-        storeDriveSelection(MOCK_BLOCK_DEVICES[0]);
+        storeDriveSelection(MOCK_BLOCK_DEVICES[0], []);
       }
       let calls = 0;
       mockTauriIpc(() => {

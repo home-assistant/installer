@@ -92,7 +92,7 @@ describe("composed text", () => {
   describe("the drive's size and model", () => {
     async function detail() {
       wizardState.startFlow("sbc");
-      storeDriveSelection(MOCK_BLOCK_DEVICES[0]);
+      storeDriveSelection(MOCK_BLOCK_DEVICES[0], MOCK_BLOCK_DEVICES);
       wizardState.setSelections({
         deviceConfig: MOCK_MANIFEST.devices[0].haos,
         driveSize: 32 * 1000 * 1000 * 1000,
@@ -128,7 +128,7 @@ describe("composed text", () => {
 
     it("shows only the size for a drive without a model", async () => {
       wizardState.startFlow("sbc");
-      storeDriveSelection(MOCK_BLOCK_DEVICES[0]);
+      storeDriveSelection(MOCK_BLOCK_DEVICES[0], MOCK_BLOCK_DEVICES);
       wizardState.setSelections({
         deviceConfig: MOCK_MANIFEST.devices[0].haos,
         driveSize: 32 * 1000 * 1000 * 1000,
@@ -144,6 +144,27 @@ describe("composed text", () => {
         .shadowRoot!.querySelectorAll(".summary-row")[1]
         .querySelector(".summary-detail")!;
       expect(line.textContent!.trim()).to.equal("32 GB");
+    });
+
+    it("shows only the size when the drive is named after its model", async () => {
+      wizardState.startFlow("sbc");
+      storeDriveSelection(MOCK_BLOCK_DEVICES[0], MOCK_BLOCK_DEVICES);
+      wizardState.setSelections({
+        deviceConfig: MOCK_MANIFEST.devices[0].haos,
+        driveName: "Generic USB Flash Disk",
+        driveSize: 32 * 1000 * 1000 * 1000,
+        driveVendor: "Generic",
+        driveModel: "USB Flash Disk",
+        driveVolumes: undefined,
+      });
+      mockTauriIpc(() => MOCK_HAOS_RELEASE);
+      const view = fixtureSync(html`<confirmation-view></confirmation-view>`);
+      await settle();
+      const row = view.shadowRoot!.querySelectorAll(".summary-row")[1];
+      expect(
+        row.querySelector(".summary-detail")!.textContent!.trim()
+      ).to.equal("32 GB");
+      expect(row.textContent).to.contain("Generic USB Flash Disk");
     });
   });
 

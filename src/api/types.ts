@@ -139,7 +139,14 @@ wifi?: WifiConfig | null, };
 
 export type WifiConfig = { ssid: string, password: string, };
 
-export type ExpectedDevice = { size?: number | null, model?: string | null, vendor?: string | null, serial?: string | null, };
+export type ExpectedDevice = { size?: number | null, model?: string | null, vendor?: string | null, serial?: string | null,
+/**
+ * No other attached drive reported `serial` when the user selected this
+ * one. A drive is followed to another path only then: a twin attached
+ * at the time could otherwise be taken for it once the selected drive
+ * is gone. Omitted means it wasn't, so the drive is never followed.
+ */
+serial_unique: boolean, };
 
 export type HaosRelease = {
 /**
@@ -357,7 +364,12 @@ name: string,
 /**
  * Path to the VM bundle
  */
-path: string | null, };
+path: string | null,
+/**
+ * Whether the VM's bridged network goes over Wi-Fi, where some networks
+ * give it no address. `None` when macOS didn't say.
+ */
+bridged_over_wifi: boolean | null, };
 
 export type UtmStatus = {
 /**
@@ -391,7 +403,12 @@ status: string,
 /**
  * The VM's IP address, if known.
  */
-ip_address: string | null, };
+ip_address: string | null,
+/**
+ * The guest is up and listed its addresses, but none other devices can
+ * reach: it got no address from the network. Only UTM reports this.
+ */
+no_network_address: boolean, };
 
 export type HaSetupStatus = {
 /**

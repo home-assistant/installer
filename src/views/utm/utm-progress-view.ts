@@ -16,7 +16,7 @@ import {
 } from "../../api/commands.js";
 import type { FlashProgress, UtmVmConfig } from "../../api/types.js";
 import { utmVmConfig } from "../../state/vm-defaults.js";
-import { throwIfCancelled } from "../../utils/polling.js";
+import { PollTimeoutError, throwIfCancelled } from "../../utils/polling.js";
 import { VmProgressView } from "../vm-progress-view.js";
 
 /** The image download, then UTM making and starting the VM */
@@ -43,6 +43,25 @@ const STOPPED = {
   retryable: true,
   details: {},
 };
+
+/**
+ * The error for a wait that ran out while the guest, up and answering, had
+ * no address on the network: on Wi-Fi, a sign the network drops the bridged
+ * VM's DHCP. Waiting longer doesn't help there, changing the network does.
+ */
+function noNetworkAddress(
+  error: unknown,
+  lastStatus: VmStatusInfo | undefined
+): unknown {
+  return error instanceof PollTimeoutError && lastStatus?.no_network_address
+    ? {
+        code: "no_network_address",
+        message: localize("views.utm.utm_progress_view.no_network_address"),
+        retryable: true,
+        details: {},
+      }
+    : error;
+}
 
 /** VM statuses that mean the VM does not need to be started again */
 const RUNNING_VM_STATUSES = ["started", "running", "starting", "resuming"];
@@ -132,9 +151,14 @@ export class UtmProgressView extends VmProgressView<UtmStage> {
 
       const startedVmId = vmId;
       const app = "UTM";
+      // The answer last asked for, which can tell why no address came
+      let lastStatus: VmStatusInfo | undefined;
       await this._waitForHomeAssistant(
         {
-          address: async () => (await getUtmVmStatus(startedVmId)).ip_address,
+          address: async () => {
+            lastStatus = await getUtmVmStatus(startedVmId);
+            return lastStatus.ip_address;
+          },
           stopOn: failsEveryTime,
           messages: {
             noAddress: localize("common.vm.no_ip_address", { app }),
@@ -148,7 +172,10 @@ export class UtmProgressView extends VmProgressView<UtmStage> {
           },
         },
         signal
-      );
+      ).catch((error: unknown) => {
+        // Once there is an address, a later wait that runs out isn't about it
+        throw noNetworkAddress(error, lastStatus);
+      });
     } finally {
       // Not awaited, so it doesn't hold up the result. An image UTM imported
       // is no longer the backend's to delete.

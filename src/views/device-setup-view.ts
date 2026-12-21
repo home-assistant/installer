@@ -33,10 +33,11 @@ import "@home-assistant/webawesome/dist/components/details/details.js";
 import "../components/install-progress.js";
 
 /**
- * When looking for the device takes longer than usual: Home Assistant OS
- * takes a few minutes to start the first time.
+ * When looking for the device takes longer than usual. It counts from when
+ * this step shows, before the storage is back in the device and it is on,
+ * and Home Assistant OS then takes 5 to 6 minutes to start the first time.
  */
-const SLOW_SEARCH_MS = 5 * 60 * 1000;
+const SLOW_SEARCH_MS = 8 * 60 * 1000;
 
 /**
  * The waits it shows. Home Assistant answering where the device turned up

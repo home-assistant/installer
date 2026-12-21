@@ -257,7 +257,7 @@ test("stopping a USB stick asks first and can be tried again", async ({
 
   await cancel.click();
   await stopDialog.getByRole("button", { name: "Stop installation" }).click();
-  await expect(progress).toContainText("Stopped.");
+  await expect(progress).toContainText("Installation stopped");
   await page.getByRole("button", { name: "Try again", exact: true }).click();
   await expect(page.locator("live-usb-success-view")).toContainText(
     "Your USB stick is ready",
@@ -280,7 +280,7 @@ test("stopping an ISO says nothing was saved", async ({ page }) => {
   await expect(stopDialog).toContainText("The ISO file won't be saved.");
   await stopDialog.getByRole("button", { name: "Stop installation" }).click();
   await expect(page.locator("live-usb-progress-view")).toContainText(
-    "Stopped. No ISO file was saved."
+    "No ISO file was saved."
   );
 });
 

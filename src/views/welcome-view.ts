@@ -233,7 +233,7 @@ export class WelcomeView extends LitElement {
       .instance-logo {
         flex-shrink: 0;
         --mdc-icon-size: 28px;
-        color: var(--ha-primary-color);
+        color: #18bcf2;
       }
 
       .instance-text {
