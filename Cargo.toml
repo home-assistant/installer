@@ -13,7 +13,7 @@ edition = "2021"
 hai-core = { path = "crates/hai-core" }
 
 # Async runtime
-tokio = { version = "=1.54.2", features = ["time", "fs", "io-util", "rt", "macros"] }
+tokio = { version = "=1.55.0", features = ["time", "fs", "io-util", "rt", "macros"] }
 tokio-util = { version = "=0.7.20", features = ["io"] }
 
 # Serialization
@@ -21,7 +21,7 @@ serde = { version = "=1.0.230", features = ["derive"] }
 serde_json = "=1.0.157"
 
 # Error handling
-thiserror = "=2.0.21"
+thiserror = "=2.0.24"
 
 # HTTP client
 reqwest = { version = "=0.13.5", features = ["stream", "json", "multipart", "form"] }
@@ -85,14 +85,14 @@ ts-rs = "=12.0.1"
 
 # macOS specific
 core-foundation = "=0.10.1"
-plist = "=1.10.5"
+plist = "=1.11.0"
 security-framework = "=3.7.0"
-rustix = { version = "=1.1.6", features = ["fs", "net"] }
+rustix = { version = "=1.1.7", features = ["fs", "net"] }
 
 # Linux specific
-zbus = { version = "=6.7.0", default-features = false, features = ["proxy", "tokio"] }
+zbus = { version = "=6.8.0", default-features = false, features = ["proxy", "tokio"] }
 glib = "=0.22.11"
-libc = "=0.2.191"
+libc = "=0.2.192"
 
 # Windows specific
 windows-sys = { version = "=0.101.0", features = [
