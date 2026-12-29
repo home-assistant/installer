@@ -38,3 +38,14 @@ allowBuilds:
 overrides:
   glob: 15.0.8
   minimatch: 11.0.18
+  # Its dependents still ask for the vulnerable major version. Remove once
+  # `pnpm audit` passes without it
+  parse5@7: 8.1.1
+
+# Only accept an advisory that has no fixed release yet, with a comment on why
+# it can't hurt us
+audit:
+  ignore:
+    # koa trusts a malformed Host header. It only serves the unit tests, and
+    # 3.3.1, which the advisory leaves out, still does it
+    - GHSA-hmmp-q352-cg4j
