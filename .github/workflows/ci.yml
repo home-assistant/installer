@@ -70,8 +70,7 @@ jobs:
           cache: false
           install: false
 
-      # Only accept an advisory that has no fixed release yet, with an
-      # `--ignore <GHSA ID>` here and a comment on why it can't hurt us
+      # Accepted advisories are listed in pnpm-workspace.yaml
       - name: Audit frontend dependencies
         run: pnpm audit
 
