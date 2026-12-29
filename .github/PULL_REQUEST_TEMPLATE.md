@@ -4,8 +4,8 @@
 
 ## Type of Change
 
-<!-- Tick the matching box. A maintainer adds its label (bugfix, new-feature,
-breaking-change, code-quality or documentation). A breaking change bumps
+<!-- Tick every matching box. The bot adds the labels (bugfix, new-feature,
+breaking-change, documentation, code-quality or ci). A breaking change bumps
 the major version of the next release, a new feature the minor one, and
 anything else the patch. -->
 

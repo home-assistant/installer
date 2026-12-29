@@ -177,15 +177,15 @@ since the last stable release (`scripts/release-bump.mjs`):
 | `bugfix`          | Bug fix                    | patch |
 | `code-quality`    | Code quality (refactoring) | patch |
 | `documentation`   | Documentation update       | patch |
+| `ci`              | CI/CD changes              | patch |
 | `dependencies`    | none (Renovate adds it)    | patch |
 
 The largest bump among those pull requests wins. Anything else is a patch,
 including a pull request without a label and a commit on `main` without a pull
 request, so a breaking change or new feature has to be labelled before the
-release. Contributors tick the matching box in the pull request template, and
-a maintainer adds the label, since only people with triage access can. CI/CD
-changes have no label of their own. The labels also group the release notes
-(see [Release notes](#release-notes)).
+release. Contributors tick the matching boxes in the pull request template, and
+the Home Assistant bot keeps the labels in sync with them. The labels also
+group the release notes (see [Release notes](#release-notes)).
 
 The release run's `bump` input defaults to `auto`. Choosing `patch`, `minor`
 or `major` there only counts if it's larger than what the pull requests call
