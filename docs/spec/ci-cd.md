@@ -249,7 +249,7 @@ followed by GitHub's
 [generated release notes](https://docs.github.com/en/repositories/releasing-projects-on-github/automatically-generated-release-notes):
 the pull requests merged since the previous release, grouped by their change
 type labels (breaking changes, new features, bug fixes, other changes,
-documentation, dependencies) as configured in
+documentation, CI/CD, dependencies) as configured in
 [`.github/release.yml`](../../.github/release.yml). They start
 from:
 
