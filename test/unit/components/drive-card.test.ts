@@ -1,4 +1,10 @@
-import { expect, fixture, fixtureSync, html } from "@open-wc/testing";
+import {
+  expect,
+  fixture,
+  fixtureSync,
+  html,
+  waitUntil,
+} from "@open-wc/testing";
 import "@home-assistant/webawesome/dist/components/radio-group/radio-group.js";
 import "../../../src/components/drive-card.js";
 import type { DriveCard } from "../../../src/components/drive-card.js";
@@ -58,6 +64,24 @@ describe("drive-card", () => {
       }
     });
   }
+
+  it("shows a lock that says how to unlock a write-protected drive", async () => {
+    const el = await fixture<DriveCard>(html`
+      <drive-card name="Test" disabled write-protected></drive-card>
+    `);
+    const lock = el.shadowRoot!.querySelector(".lock")!;
+    expect(getComputedStyle(lock).pointerEvents).to.equal("auto");
+    const tooltip = lock.querySelector("wa-tooltip")!;
+    expect(tooltip.textContent).to.contain("slide the lock switch");
+    expect(tooltip.open).to.be.false;
+    lock.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+    await waitUntil(() => tooltip.open);
+    expect(lock.getAttribute("aria-label")).to.equal("Write-protected");
+
+    el.writeProtected = false;
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector(".lock")).to.not.exist;
+  });
 
   it("renders with formatted size", async () => {
     const el = await fixture<DriveCard>(html`

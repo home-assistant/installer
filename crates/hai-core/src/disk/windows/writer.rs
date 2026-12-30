@@ -160,6 +160,12 @@ fn ensure_media_writable(device: &File) -> Result<()> {
     }
 }
 
+/// Whether the drive says it is write-protected. The probe needs no read or
+/// write access to `device`.
+pub(super) fn is_media_write_protected(device: &File) -> bool {
+    matches!(ensure_media_writable(device), Err(Error::WriteProtected))
+}
+
 fn parse_disk_number(device_id: &str) -> Result<u32> {
     device_id
         .strip_prefix("\\\\.\\PhysicalDrive")
@@ -176,6 +182,7 @@ mod tests {
     fn test_ensure_media_writable_lets_a_non_disk_through() {
         let file = tempfile::NamedTempFile::new().unwrap();
         assert!(ensure_media_writable(file.as_file()).is_ok());
+        assert!(!is_media_write_protected(file.as_file()));
     }
 
     #[test]

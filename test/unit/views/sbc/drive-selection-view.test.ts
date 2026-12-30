@@ -788,6 +788,45 @@ describe("drive-selection-view", () => {
     }
   });
 
+  it("locks a write-protected drive, without a notice above the list", async () => {
+    const scan = holdDeviceScan();
+    try {
+      const el = await fixture<DriveSelectionView>(
+        html`<drive-selection-view></drive-selection-view>`
+      );
+      scan.resolve([
+        drive({ id: "locked", read_only: true }),
+        drive({ id: "small", size: 8_000_000_000 }),
+      ]);
+      await waitUntil(() => el.shadowRoot!.querySelector("drive-card"));
+      expect(el.shadowRoot!.querySelector(".no-usable-drive")).to.not.exist;
+      const locked = [...el.shadowRoot!.querySelectorAll("drive-card")].find(
+        (card) => card.value === "locked"
+      )!;
+      expect(locked.disabled).to.be.true;
+      expect(locked.writeProtected).to.be.true;
+    } finally {
+      scan.restore();
+    }
+  });
+
+  it("names the size, not the lock, for a write-protected drive that is too small", async () => {
+    const scan = holdDeviceScan();
+    try {
+      const el = await fixture<DriveSelectionView>(
+        html`<drive-selection-view></drive-selection-view>`
+      );
+      scan.resolve([drive({ size: 8_000_000_000, read_only: true })]);
+      await waitUntil(() => el.shadowRoot!.querySelector("drive-card"));
+      const card = el.shadowRoot!.querySelector("drive-card")!;
+      expect(card.disabled).to.be.true;
+      expect(card.writeProtected).to.be.false;
+      expect(card.disabledReason).to.contain("Minimum");
+    } finally {
+      scan.restore();
+    }
+  });
+
   it("says when the board's requirements are unknown", async () => {
     wizardState.setSelection("deviceConfig", undefined);
     const scan = holdDeviceScan();
@@ -966,6 +1005,7 @@ function drive(overrides: Partial<BlockDevice> = {}): BlockDevice {
     size: 64_000_000_000,
     device_type: "usb_drive",
     removable: true,
+    read_only: false,
     model: null,
     vendor: null,
     serial: null,
