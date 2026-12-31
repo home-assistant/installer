@@ -144,7 +144,7 @@ test("Enter in the ISO location checks it, and goes on once it can be used", asy
   await name.fill("");
   await name.press("Enter");
   await expect(name).toBeFocused();
-  await expect(page.locator("live-usb-summary-view")).toHaveCount(0);
+  await expect(page.locator("wifi-view")).toHaveCount(0);
 
   // The check Next runs first says what is wrong, and the step stays
   await name.fill("sub/stick.iso");
@@ -152,11 +152,9 @@ test("Enter in the ISO location checks it, and goes on once it can be used", asy
   await expect(location).toContainText(
     "Enter a file name without folder separators."
   );
-  await expect(page.locator("live-usb-summary-view")).toHaveCount(0);
+  await expect(page.locator("wifi-view")).toHaveCount(0);
 
   await name.fill("my-stick.iso");
   await name.press("Enter");
-  await expect(page.locator("live-usb-summary-view")).toContainText(
-    "my-stick.iso"
-  );
+  await expect(page.locator("wifi-view")).toBeVisible();
 });

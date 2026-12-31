@@ -2,7 +2,7 @@ import { invoke, Channel } from "@tauri-apps/api/core";
 import { shownLanguage } from "../localization/initialize.js";
 import { mockDelay } from "./mock-delay.js";
 import { failMockOperation } from "./mock-failures.js";
-import type { ExpectedDevice, FlashProgress } from "./types.js";
+import type { ExpectedDevice, FlashProgress, WifiConfig } from "./types.js";
 
 /** Same rule as commands.ts: browser-only mocks exist in development builds only. */
 const MOCK_ALLOWED = import.meta.env.DEV;
@@ -28,13 +28,14 @@ export async function getLiveUsbStatus(): Promise<LiveUsbStatus> {
 
 /**
  * Build the bootable stick and write it to `deviceId`, with verification.
- * The stick starts in the app's language. Resolves to whether the stick was
- * ejected. `attempt` names this run, so `cancelLiveUsb` can never stop
- * another.
+ * The stick starts in the app's language, and what it installs joins
+ * `wifi`. Resolves to whether the stick was ejected. `attempt` names this
+ * run, so `cancelLiveUsb` can never stop another.
  */
 export async function createLiveUsb(
   deviceId: string,
   expectedDevice: ExpectedDevice,
+  wifi: WifiConfig | null,
   onProgress: (progress: FlashProgress) => void,
   attempt: string
 ): Promise<boolean> {
@@ -52,6 +53,7 @@ export async function createLiveUsb(
     deviceId,
     expectedDevice,
     language: shownLanguage(),
+    wifi,
     attempt,
     progressChannel: channel,
   });
@@ -59,12 +61,13 @@ export async function createLiveUsb(
 
 /**
  * Build the ISO and save it as `folder/fileName`. It starts in the app's
- * language. Resolves to the saved path.
+ * language, and what it installs joins `wifi`. Resolves to the saved path.
  */
 export async function saveLiveIso(
   folder: string,
   fileName: string,
   overwrite: boolean,
+  wifi: WifiConfig | null,
   onProgress: (progress: FlashProgress) => void,
   attempt: string
 ): Promise<string> {
@@ -79,6 +82,7 @@ export async function saveLiveIso(
     fileName,
     overwrite,
     language: shownLanguage(),
+    wifi,
     attempt,
     progressChannel: channel,
   });

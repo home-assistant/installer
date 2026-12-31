@@ -9,7 +9,9 @@ use std::sync::OnceLock;
 
 #[cfg(not(feature = "mock"))]
 use hai_core::DeviceBackend;
-use hai_core::{BlockDevice, ExpectedDevice, FlashProgress, FlashStage, ProgressCallback};
+use hai_core::{
+    BlockDevice, ExpectedDevice, FlashProgress, FlashStage, ProgressCallback, WifiConfig,
+};
 use serde::Serialize;
 use tauri::ipc::Channel;
 
@@ -41,13 +43,14 @@ pub async fn live_usb_status() -> LiveUsbStatus {
 
 /// Downloads Alpine and HAOS (or reuses the cache), builds the stick image and writes it to
 /// the removable drive `device_id` with read-back verification. The stick starts in
-/// `language`, the app's BCP 47 tag. Returns whether the stick was ejected.
-/// `cancel_flash(attempt)` stops it.
+/// `language`, the app's BCP 47 tag, and what it installs joins `wifi`. Returns whether the
+/// stick was ejected. `cancel_flash(attempt)` stops it.
 #[tauri::command]
 pub async fn create_live_usb(
     device_id: String,
     expected_device: ExpectedDevice,
     language: String,
+    wifi: Option<WifiConfig>,
     attempt: String,
     progress_channel: Channel<FlashProgress>,
     state: tauri::State<'_, FlashState>,
@@ -58,22 +61,30 @@ pub async fn create_live_usb(
             let _awake = keep_awake("Creating a Home Assistant USB stick").await;
             let callback =
                 TauriProgressCallback::new(&progress_channel, "live_usb").cancellable(cancelled);
-            let result =
-                run_create_live_usb(&device_id, &expected_device, &language, &callback).await;
+            let result = run_create_live_usb(
+                &device_id,
+                &expected_device,
+                &language,
+                wifi.as_ref(),
+                &callback,
+            )
+            .await;
             callback.operation.finish(result)
         })
         .await
 }
 
 /// Builds the ISO and saves it as `folder/file_name`, replacing an existing file only
-/// with `overwrite`. It starts in `language`, the app's BCP 47 tag. Returns the saved path.
-/// `cancel_flash(attempt)` stops it.
+/// with `overwrite`. It starts in `language`, the app's BCP 47 tag, and what it installs joins
+/// `wifi`. Returns the saved path. `cancel_flash(attempt)` stops it.
 #[tauri::command]
+#[allow(clippy::too_many_arguments)]
 pub async fn save_live_iso(
     folder: String,
     file_name: String,
     overwrite: bool,
     language: String,
+    wifi: Option<WifiConfig>,
     attempt: String,
     progress_channel: Channel<FlashProgress>,
     state: tauri::State<'_, FlashState>,
@@ -89,6 +100,7 @@ pub async fn save_live_iso(
                 &file_name,
                 overwrite,
                 &language,
+                wifi.as_ref(),
                 &callback,
             )
             .await;
@@ -150,6 +162,7 @@ async fn run_create_live_usb<P: ProgressCallback>(
     device_id: &str,
     expected: &ExpectedDevice,
     language: &str,
+    wifi: Option<&WifiConfig>,
     callback: &P,
 ) -> Result<bool, CommandError> {
     // Same order as the regular flash: no download when the write can't happen anyway.
@@ -157,7 +170,8 @@ async fn run_create_live_usb<P: ProgressCallback>(
         .check_write_privileges()
         .map_err(CommandError::from)?;
     let hai_live = find_hai_live().ok_or_else(hai_live_missing)?;
-    let contents = hai_core::live_usb::prepare(&Backend, &hai_live, language, callback).await?;
+    let contents =
+        hai_core::live_usb::prepare(&Backend, &hai_live, language, wifi, callback).await?;
     check_cancelled(callback)?;
 
     report(
@@ -254,6 +268,7 @@ async fn run_create_live_usb<P: ProgressCallback>(
     _device_id: &str,
     _expected: &ExpectedDevice,
     _language: &str,
+    _wifi: Option<&WifiConfig>,
     callback: &P,
 ) -> Result<bool, CommandError> {
     for stage in [
@@ -273,12 +288,13 @@ async fn run_save_live_iso<P: ProgressCallback>(
     file_name: &str,
     overwrite: bool,
     language: &str,
+    wifi: Option<&WifiConfig>,
     callback: &P,
 ) -> Result<PathBuf, CommandError> {
     let target = iso_target(folder, file_name, overwrite)?;
     #[cfg(feature = "mock")]
     {
-        let _ = language;
+        let _ = (language, wifi);
         for stage in [FlashStage::Downloading, FlashStage::Extracting] {
             mock::simulate(callback, stage).await?;
         }
@@ -292,7 +308,8 @@ async fn run_save_live_iso<P: ProgressCallback>(
         let temp = tempfile::Builder::new()
             .prefix(".hai-live-")
             .tempdir_in(folder)?;
-        let contents = hai_core::live_usb::prepare(&Backend, &hai_live, language, callback).await?;
+        let contents =
+            hai_core::live_usb::prepare(&Backend, &hai_live, language, wifi, callback).await?;
         check_cancelled(callback)?;
 
         report(callback, FlashStage::Extracting, "Building the ISO...");
@@ -301,6 +318,16 @@ async fn run_save_live_iso<P: ProgressCallback>(
             hai_core::live_usb::write_iso(&contents, &out_dir, stop)
         })
         .await?;
+        // It holds the Wi-Fi password, so it's for this user only where the folder allows
+        // that. SMB shares and drives mounted for another user refuse the change.
+        #[cfg(unix)]
+        if wifi.is_some() {
+            use std::os::unix::fs::PermissionsExt;
+            let owner_only = std::fs::Permissions::from_mode(0o600);
+            if std::fs::set_permissions(&built, owner_only).is_err() {
+                crate::diagnostics::warning("iso_kept_folder_permissions");
+            }
+        }
         // hai-core picks its own name; building in a temporary folder means an existing
         // file with that name next to the target is never overwritten.
         iso_target(folder, file_name, overwrite)?;

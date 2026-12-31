@@ -307,6 +307,7 @@ function liveUsbSteps(target: WizardStep): WizardStep[] {
       localize("state.wizard_state.installation_method")
     ),
     target,
+    localizedStep("wifi", () => localize("state.wizard_state.wifi")),
     localizedStep("confirm", () => localize("common.confirm")),
     localizedStep("flash", () => localize("common.create")),
     ...DEVICE_STEPS,

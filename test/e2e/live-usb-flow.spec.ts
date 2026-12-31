@@ -50,9 +50,17 @@ test("writes a bootable USB stick", async ({ page }) => {
   await shot("usb-stick");
   await next(page);
 
+  const wifi = page.locator("wifi-view");
+  await wifi.locator('wa-switch [part="control"]').click();
+  await wifi.locator("#wifi-ssid").fill("Home");
+  await wifi.locator("#wifi-password").fill("12345678");
+  await shot("wifi");
+  await next(page);
+
   const summary = page.locator("live-usb-summary-view");
   await expect(summary).toContainText("Ready to create");
   await expect(summary).toContainText("will be erased");
+  await expect(summary).toContainText("Home");
   await shot("summary");
   await next(page, "Create");
   const erase = page.getByRole("button", {
@@ -78,6 +86,9 @@ test("writes a bootable USB stick", async ({ page }) => {
   await expect(page.locator("live-usb-success-view")).toContainText(
     "remove the USB stick and restart"
   );
+  await expect(page.locator("live-usb-success-view")).toContainText(
+    "joins the Wi-Fi network Home"
+  );
   await finishDeviceSteps(page, shot);
 });
 
@@ -101,6 +112,9 @@ test("saves an ISO file without the erase confirmation", async ({ page }) => {
   ).toBeDisabled();
   await location.getByLabel("File name").fill("my-stick.iso");
   await shot("save-location");
+  await next(page);
+  // Without Wi-Fi
+  await expect(page.locator("wifi-view")).toBeVisible();
   await next(page);
 
   await expect(page.locator("live-usb-summary-view")).toContainText(
@@ -144,6 +158,8 @@ test("asks before replacing an existing ISO file", async ({ page }) => {
 
   await next(page);
   await dialog.getByRole("button", { name: "Replace" }).click();
+  await expect(page.locator("wifi-view")).toBeVisible();
+  await next(page);
   await expect(page.locator("live-usb-summary-view")).toContainText(
     "Replaces the existing file."
   );
@@ -164,6 +180,8 @@ function nextButton(page: Page) {
 async function startUsbWrite(page: Page) {
   await chooseMedia(page, "USB stick");
   await page.locator("drive-selection-view").getByRole("radio").first().click();
+  await next(page);
+  await expect(page.locator("wifi-view")).toBeVisible();
   await next(page);
   await next(page, "Create");
   await page
@@ -251,6 +269,8 @@ test("stopping an ISO says nothing was saved", async ({ page }) => {
   await openMediaChoice(page);
   await chooseMedia(page, "ISO file");
   await next(page);
+  await expect(page.locator("wifi-view")).toBeVisible();
+  await next(page);
   await setMockDelayScale(page, 1);
   await next(page, "Create");
   await expect(page.locator("live-usb-progress-view")).toBeVisible();
@@ -293,10 +313,10 @@ test("a bad save location is shown before anything starts", async ({
   await expect(location).toContainText(
     "Enter a file name without folder separators."
   );
-  await expect(page.locator("live-usb-summary-view")).toHaveCount(0);
+  await expect(page.locator("wifi-view")).toHaveCount(0);
 
   await location.getByLabel("File name").fill("stick.iso");
   await expect(location).not.toContainText("folder separators");
   await next(page);
-  await expect(page.locator("live-usb-summary-view")).toBeVisible();
+  await expect(page.locator("wifi-view")).toBeVisible();
 });

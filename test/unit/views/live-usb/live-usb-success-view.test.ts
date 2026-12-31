@@ -109,6 +109,33 @@ describe("live-usb-success-view", () => {
     }
   });
 
+  it("names the Wi-Fi network it joins after the restart", async () => {
+    for (const media of ["usb", "iso"] as const) {
+      wizardState.startFlow("minipc");
+      wizardState.setSelections({
+        installMethod: "usb-boot",
+        liveMedia: media,
+        // The password is cleared once the stick or ISO is made
+        wifi: { ssid: "Home", password: "" },
+      });
+      const view = fixtureSync<LiveUsbSuccessView>(
+        html`<live-usb-success-view></live-usb-success-view>`
+      );
+      await view.updateComplete;
+      const layout = view.shadowRoot!.querySelector("install-success")!;
+      await layout.updateComplete;
+
+      const steps = [...layout.shadowRoot!.querySelectorAll(".step-text")].map(
+        (step) => step.textContent!
+      );
+      expect(steps[steps.length - 1], media).to.contain(
+        "joins the Wi-Fi network Home"
+      );
+      view.remove();
+      wizardState.reset();
+    }
+  });
+
   it("says so when the folder can't be shown", async () => {
     wizardState.startFlow("minipc");
     wizardState.setSelection("liveMedia", "iso");

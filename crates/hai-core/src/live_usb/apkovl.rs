@@ -14,10 +14,11 @@ pub const APKOVL_NAME: &str = "hai.apkovl.tar.gz";
 
 const INITTAB: &str = include_str!("inittab");
 
-/// Returns the apkovl as gzipped tar bytes, with `hai_live` as `/usr/local/bin/hai-live` and
-/// `language` (a BCP 47 tag, canonicalised) as `/etc/hai-live/language`. Without that file
-/// `hai-live` starts in English, so a tag that can't be one is left out.
-pub fn build(hai_live: &[u8], language: &str) -> Result<Vec<u8>> {
+/// Returns the apkovl as gzipped tar bytes, with `hai_live` as `/usr/local/bin/hai-live`,
+/// `language` (a BCP 47 tag, canonicalised) as `/etc/hai-live/language` and `network`, a
+/// NetworkManager keyfile for the installed system, as `/etc/hai-live/wifi.nmconnection`.
+/// Without a language file `hai-live` starts in English, so a tag that can't be one is left out.
+pub fn build(hai_live: &[u8], language: &str, network: Option<&[u8]>) -> Result<Vec<u8>> {
     let mut tar = tar::Builder::new(GzEncoder::new(Vec::new(), Compression::default()));
 
     for dir in ["etc", "usr", "usr/local", "usr/local/bin"] {
@@ -52,14 +53,27 @@ pub fn build(hai_live: &[u8], language: &str) -> Result<Vec<u8>> {
         0o755,
         hai_live,
     )?;
-    if let Ok(language) = LanguageIdentifier::try_from_str(language) {
+    let language = LanguageIdentifier::try_from_str(language).ok();
+    if language.is_some() || network.is_some() {
         append(&mut tar, "etc/hai-live", EntryType::Directory, 0o755, b"")?;
+    }
+    if let Some(language) = language {
         append(
             &mut tar,
             "etc/hai-live/language",
             EntryType::Regular,
             0o644,
             format!("{language}\n").as_bytes(),
+        )?;
+    }
+    // It holds the Wi-Fi password
+    if let Some(network) = network {
+        append(
+            &mut tar,
+            "etc/hai-live/wifi.nmconnection",
+            EntryType::Regular,
+            0o600,
+            network,
         )?;
     }
 
@@ -112,7 +126,7 @@ mod tests {
 
     #[test]
     fn contains_autostart_and_executable_hai_live() {
-        let all = entries(&build(b"\x7fELF fake", "en").unwrap());
+        let all = entries(&build(b"\x7fELF fake", "en", None).unwrap());
         let find = |name: &str| all.iter().find(|(path, ..)| path == name).unwrap();
 
         let (_, mode, data) = find("usr/local/bin/hai-live");
@@ -129,7 +143,7 @@ mod tests {
 
     #[test]
     fn holds_the_language_hai_live_starts_in() {
-        let all = entries(&build(b"\x7fELF fake", "de-AT").unwrap());
+        let all = entries(&build(b"\x7fELF fake", "de-AT", None).unwrap());
         let find = |name: &str| all.iter().find(|(path, ..)| path == name).unwrap();
 
         let (_, mode, _) = find("etc/hai-live");
@@ -137,6 +151,23 @@ mod tests {
         let (_, mode, data) = find("etc/hai-live/language");
         assert_eq!(*mode, 0o644);
         assert_eq!(data, b"de-AT\n");
+    }
+
+    #[test]
+    fn holds_the_network_for_root_only() {
+        for language in ["en", ""] {
+            let all = entries(&build(b"\x7fELF fake", language, Some(b"[connection]\n")).unwrap());
+            let find = |name: &str| all.iter().find(|(path, ..)| path == name).unwrap();
+
+            find("etc/hai-live");
+            let (_, mode, data) = find("etc/hai-live/wifi.nmconnection");
+            assert_eq!(*mode, 0o600);
+            assert_eq!(data, b"[connection]\n");
+        }
+        let all = entries(&build(b"\x7fELF fake", "en", None).unwrap());
+        assert!(all
+            .iter()
+            .all(|(path, ..)| path != "etc/hai-live/wifi.nmconnection"));
     }
 
     #[test]
@@ -153,7 +184,7 @@ mod tests {
             "a-b-c-d",
             "x1234567890",
         ] {
-            let all = entries(&build(b"\x7fELF fake", tag).unwrap());
+            let all = entries(&build(b"\x7fELF fake", tag, None).unwrap());
             assert!(
                 all.iter()
                     .all(|(path, ..)| !path.starts_with("etc/hai-live")),
@@ -161,7 +192,7 @@ mod tests {
             );
         }
         for (tag, written) in [("DE-at", "de-AT\n"), ("sr-latn", "sr-Latn\n")] {
-            let all = entries(&build(b"\x7fELF fake", tag).unwrap());
+            let all = entries(&build(b"\x7fELF fake", tag, None).unwrap());
             let language = all
                 .iter()
                 .find(|(path, ..)| path == "etc/hai-live/language");

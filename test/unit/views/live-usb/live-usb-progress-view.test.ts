@@ -67,6 +67,7 @@ describe("live-usb-progress-view", () => {
       serial_unique: true,
     });
     expect(calls[0].args.language).to.equal("de");
+    expect(calls[0].args.wifi).to.equal(null);
 
     calls[0].args.progressChannel.onmessage({
       stage: "writing",
@@ -101,10 +102,11 @@ describe("live-usb-progress-view", () => {
   });
 
   it("saves the ISO with the chosen location and remembers the saved path", async () => {
-    wizardState.setSelection("liveMedia", "iso");
+    wizardState.setSelections({ installMethod: "usb-boot", liveMedia: "iso" });
     wizardState.setSelection("liveIsoFolder", "/home/me");
     wizardState.setSelection("liveIsoName", "stick.iso");
     wizardState.setSelection("liveIsoOverwrite", true);
+    wizardState.setSelection("wifi", { ssid: "Home", password: "12345678" });
     setLanguage("de-AT");
     const calls = mockCommands();
     fixtureSync(html`<live-usb-progress-view></live-usb-progress-view>`);
@@ -116,6 +118,10 @@ describe("live-usb-progress-view", () => {
       fileName: "stick.iso",
       overwrite: true,
       language: "de",
+    });
+    expect(calls[0].args.wifi).to.deep.equal({
+      ssid: "Home",
+      password: "12345678",
     });
 
     calls[0].result.resolve("/home/me/stick.iso");

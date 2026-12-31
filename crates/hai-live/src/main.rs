@@ -27,6 +27,8 @@ const DEV: &str = "/dev";
 const MEDIA: &str = "/media";
 /// The language to start in: one BCP 47 tag, the desktop installer's when it prepared the stick.
 const LANGUAGE: &str = "/etc/hai-live/language";
+/// The NetworkManager keyfile of the Wi-Fi network the installed system joins, if one was set up.
+const NETWORK: &str = "/etc/hai-live/wifi.nmconnection";
 /// How often the disk list looks again, so a disk connected later shows up by itself.
 const REFRESH: Duration = Duration::from_secs(2);
 
@@ -275,6 +277,11 @@ fn install(ui: &mut Ui, image: &BundledImage, disk: &Disk) {
         percent: 100,
         time_left: None,
     });
+    let network = match fs::read(NETWORK) {
+        Ok(keyfile) => writer::add_network(&mut target, &keyfile).err(),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => None,
+        Err(error) => Some(error),
+    };
     if let Err(error) = target.sync_all() {
         return message(
             ui,
@@ -283,6 +290,13 @@ fn install(ui: &mut Ui, image: &BundledImage, disk: &Disk) {
         );
     }
     drop(target);
+    if let Some(error) = network {
+        message(
+            ui,
+            lang.text("live.main.wifi_failed.title"),
+            vec![error.to_string(), lang.text("live.main.wifi_failed.body")],
+        );
+    }
 
     // An Enter pressed during the install would otherwise restart before the stick is out
     ui.discard_keys();

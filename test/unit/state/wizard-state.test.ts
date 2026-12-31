@@ -62,6 +62,7 @@ describe("wizard-state", () => {
     expect(state.steps.map((step) => step.id)).to.deep.equal([
       "method",
       "location",
+      "wifi",
       "confirm",
       "flash",
       "success",

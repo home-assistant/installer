@@ -8,13 +8,7 @@
 use crate::disk::Image;
 use crate::error::{Error, Result};
 use crate::types::WifiConfig;
-use std::io::{Cursor, Read, Seek, SeekFrom, Write};
-
-/// The images Wi-Fi can be added to all have a GPT with 512-byte sectors.
-const SECTOR: u64 = 512;
-const BOOT_PARTITION: &str = "hassos-boot";
-/// Boot partitions are 16 to 64 MiB. This bounds what is read into memory.
-const MAX_BOOT_PARTITION: u64 = 256 * 1024 * 1024;
+use std::io::{Read, Seek, SeekFrom};
 
 /// Check `wifi` against what WPA2 Personal allows.
 pub fn validate(wifi: &WifiConfig) -> Result<()> {
@@ -40,86 +34,20 @@ pub fn validate(wifi: &WifiConfig) -> Result<()> {
 pub fn with_wifi(image: Image, wifi: &WifiConfig) -> Result<Image> {
     validate(wifi)?;
     let mut file = std::fs::File::open(image.path())?;
-    let (offset, size) = boot_partition(&mut file)?;
+    let (offset, size) = haos_boot::boot_partition(&mut file)?.ok_or_else(|| {
+        Error::InvalidConfig("The image has no Home Assistant OS boot partition.".into())
+    })?;
     let mut partition = vec![0; size as usize];
     file.seek(SeekFrom::Start(offset))?;
     file.read_exact(&mut partition)?;
-    add_network(&mut partition, keyfile(wifi).as_bytes())?;
+    haos_boot::add_network(&mut partition, keyfile(wifi).as_bytes())?;
     Ok(image.patched(offset, partition))
-}
-
-/// Offset and size of the boot partition, found by its GPT name.
-fn boot_partition(image: &mut (impl Read + Seek)) -> Result<(u64, u64)> {
-    let missing =
-        || Error::InvalidConfig("The image has no Home Assistant OS boot partition.".into());
-    let image_size = image.seek(SeekFrom::End(0))?;
-    let mut header = [0; 92];
-    image.seek(SeekFrom::Start(SECTOR))?;
-    image.read_exact(&mut header).map_err(|_| missing())?;
-    if &header[..8] != b"EFI PART" {
-        return Err(missing());
-    }
-    let u32_at =
-        |bytes: &[u8], at: usize| u32::from_le_bytes(bytes[at..at + 4].try_into().unwrap());
-    let u64_at =
-        |bytes: &[u8], at: usize| u64::from_le_bytes(bytes[at..at + 8].try_into().unwrap());
-    let entries = u64_at(&header, 72);
-    let count = u32_at(&header, 80).min(128);
-    let entry_size = u32_at(&header, 84) as usize;
-    if !(128..=4096).contains(&entry_size) {
-        return Err(missing());
-    }
-
-    let mut entry = vec![0; entry_size];
-    image.seek(SeekFrom::Start(
-        entries.checked_mul(SECTOR).ok_or_else(missing)?,
-    ))?;
-    for _ in 0..count {
-        image.read_exact(&mut entry).map_err(|_| missing())?;
-        let name: Vec<u16> = entry[56..128]
-            .as_chunks::<2>()
-            .0
-            .iter()
-            .map(|&unit| u16::from_le_bytes(unit))
-            .take_while(|&unit| unit != 0)
-            .collect();
-        if String::from_utf16_lossy(&name) != BOOT_PARTITION {
-            continue;
-        }
-        let (first, last) = (u64_at(&entry, 32), u64_at(&entry, 40));
-        let offset = first.checked_mul(SECTOR).ok_or_else(missing)?;
-        let size = last
-            .checked_sub(first)
-            .and_then(|sectors| (sectors + 1).checked_mul(SECTOR))
-            .filter(|&size| size <= MAX_BOOT_PARTITION)
-            .filter(|&size| {
-                offset
-                    .checked_add(size)
-                    .is_some_and(|end| end <= image_size)
-            })
-            .ok_or_else(missing)?;
-        return Ok((offset, size));
-    }
-    Err(missing())
-}
-
-/// Write `keyfile` to `CONFIG/network/` of the FAT file system in `partition`.
-fn add_network(partition: &mut [u8], keyfile: &[u8]) -> std::io::Result<()> {
-    let fs = fatfs::FileSystem::new(Cursor::new(partition), fatfs::FsOptions::new())?;
-    {
-        let network = fs.root_dir().create_dir("CONFIG")?.create_dir("network")?;
-        let mut file = network.create_file("wifi.nmconnection")?;
-        file.truncate()?;
-        file.write_all(keyfile)?;
-        file.flush()?;
-    }
-    fs.unmount()
 }
 
 /// A NetworkManager keyfile that joins `wifi` with DHCP and IPv6 autoconfiguration.
 /// The `[user]` section marks the profile for the Supervisor to take over;
 /// NetworkManager ignores it.
-fn keyfile(wifi: &WifiConfig) -> String {
+pub(crate) fn keyfile(wifi: &WifiConfig) -> String {
     // NetworkManager reads a list of byte values as the raw SSID, whatever
     // the characters in it
     let ssid: String = wifi.ssid.bytes().map(|byte| format!("{byte};")).collect();
@@ -144,6 +72,9 @@ fn escape(value: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::io::Cursor;
+
+    const SECTOR: u64 = 512;
 
     fn wifi(ssid: &str, password: &str) -> WifiConfig {
         WifiConfig {
@@ -262,44 +193,9 @@ mod tests {
     }
 
     #[test]
-    fn finds_the_boot_partition_by_name() {
-        let image = gpt_image(BOOT_PARTITION, &[0; 4096], 64);
-        assert_eq!(
-            boot_partition(&mut Cursor::new(image)).unwrap(),
-            (64 * SECTOR, 4096)
-        );
-    }
-
-    #[test]
-    fn refuses_images_without_a_boot_partition() {
-        for image in [
-            gpt_image("hassos-kernel0", &[0; 4096], 64),
-            gpt_image("hassos-boot-ish", &[0; 4096], 64),
-            // No GPT, as on boards with an MBR only
-            vec![0; 64 * 1024],
-            vec![0; 100],
-        ] {
-            assert!(matches!(
-                boot_partition(&mut Cursor::new(image)),
-                Err(Error::InvalidConfig(_))
-            ));
-        }
-    }
-
-    #[test]
-    fn refuses_a_partition_past_the_end_of_the_image() {
-        let mut image = gpt_image(BOOT_PARTITION, &[0; 4096], 64);
-        image.truncate(image.len() - 512);
-        assert!(matches!(
-            boot_partition(&mut Cursor::new(image)),
-            Err(Error::InvalidConfig(_))
-        ));
-    }
-
-    #[test]
     fn adds_the_network_to_the_boot_partition_in_memory_only() {
         let partition = fat_partition(16 * 1024 * 1024);
-        let original = gpt_image(BOOT_PARTITION, &partition, 2048);
+        let original = gpt_image("hassos-boot", &partition, 2048);
         let file = tempfile::NamedTempFile::new().unwrap();
         std::fs::write(file.path(), &original).unwrap();
 
@@ -318,10 +214,12 @@ mod tests {
     }
 
     #[test]
-    fn replaces_a_network_already_on_the_partition() {
-        let mut partition = fat_partition(16 * 1024 * 1024);
-        add_network(&mut partition, &[b'x'; 5000]).unwrap();
-        add_network(&mut partition, b"new").unwrap();
-        assert_eq!(read_network(&mut partition), "new");
+    fn refuses_an_image_without_a_boot_partition() {
+        let file = tempfile::NamedTempFile::new().unwrap();
+        std::fs::write(file.path(), gpt_image("hassos-kernel0", &[0; 4096], 64)).unwrap();
+        assert!(matches!(
+            with_wifi(Image::new(file.path()), &wifi("Home", "12345678")),
+            Err(Error::InvalidConfig(_))
+        ));
     }
 }

@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use crate::error::{Error, Result};
-use crate::{ProgressCallback, ReleaseSource};
+use crate::{haos_config, ProgressCallback, ReleaseSource, WifiConfig};
 
 pub use downloads::{cache_dir, fetch_alpine, fetch_haos, Download, ALPINE_VERSION, HAOS_BOARD};
 
@@ -76,14 +76,18 @@ impl StickFile {
 }
 
 /// Downloads (or reuses) Alpine and HAOS and assembles the stick contents.
-/// `hai_live` is the static Linux build of the `hai-live` program, and `language` the BCP 47
-/// tag of the language it starts in.
+/// `hai_live` is the static Linux build of the `hai-live` program, `language` the BCP 47
+/// tag of the language it starts in, and `wifi` the network the installed system joins.
 pub async fn prepare<B: ReleaseSource, P: ProgressCallback>(
     backend: &B,
     hai_live: &Path,
     language: &str,
+    wifi: Option<&WifiConfig>,
     progress: &P,
 ) -> Result<Contents> {
+    if let Some(wifi) = wifi {
+        haos_config::validate(wifi)?;
+    }
     let hai_live = std::fs::read(hai_live)?;
     if !is_static_x86_64_elf(&hai_live) {
         return Err(Error::LiveUsbInvalidHaiLive);
@@ -107,7 +111,11 @@ pub async fn prepare<B: ReleaseSource, P: ProgressCallback>(
     let extra = vec![
         StickFile {
             name: apkovl::APKOVL_NAME.into(),
-            source: Source::Bytes(apkovl::build(&hai_live, language)?),
+            source: Source::Bytes(apkovl::build(
+                &hai_live,
+                language,
+                wifi.map(haos_config::keyfile).as_deref().map(str::as_bytes),
+            )?),
         },
         StickFile {
             name: FONT_LICENCE_NAME.into(),
@@ -488,13 +496,20 @@ mod tests {
 
     /// Builds a real ISO and disk image, without writing to any disk. Set `LIVE_USB_OUT_DIR`
     /// to keep the files; otherwise they go to a temporary folder. `LIVE_USB_LANGUAGE` picks
-    /// the language `hai-live` starts in (English by default).
+    /// the language `hai-live` starts in (English by default), and `LIVE_USB_WIFI_SSID` with
+    /// `LIVE_USB_WIFI_PASSWORD` a network for the installed system to join.
     #[tokio::test]
     #[ignore = "downloads Alpine and HAOS and needs HAI_LIVE_PATH; run explicitly"]
     async fn builds_iso_and_disk_image() {
         let hai_live = std::env::var_os("HAI_LIVE_PATH")
             .expect("set HAI_LIVE_PATH to the Linux build of hai-live");
         let language = std::env::var("LIVE_USB_LANGUAGE").unwrap_or_else(|_| "en".into());
+        let wifi = std::env::var("LIVE_USB_WIFI_SSID")
+            .ok()
+            .map(|ssid| WifiConfig {
+                ssid,
+                password: std::env::var("LIVE_USB_WIFI_PASSWORD").unwrap_or_default(),
+            });
         let temp = tempfile::tempdir().unwrap();
         let out = std::env::var_os("LIVE_USB_OUT_DIR")
             .map_or_else(|| temp.path().to_path_buf(), PathBuf::from);
@@ -503,6 +518,7 @@ mod tests {
             &crate::Backend,
             Path::new(&hai_live),
             &language,
+            wifi.as_ref(),
             &crate::NoOpProgress,
         )
         .await

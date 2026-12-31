@@ -10,10 +10,11 @@ use std::rc::Rc;
 const WIPE_BYTES: u64 = 4 * 1024 * 1024;
 const BUFFER_BYTES: usize = 4 * 1024 * 1024;
 
-/// Opens a whole disk for writing. On Linux this fails if the disk is mounted or in use.
+/// Opens a whole disk for writing, and reading back what [`add_network`] changes. On Linux this
+/// fails if the disk is mounted or in use.
 pub fn open_disk(path: &Path) -> io::Result<File> {
     let mut options = OpenOptions::new();
-    options.write(true);
+    options.read(true).write(true);
     #[cfg(target_os = "linux")]
     {
         use std::os::unix::fs::OpenOptionsExt;
@@ -76,6 +77,24 @@ pub fn write_image<D: Write + Seek>(
     let written = output.written;
     output.inner.flush()?;
     Ok(written)
+}
+
+/// Adds the NetworkManager `keyfile` to the boot partition of the Home Assistant OS written to
+/// `disk`, which joins that network from its first boot on.
+pub fn add_network<D: Read + Write + Seek>(disk: &mut D, keyfile: &[u8]) -> io::Result<()> {
+    let (offset, size) = haos_boot::boot_partition(disk)?.ok_or_else(|| {
+        io::Error::new(
+            io::ErrorKind::InvalidData,
+            "The disk has no Home Assistant OS boot partition.",
+        )
+    })?;
+    let mut partition = vec![0; size as usize];
+    disk.seek(SeekFrom::Start(offset))?;
+    disk.read_exact(&mut partition)?;
+    haos_boot::add_network(&mut partition, keyfile)?;
+    disk.seek(SeekFrom::Start(offset))?;
+    disk.write_all(&partition)?;
+    disk.flush()
 }
 
 fn wipe_ends<D: Write + Seek>(disk: &mut D, disk_size: u64) -> io::Result<()> {
@@ -178,6 +197,57 @@ mod tests {
         let mut disk = Cursor::new(vec![0u8; 8 * 1024 * 1024]);
         let image_file = File::open(&image_xz).unwrap();
         assert!(write_image(image_file, &mut disk, 8 * 1024 * 1024, &mut |_, _, _| {}).is_err());
+    }
+
+    /// A disk with a GPT whose only entry is `name`, a FAT partition at 1 MiB.
+    fn haos_disk(name: &str) -> Vec<u8> {
+        const MIB: usize = 1024 * 1024;
+        let mut disk = vec![0u8; 20 * MIB];
+        disk[512..520].copy_from_slice(b"EFI PART");
+        disk[512 + 72..512 + 80].copy_from_slice(&2u64.to_le_bytes());
+        disk[512 + 80..512 + 84].copy_from_slice(&1u32.to_le_bytes());
+        disk[512 + 84..512 + 88].copy_from_slice(&128u32.to_le_bytes());
+        let entry = 1024;
+        disk[entry + 32..entry + 40].copy_from_slice(&2048u64.to_le_bytes());
+        disk[entry + 40..entry + 48].copy_from_slice(&(2048u64 + 16 * 2048 - 1).to_le_bytes());
+        for (i, unit) in name.encode_utf16().enumerate() {
+            disk[entry + 56 + 2 * i..entry + 58 + 2 * i].copy_from_slice(&unit.to_le_bytes());
+        }
+        fatfs::format_volume(
+            Cursor::new(&mut disk[MIB..17 * MIB]),
+            fatfs::FormatVolumeOptions::new(),
+        )
+        .unwrap();
+        disk
+    }
+
+    #[test]
+    fn adds_the_network_to_the_boot_partition() {
+        let mut disk = Cursor::new(haos_disk("hassos-boot"));
+        add_network(&mut disk, b"[connection]\n").unwrap();
+
+        let mut disk = disk.into_inner();
+        let fs = fatfs::FileSystem::new(
+            Cursor::new(&mut disk[1024 * 1024..17 * 1024 * 1024]),
+            fatfs::FsOptions::new(),
+        )
+        .unwrap();
+        let mut keyfile = String::new();
+        fs.root_dir()
+            .open_file("CONFIG/network/wifi.nmconnection")
+            .unwrap()
+            .read_to_string(&mut keyfile)
+            .unwrap();
+        assert_eq!(keyfile, "[connection]\n");
+    }
+
+    #[test]
+    fn adds_no_network_without_a_boot_partition() {
+        let original = haos_disk("hassos-kernel0");
+        let mut disk = Cursor::new(original.clone());
+        let error = add_network(&mut disk, b"[connection]\n").unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::InvalidData);
+        assert_eq!(disk.into_inner(), original);
     }
 
     /// Decompression speed on real HAOS: set `HAOS_XZ` to the cached `.img.xz` and run

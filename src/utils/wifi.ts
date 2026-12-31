@@ -14,13 +14,16 @@ export function supportsWifi(board: string | undefined): boolean {
   return board !== undefined && WIFI_BOARDS.has(board);
 }
 
-/** The network to add, unless the selected board can't use one. */
+/** The network to add, unless what is installed can't use one. */
 export function selectedWifi(
   selections: WizardSelections
 ): WifiConfig | undefined {
-  return supportsWifi(selections.deviceConfig?.board)
-    ? selections.wifi
-    : undefined;
+  // The stick and ISO install generic x86-64, whatever they are written to
+  const board =
+    selections.installMethod === "usb-boot"
+      ? "generic-x86-64"
+      : selections.deviceConfig?.board;
+  return supportsWifi(board) ? selections.wifi : undefined;
 }
 
 // The rules below mirror haos_config::validate in hai-core.

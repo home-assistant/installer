@@ -49,6 +49,33 @@ describe("live-usb-summary-view", () => {
     }
   });
 
+  it("names the Wi-Fi network for a stick and an ISO, only once one is set", async () => {
+    for (const media of ["usb", "iso"] as const) {
+      wizardState.startFlow("minipc");
+      wizardState.setSelections({
+        installMethod: "usb-boot",
+        liveMedia: media,
+      });
+      const view = fixtureSync<LiveUsbSummaryView>(
+        html`<live-usb-summary-view></live-usb-summary-view>`
+      );
+      await view.updateComplete;
+      const terms = () =>
+        [...view.shadowRoot!.querySelectorAll("dt")].map((dt) =>
+          dt.textContent!.trim()
+        );
+      expect(terms(), media).not.to.include("Wi-Fi");
+
+      wizardState.setSelection("wifi", { ssid: "Home", password: "12345678" });
+      await view.updateComplete;
+      expect(terms(), media).to.include("Wi-Fi");
+      const dds = view.shadowRoot!.querySelectorAll("dd");
+      expect(dds[dds.length - 1].textContent, media).to.equal("Home");
+      view.remove();
+      wizardState.reset();
+    }
+  });
+
   it("names the stick by its volumes, with the device's name below", async () => {
     wizardState.startFlow("minipc");
     wizardState.setSelection("liveMedia", "usb");
