@@ -230,14 +230,19 @@ export class DriveSelectionView extends LitElement {
     this._accessibility.restoreFocus(this._refreshButton);
   }
 
-  /** Whether the list is up, but every drive on it is disabled. */
+  /**
+   * Whether the list is up, but needs a notice that every drive on it is
+   * disabled. A drive that only needs unlocking says so on its card.
+   */
   private _noUsableDrive(): boolean {
     const config = wizardState.getState().selections.deviceConfig;
     return (
       this._scanned &&
       !this._error &&
       this._drives.length > 0 &&
-      !this._drives.some((drive) => isEligibleFlashTarget(drive, config))
+      !this._drives.some((drive) =>
+        isEligibleFlashTarget({ ...drive, read_only: false }, config)
+      )
     );
   }
 
@@ -498,6 +503,9 @@ export class DriveSelectionView extends LitElement {
           (drive) => {
             const fit = getDriveFit(drive.size, config);
             const disabled = !isEligibleFlashTarget(drive, config);
+            // Unlocking a drive that doesn't fit wouldn't help
+            const writeProtected =
+              drive.read_only && fit !== "too-small" && fit !== "unavailable";
             const reason =
               fit === "too-small"
                 ? localize("views.sbc.drive_selection_view.minimum_size", {
@@ -527,6 +535,7 @@ export class DriveSelectionView extends LitElement {
                 }
                 .disabled=${disabled}
                 .disabledReason=${reason}
+                .writeProtected=${writeProtected}
                 .capacityWarning=${
                   fit === "below-recommended"
                     ? localize(

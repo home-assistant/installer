@@ -73,6 +73,8 @@
   "components.confirm_dialog.model": "Model",
   "components.confirm_dialog.size": "Size",
   "components.confirm_dialog.password_notice": "You may be prompted for your password to allow writing to the drive. This is required because writing to external drives needs administrator privileges.",
+  "components.drive_card.write_protected": "Write-protected",
+  "components.drive_card.write_protected_hint": "This drive is write-protected and can't be used. If it's an SD card, slide the lock switch on its side to unlock it, insert it again and select Refresh.",
   "components.drive_card.hard_drive": "Hard drive",
   "components.drive_card.nvme": "NVMe",
   "components.drive_card.sd_card": "SD card",

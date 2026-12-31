@@ -23,6 +23,11 @@ device_type: DeviceType,
  */
 removable: boolean,
 /**
+ * Whether the drive refuses writes, like an SD card with its lock switch
+ * on. Set where listing can tell; elsewhere the write reports it.
+ */
+read_only: boolean,
+/**
  * Model name if available
  */
 model: string | null,

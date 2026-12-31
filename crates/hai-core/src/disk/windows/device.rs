@@ -115,21 +115,22 @@ pub(super) fn list_devices_sync() -> Result<Vec<BlockDevice>> {
         // Use the same descriptor as the opened-handle check. Get-Disk can
         // format its serial differently. No read/write access is requested.
         use std::os::windows::fs::OpenOptionsExt;
-        let serial = std::fs::OpenOptions::new()
-            .access_mode(0)
-            .open(&id)
-            .ok()
-            .and_then(|device| {
-                crate::disk::windows_serial::read_serial(&device)
-                    .ok()
-                    .flatten()
-            });
+        let device = std::fs::OpenOptions::new().access_mode(0).open(&id).ok();
+        let serial = device.as_ref().and_then(|device| {
+            crate::disk::windows_serial::read_serial(device)
+                .ok()
+                .flatten()
+        });
+        let read_only = device
+            .as_ref()
+            .is_some_and(super::writer::is_media_write_protected);
         devices.push(BlockDevice {
             id,
             name: friendly_name,
             size,
             device_type,
             removable,
+            read_only,
             model,
             vendor,
             serial,

@@ -1,10 +1,13 @@
 import { html, css, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import WaRadio from "@home-assistant/webawesome/dist/components/radio/radio.js";
+import "@home-assistant/webawesome/dist/components/tooltip/tooltip.js";
 import type { DeviceType } from "../api/types.js";
 import { formatBytes } from "../utils/format.js";
 import { localize } from "../localization/localize.js";
 import { renderDriveIcon } from "./drive-icon.js";
+import { mdiLock } from "../utils/icons.js";
+import { renderIcon } from "../utils/render-icon.js";
 import { driveDescription, renderDriveTitle } from "../utils/drive-volumes.js";
 import { reducedMotionStyles } from "../utils/view-accessibility.js";
 import { veryNarrowWindow } from "../utils/breakpoints.js";
@@ -80,6 +83,8 @@ export class DriveCard extends WaRadio {
           var(--ha-border-color) 50%,
           transparent
         );
+        box-shadow: none;
+        transform: none;
         pointer-events: none;
       }
 
@@ -142,6 +147,18 @@ export class DriveCard extends WaRadio {
         flex-shrink: 0;
       }
 
+      /* Takes the pointer on a disabled card, for its tooltip */
+      .lock {
+        width: 24px;
+        height: 24px;
+        pointer-events: auto;
+      }
+
+      .lock svg {
+        display: block;
+        fill: var(--ha-secondary-text-color);
+      }
+
       .capacity-warning {
         grid-column: 1 / -1;
         color: var(--wa-color-warning-on-quiet);
@@ -165,7 +182,7 @@ export class DriveCard extends WaRadio {
           color: GrayText;
         }
 
-        :host(:state(disabled)) .icon-container svg {
+        :host(:state(disabled)) :is(.icon-container, .lock) svg {
           fill: GrayText;
         }
       }
@@ -221,6 +238,10 @@ export class DriveCard extends WaRadio {
   @property({ type: String, attribute: "disabled-reason" })
   disabledReason = "";
 
+  /** Show a lock that says on hover how to unlock the drive */
+  @property({ type: Boolean, attribute: "write-protected" })
+  writeProtected = false;
+
   @property({ type: String, attribute: "capacity-warning" })
   capacityWarning = "";
 
@@ -255,6 +276,21 @@ export class DriveCard extends WaRadio {
         ${
           this.checked
             ? html`<span class="badge" aria-hidden="true">✓</span>`
+            : nothing
+        }
+        ${
+          this.writeProtected
+            ? html`<span
+                id="lock"
+                class="lock"
+                role="img"
+                aria-label=${localize("components.drive_card.write_protected")}
+              >
+                ${renderIcon(mdiLock)}
+                <wa-tooltip for="lock" association="description">
+                  ${localize("components.drive_card.write_protected_hint")}
+                </wa-tooltip>
+              </span>`
             : nothing
         }
         ${
