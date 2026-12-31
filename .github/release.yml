@@ -12,8 +12,10 @@ changelog:
     - title: Other changes
       labels: ["*"]
       exclude:
-        labels: [dependencies, documentation]
+        labels: [ci, dependencies, documentation]
     - title: Documentation
       labels: [documentation]
+    - title: CI/CD
+      labels: [ci]
     - title: Dependencies
       labels: [dependencies]
